@@ -21,7 +21,7 @@ export default async function OfferPage({ params }) {
   let offer = null;
   if (mongoose.isValidObjectId(id)) {
     await connectDB();
-    offer = await Offer.findOne({ _id: id, shopId: shop.id }).select("text endsAt sentAt imageUrl code").lean();
+    offer = await Offer.findOne({ _id: id, shopId: shop.id }).select("text endsAt sentAt imageUrl code linkUrl").lean();
   }
   // endsAt is stored as the end of the "valid till" day in India.
   const ended = offer?.endsAt && new Date(offer.endsAt) < new Date();
@@ -38,6 +38,9 @@ export default async function OfferPage({ params }) {
         endsAt={offer?.endsAt}
         imageUrl={offer?.imageUrl}
         code={offer?.code}
+        linkUrl={offer?.linkUrl}
+        instagramUrl={shop.instagramUrl}
+        facebookUrl={shop.facebookUrl}
         available={Boolean(available)}
       />
       <UnfollowOffers slug={shop.slug} shopName={shop.name} />

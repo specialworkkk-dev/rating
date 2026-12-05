@@ -22,6 +22,9 @@ const ShopSchema = new mongoose.Schema(
     contactNotes: { type: String, trim: true },
     // Shown to customers on offer pages ("📞 Call shop"). Optional.
     publicPhone: { type: String, trim: true },
+    // Shown on offer pages as "Follow us on Instagram / Facebook". Optional; validated in lib/socialLinks.js.
+    instagramUrl: { type: String, trim: true },
+    facebookUrl: { type: String, trim: true },
     status: { type: String, enum: ["trial", "active", "paused"], default: "trial" },
     trialEndsAt: Date,
     paidUntil: Date,

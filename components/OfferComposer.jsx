@@ -46,7 +46,7 @@ async function shrinkPhoto(file) {
   }
 }
 
-export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, followers, used, limit, disabled, initialText = "", canUploadPhoto = false }) {
+export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false }) {
   const router = useRouter();
   const [text, setText] = useState(initialText);
   const [imageUrl, setImageUrl] = useState(null);
@@ -56,6 +56,7 @@ export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, follo
   const digits = useRef(String(Math.floor(1000 + Math.random() * 9000)));
   const code = codeTyped ?? `${offerCodeWord(text)}-${digits.current}`;
   const [endsOn, setEndsOn] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
   const [group, setGroup] = useState(0);
   const [previewing, setPreviewing] = useState(false);
 
@@ -81,7 +82,7 @@ export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, follo
     const res = await fetch("/api/dashboard/offers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, endsOn: endsOn || undefined, imageUrl: imageUrl || undefined, code: withCode ? code : undefined }),
+      body: JSON.stringify({ text, endsOn: endsOn || undefined, imageUrl: imageUrl || undefined, code: withCode ? code : undefined, linkUrl: linkUrl.trim() || undefined }),
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
@@ -90,6 +91,7 @@ export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, follo
     setMsg({ type: "ok", text: `✓ Sent to ${fmtNum(json.offer.sentTo)} follower${json.offer.sentTo === 1 ? "" : "s"}.` });
     setText("");
     setEndsOn("");
+    setLinkUrl("");
     setImageUrl(null);
     setCodeTyped(null);
     digits.current = String(Math.floor(1000 + Math.random() * 9000));
@@ -219,6 +221,23 @@ export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, follo
         />
       </label>
 
+      {/* Instagram / Facebook link (optional) */}
+      <label className="block">
+        <span className="text-sm font-medium">
+          Instagram or Facebook link <span className="font-normal text-muted">(optional)</span>
+        </span>
+        <input
+          value={linkUrl}
+          onChange={(e) => setLinkUrl(e.target.value.slice(0, 300))}
+          type="url"
+          inputMode="url"
+          disabled={disabled}
+          placeholder="e.g. a reel or post: instagram.com/reel/…"
+          className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+        />
+        <span className="mt-1 block text-xs text-muted">Shows as a button on the offer page. Customers tap the notification, then the button.</span>
+      </label>
+
       {/* Photo (optional) */}
       <div>
         <p className="text-sm font-medium">
@@ -318,6 +337,9 @@ export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, follo
                 endsAt={endsOn ? `${endsOn}T23:59:59+05:30` : null}
                 imageUrl={imageUrl}
                 code={withCode ? code : null}
+                linkUrl={linkUrl.trim() || null}
+                instagramUrl={instagramUrl}
+                facebookUrl={facebookUrl}
               />
               <p className="mt-4 text-center text-sm text-stone-500 underline">Stop offers from {shopName}</p>
             </div>

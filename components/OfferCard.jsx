@@ -1,6 +1,8 @@
 // The offer as customers see it after tapping a notification. Used by the
 // real offer page and by the owner's preview, so they can never differ.
 // On purpose: no stars, no review request, no Google button.
+import { socialLabel } from "@/lib/socialLinks";
+
 const dateFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const istDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -21,7 +23,7 @@ function endsLabel(endsAt, now = new Date()) {
 
 const telHref = (p) => `tel:${String(p).replace(/[^\d+]/g, "")}`;
 
-export default function OfferCard({ shopName, mapsUrl, phone, text, endsAt, imageUrl, code, available = true }) {
+export default function OfferCard({ shopName, mapsUrl, phone, text, endsAt, imageUrl, code, linkUrl, instagramUrl, facebookUrl, available = true }) {
   const ends = available ? endsLabel(endsAt) : null;
   return (
     <section className="mt-6 overflow-hidden rounded-3xl bg-white text-center shadow-sm ring-1 ring-stone-200">
@@ -60,6 +62,40 @@ export default function OfferCard({ shopName, mapsUrl, phone, text, endsAt, imag
                 <a href={telHref(phone)} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3.5 font-semibold text-white">
                   📞 Call shop
                 </a>
+              )}
+              {linkUrl && (
+                <a
+                  href={linkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3.5 font-semibold text-white"
+                >
+                  {socialLabel(linkUrl, true)}
+                </a>
+              )}
+              {(instagramUrl || facebookUrl) && (
+                <div className="flex gap-2 pt-1">
+                  {instagramUrl && (
+                    <a
+                      href={instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-stone-100 px-3 py-3 text-sm font-semibold text-ink ring-1 ring-stone-200"
+                    >
+                      📸 Instagram
+                    </a>
+                  )}
+                  {facebookUrl && (
+                    <a
+                      href={facebookUrl}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-stone-100 px-3 py-3 text-sm font-semibold text-ink ring-1 ring-stone-200"
+                    >
+                      👍 Facebook
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           </div>

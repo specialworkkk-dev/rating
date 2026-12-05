@@ -1,6 +1,7 @@
 import { bad, readJson } from "@/lib/http";
 import { isShopOfferImage } from "@/lib/imageStore";
 import { OFFER_MAX_LENGTH, sendOffer } from "@/lib/offers";
+import { cleanSocialUrl } from "@/lib/socialLinks";
 import { requireApiRole } from "@/lib/session";
 import Shop from "@/models/Shop";
 
@@ -10,7 +11,7 @@ export const maxDuration = 60;
 export async function POST(req) {
   const { user, error } = await requireApiRole("owner");
   if (error) return error;
-  const { text, endsOn, imageUrl, code } = await readJson(req);
+  const { text, endsOn, imageUrl, code, linkUrl } = await readJson(req);
   const t = typeof text === "string" ? text.trim() : "";
   if (t.length < 3) return bad("Write the offer (at least a few words)");
   if (t.length > OFFER_MAX_LENGTH) return bad(`Keep it under ${OFFER_MAX_LENGTH} characters so it fits a notification`);
@@ -25,9 +26,11 @@ export async function POST(req) {
   if (imageUrl && !isShopOfferImage(imageUrl, shop._id)) return bad("Please upload the photo again");
   const c = typeof code === "string" ? code.trim().toUpperCase() : "";
   if (c && !/^[A-Z0-9-]{3,20}$/.test(c)) return bad("The counter code can use letters, numbers and - (3–20 characters)");
+  const link = cleanSocialUrl(linkUrl);
+  if (link.error) return bad(`Offer link: ${link.error}`);
   let res;
   try {
-    res = await sendOffer(shop, { text: t, endsAt, imageUrl: imageUrl || null, code: c || null });
+    res = await sendOffer(shop, { text: t, endsAt, imageUrl: imageUrl || null, code: c || null, linkUrl: link.value || null });
   } catch (err) {
     console.error("[offers] send failed:", err?.message || err);
     return Response.json({ error: "Couldn’t send the offer because of a server problem. It wasn’t counted; please try again." }, { status: 500 });
