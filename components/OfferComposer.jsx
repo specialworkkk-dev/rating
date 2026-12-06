@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { fmtNum } from "@/lib/format";
 import { OFFER_TEMPLATES, offerCodeWord } from "@/lib/offerTemplates";
 import OfferCard from "./OfferCard";
-import OfferPosterDialog from "./OfferPosterDialog";
+import BannerEditor from "./BannerEditor";
 import ShopHeader from "./ShopHeader";
 import { btnPrimary, btnSecondary, card } from "./ui";
 
@@ -47,7 +47,7 @@ async function shrinkPhoto(file) {
   }
 }
 
-export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false }) {
+export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false, showBrand = true }) {
   const router = useRouter();
   const [text, setText] = useState(initialText);
   const [imageUrl, setImageUrl] = useState(null);
@@ -367,7 +367,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
       )}
 
       {posterOpen && (
-        <OfferPosterDialog text={text.trim()} endsOn={endsOn} code={withCode ? code : ""} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} onClose={() => setPosterOpen(false)} />
+        <BannerEditor text={text.trim()} endsOn={endsOn} code={withCode ? code : ""} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} offerPhotoUrl={imageUrl} showBrand={showBrand} onClose={() => setPosterOpen(false)} />
       )}
 
       {confirming ? (
@@ -391,7 +391,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
             👁 Preview page
           </button>
           <button type="button" onClick={() => setPosterOpen(true)} disabled={text.trim().length < 3} className={`${btnSecondary} w-full py-3 sm:w-auto`}>
-            🖼 Make poster
+            🖼 Make banner
           </button>
           <button
             type="button"

@@ -136,6 +136,7 @@ export default async function OffersPage({ searchParams }) {
         shopSlug={shop.slug}
         shopName={shop.name}
         logoUrl={shop.logoUrl || null}
+        showBrand={!shop.hideBannerBrand}
         mapsUrl={publicShop(shop).mapsUrl}
         phone={shop.publicPhone || null}
         instagramUrl={shop.instagramUrl || null}

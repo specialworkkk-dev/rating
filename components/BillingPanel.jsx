@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { BRAND } from "@/lib/brand";
 import { formatINR } from "@/lib/pricing";
 import StatusBadge from "./StatusBadge";
 import { btnPrimary, btnSecondary, card, fmtDate, smallInputClass as input } from "./ui";
@@ -108,6 +109,27 @@ export default function BillingPanel({ shop }) {
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${shop.offersEnabled ? "bg-emerald-600" : "bg-stone-300"}`}
           >
             <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${shop.offersEnabled ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+        </div>
+        <div className="flex items-start gap-3 border-t border-black/5 pt-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Remove “Made with {BRAND.name}” from banners</p>
+            <p className="text-xs text-muted">
+              {shop.hideBannerBrand
+                ? `On: the owner’s offer banners carry no “Made with ${BRAND.name}” line.`
+                : "Off: a small “Made with” line shows at the bottom of the owner’s banners."}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(shop.hideBannerBrand)}
+            aria-label="Remove the Made with line from banners"
+            disabled={busy}
+            onClick={() => patch({ hideBannerBrand: !shop.hideBannerBrand })}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${shop.hideBannerBrand ? "bg-emerald-600" : "bg-stone-300"}`}
+          >
+            <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${shop.hideBannerBrand ? "translate-x-6" : "translate-x-1"}`} />
           </button>
         </div>
         <form

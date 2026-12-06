@@ -34,6 +34,8 @@ const ShopSchema = new mongoose.Schema(
     // Offers (premium): send offers to followers' phones. Its own price,
     // added to monthlyPrice, and a monthly sending limit. Set by the admin.
     offersEnabled: { type: Boolean, default: false },
+    // Admin switch: banners made in the offer editor leave out the small "Made with Review Booster" line.
+    hideBannerBrand: { type: Boolean, default: false },
     offersPrice: { type: Number, default: 199, min: 0, max: 1_000_000 },
     offersMonthlyLimit: { type: Number, default: 8, min: 1, max: 100 },
     // When the owner agreed to the fair-review rules (Google policy), and how:

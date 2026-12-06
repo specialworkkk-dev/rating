@@ -1,0 +1,584 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { dominantColor, loadBannerFont, loadImage, photoFromFile, photoIssues } from "@/lib/bannerAssets";
+import { drawBanner } from "@/lib/bannerCanvas";
+import { categoryById, CATEGORIES, LAYOUTS, makePalette, PALETTES, paletteById, SIZES, suggestBadge } from "@/lib/bannerConfig";
+
+const PREFS_KEY = "rb_banner_prefs";
+const dateFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const dayLabel = (iso) => (iso ? dateFmt.format(new Date(`${iso}T12:00:00+05:30`)) : null);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const CTA_IDEAS = ["Order now", "Book now", "Visit us today", "Call now", "Shop now", "Enrol now", "Join today"];
+const BADGE_IDEAS = ["20% OFF", "50% OFF", "BUY 1 GET 1", "FREE", "FLAT ₹100 OFF", "SPECIAL OFFER"];
+
+/** A first guess at the business type from the shop's name. */
+function guessCategory(name) {
+  const n = String(name || "").toLowerCase();
+  const rules = [
+    ["food", /cafe|café|restaurant|bakery|sweet|pizza|food|kitchen|biryani|dhaba|snack|juice|ice ?cream|tea|coffee|bistro/],
+    ["beauty", /salon|beauty|parlou?r|spa|hair|makeup|barber|nail|glow/],
+    ["health", /clinic|dental|dentist|hospital|pharma|medical|care|lab|physio|diagnostic/],
+    ["fitness", /gym|fitness|yoga|crossfit|zumba|sports/],
+    ["education", /class|academy|institute|coaching|tuition|school|study|learn/],
+    ["services", /garage|repair|service|auto|car wash|electric|plumb|cleaning/],
+    ["shop", /store|mart|boutique|fashion|mobile|shop|collection|jewel|gift|electronics/],
+  ];
+  return rules.find(([, re]) => re.test(n))?.[0] || "general";
+}
+
+function loadPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+/** A small preview of one layout, drawn with the owner's own offer. */
+function Thumb({ layout, opts, rev, selected, onPick, label }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const el = ref.current;
+      if (!el) return;
+      const tmp = document.createElement("canvas");
+      drawBanner(tmp, { ...opts, layout });
+      const w = 150;
+      el.width = w;
+      el.height = Math.round((w * tmp.height) / tmp.width);
+      const ctx = el.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(tmp, 0, 0, el.width, el.height);
+    }, 120);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rev, layout]);
+  return (
+    <button type="button" onClick={onPick} aria-pressed={selected} className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 ${selected ? "bg-stone-900" : "bg-stone-100 hover:bg-stone-200"}`}>
+      <canvas ref={ref} className="h-auto w-full rounded-md bg-stone-300" />
+      <span className={`text-[11px] font-medium ${selected ? "text-white" : "text-stone-700"}`}>{label}</span>
+    </button>
+  );
+}
+
+const field = "mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand-500";
+const chip = (on) => `rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap ${on ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`;
+
+/**
+ * The banner editor: pick a layout, add the shop's own photo, edit the words, pick colours.
+ * The banner redraws live in this browser; Download / Share give a PNG.
+ */
+export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, logoUrl, offerPhotoUrl, showBrand = true, onClose }) {
+  const canvasRef = useRef(null);
+  const drag = useRef(null);
+  const prefs = useMemo(() => (typeof window === "undefined" ? {} : loadPrefs()), []);
+
+  const [tab, setTab] = useState("layout");
+  const [size, setSize] = useState(prefs.size && SIZES[prefs.size] ? prefs.size : "story");
+  const [layout, setLayout] = useState(prefs.layout && LAYOUTS.some((l) => l.id === prefs.layout) ? prefs.layout : "hero");
+  const [category, setCategory] = useState(() => (prefs.category ? prefs.category : guessCategory(shopName)));
+  const [pal, setPal] = useState(prefs.pal || { id: categoryById(prefs.category || guessCategory(shopName)).palette });
+  const [photo, setPhoto] = useState(null);
+  const [photoPos, setPhotoPos] = useState({ zoom: 1, x: 0, y: 0 });
+  const [brighten, setBrighten] = useState(false);
+  const [issues, setIssues] = useState([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [logo, setLogo] = useState(null);
+  const [logoColor, setLogoColor] = useState(null);
+  const [headline, setHeadline] = useState(text || "");
+  const cat0 = categoryById(category);
+  const [badgeText, setBadgeText] = useState(() => suggestBadge(text, cat0.badge));
+  const [cta, setCta] = useState(cat0.cta);
+  const touched = useRef({ badge: false, cta: false });
+  const [validOn, setValidOn] = useState(endsOn || "");
+  const [codeOn, setCodeOn] = useState(Boolean(code));
+  const [codeText, setCodeText] = useState(code || "");
+  const [qrOn, setQrOn] = useState(true);
+  const [fontReady, setFontReady] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [rev, setRev] = useState(0);
+
+  // Load the font, the shop's logo and (if there is one) the offer's photo.
+  useEffect(() => {
+    let alive = true;
+    loadBannerFont().then(() => alive && setFontReady(true));
+    if (logoUrl) {
+      loadImage(logoUrl, { cors: true }).then((img) => {
+        if (!alive || !img) return;
+        setLogo(img);
+        setLogoColor(dominantColor(img));
+      });
+    }
+    if (offerPhotoUrl) {
+      loadImage(offerPhotoUrl, { cors: true }).then((img) => {
+        if (!alive || !img) return;
+        setPhoto((p) => p || img);
+        try {
+          setIssues(photoIssues(img).issues);
+        } catch {}
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [logoUrl, offerPhotoUrl]);
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ size, layout, category, pal: pal.id === "logo" || pal.id === "custom" ? pal : { id: pal.id } }));
+    } catch {}
+  }, [size, layout, category, pal]);
+
+  const palette = useMemo(() => {
+    if (pal.id === "custom") return makePalette(pal.base, "Your colour");
+    if (pal.id === "logo") return makePalette(pal.base, "Logo colour");
+    return paletteById(pal.id);
+  }, [pal]);
+
+  const opts = useMemo(
+    () => ({
+      size,
+      layout,
+      category,
+      palette,
+      photo,
+      photoPos,
+      brighten,
+      logo,
+      shopName,
+      headline: headline.trim() || "Your offer appears here",
+      badge: badgeText.trim(),
+      cta: cta.trim(),
+      validTill: dayLabel(validOn),
+      code: codeOn && codeText.trim() ? codeText.trim() : null,
+      qrUrl: qrOn && shopSlug && typeof window !== "undefined" ? `${window.location.origin}/r/${shopSlug}/offers` : null,
+      showBrand,
+    }),
+    [size, layout, category, palette, photo, photoPos, brighten, logo, shopName, headline, badgeText, cta, validOn, codeOn, codeText, qrOn, shopSlug, showBrand]
+  );
+
+  // Redraw the banner whenever anything changes.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (canvasRef.current) {
+        try {
+          drawBanner(canvasRef.current, opts);
+        } catch (e) {
+          console.error("[banner] draw failed:", e);
+        }
+      }
+      setRev((r) => r + 1);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [opts, fontReady]);
+
+  const changeCategory = (id) => {
+    const next = categoryById(id);
+    const prev = categoryById(category);
+    setCategory(id);
+    setPal({ id: next.palette });
+    if (!touched.current.cta || cta === prev.cta) {
+      setCta(next.cta);
+      touched.current.cta = false;
+    }
+    if (!touched.current.badge || badgeText === prev.badge) {
+      setBadgeText(suggestBadge(headline, next.badge));
+      touched.current.badge = false;
+    }
+  };
+
+  async function pickPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoBusy(true);
+    setMsg("");
+    try {
+      const img = await photoFromFile(file);
+      const res = photoIssues(img);
+      setPhoto(img);
+      setPhotoPos({ zoom: 1, x: 0, y: 0 });
+      setIssues(res.issues);
+      setBrighten(res.dark);
+    } catch (err) {
+      setMsg(err.message || "Couldn’t use that photo");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  // Drag the banner to move the photo (while the Photo tab is open).
+  const onPointerDown = (e) => {
+    if (tab !== "photo" || !photo) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    drag.current = { x: e.clientX, y: e.clientY, pos: photoPos };
+  };
+  const onPointerMove = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    setPhotoPos({
+      ...d.pos,
+      x: clamp(d.pos.x - ((e.clientX - d.x) / (r.width * 0.4)) * 1, -1, 1),
+      y: clamp(d.pos.y - ((e.clientY - d.y) / (r.height * 0.4)) * 1, -1, 1),
+    });
+  };
+  const endDrag = () => {
+    drag.current = null;
+  };
+
+  const toBlob = () =>
+    new Promise((resolve, reject) =>
+      canvasRef.current?.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t save the banner"))), "image/png")
+    );
+  const fileName = `offer-${shopSlug || "banner"}-${size}.png`;
+
+  async function download() {
+    setMsg("");
+    try {
+      const blob = await toBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (err) {
+      setMsg(err.message);
+    }
+  }
+
+  async function share() {
+    setMsg("");
+    try {
+      const blob = await toBlob();
+      const file = new File([blob], fileName, { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (e) {
+          if (e?.name === "AbortError") return;
+        }
+      }
+      await download();
+      setMsg("Saved to your phone. Open WhatsApp, Instagram or Facebook and pick it from your gallery.");
+    } catch (err) {
+      setMsg(err.message);
+    }
+  }
+
+  const tabs = [
+    ["layout", "Layout"],
+    ["photo", "Photo"],
+    ["text", "Text"],
+    ["style", "Style"],
+  ];
+  const noPhotoLayout = layout === "type";
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-stone-950 text-white" role="dialog" aria-modal="true" aria-label="Banner editor">
+      <header className="flex shrink-0 items-center gap-2 px-3 py-2">
+        <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-white/10" aria-label="Close">
+          ✕ Close
+        </button>
+        <p className="flex-1 text-center text-sm font-semibold">Banner editor</p>
+        <div className="w-[5.5rem]" aria-hidden="true" />
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        {/* Live preview */}
+        <div className="relative flex min-h-0 flex-1 items-center justify-center p-3">
+          <canvas
+            ref={canvasRef}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            style={{ maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto", touchAction: tab === "photo" && photo ? "none" : "auto" }}
+            className={`rounded-xl shadow-2xl ring-1 ring-white/10 ${tab === "photo" && photo ? "cursor-grab" : ""}`}
+            aria-label="Banner preview"
+          />
+        </div>
+
+        {/* Controls */}
+        <div className="flex max-h-[44dvh] shrink-0 flex-col overflow-hidden rounded-t-2xl bg-white text-ink md:max-h-none md:w-[24rem] md:rounded-none">
+          <div className="flex shrink-0 gap-1 border-b border-stone-100 p-1.5" role="tablist" aria-label="Banner controls">
+            {tabs.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={`flex-1 rounded-lg py-2 text-sm font-semibold ${tab === id ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+            {tab === "layout" && (
+              <>
+                <div>
+                  <p className="text-xs font-medium text-muted">Size</p>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {Object.entries(SIZES).map(([k, s]) => (
+                      <button key={k} type="button" onClick={() => setSize(k)} className={chip(size === k)} aria-pressed={size === k}>
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted">Design</p>
+                  <div className="mt-1 grid grid-cols-4 gap-1.5 md:grid-cols-3">
+                    {LAYOUTS.map((l) => (
+                      <Thumb key={l.id} layout={l.id} label={l.label} opts={opts} rev={rev} selected={layout === l.id} onPick={() => setLayout(l.id)} />
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {tab === "photo" && (
+              <>
+                {noPhotoLayout && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">The “Text only” design doesn’t show a photo. Pick another design to use one.</p>}
+                {!photo ? (
+                  <div className="space-y-2">
+                    <label className={`flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-stone-300 p-5 text-center hover:bg-stone-50 ${photoBusy ? "pointer-events-none opacity-60" : ""}`}>
+                      <span className="text-3xl" aria-hidden="true">
+                        📷
+                      </span>
+                      <span className="text-sm font-semibold">{photoBusy ? "Loading…" : "Add your photo"}</span>
+                      <span className="text-xs text-muted">A clear, bright photo of your product, food or shop works best.</span>
+                      <input type="file" accept="image/*" onChange={pickPhoto} className="hidden" />
+                    </label>
+                    <p className="text-xs text-muted">No photo? The banner still looks finished: it shows a coloured panel with a picture for your kind of business.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <label className="cursor-pointer rounded-lg bg-stone-100 px-3 py-2 text-xs font-semibold hover:bg-stone-200">
+                        📷 Change photo
+                        <input type="file" accept="image/*" onChange={pickPhoto} className="hidden" />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhoto(null);
+                          setIssues([]);
+                          setBrighten(false);
+                        }}
+                        className="rounded-lg px-3 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-100"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    {[
+                      ["Zoom", "zoom", 1, 3, 0.02],
+                      ["Move left / right", "x", -1, 1, 0.02],
+                      ["Move up / down", "y", -1, 1, 0.02],
+                    ].map(([label, key, min, max, step]) => (
+                      <label key={key} className="block">
+                        <span className="text-xs font-medium text-muted">{label}</span>
+                        <input
+                          type="range"
+                          min={min}
+                          max={max}
+                          step={step}
+                          value={photoPos[key]}
+                          onChange={(e) => setPhotoPos((p) => ({ ...p, [key]: Number(e.target.value) }))}
+                          className="mt-1 block w-full accent-stone-900"
+                        />
+                      </label>
+                    ))}
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={brighten} onChange={(e) => setBrighten(e.target.checked)} className="size-4 accent-stone-900" />
+                      ✨ Brighten the photo
+                    </label>
+                    <p className="text-xs text-muted">Tip: you can also drag the banner to move the photo.</p>
+                    {issues.map((i) => (
+                      <p key={i.id} className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                        ⚠️ {i.text}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {offerPhotoUrl && !photo && <p className="text-xs text-muted">Your offer’s photo couldn’t be used here, so please add it from your phone.</p>}
+              </>
+            )}
+
+            {tab === "text" && (
+              <>
+                <label className="block">
+                  <span className="text-xs font-medium text-muted">Offer (main text)</span>
+                  <textarea value={headline} onChange={(e) => setHeadline(e.target.value.slice(0, 200))} rows={3} className={field} />
+                  <span className="mt-0.5 block text-right text-[11px] text-muted tabular-nums">{headline.length}/200</span>
+                </label>
+                <div>
+                  <label className="block">
+                    <span className="text-xs font-medium text-muted">Offer sticker (leave empty to hide)</span>
+                    <input
+                      value={badgeText}
+                      onChange={(e) => {
+                        touched.current.badge = true;
+                        setBadgeText(e.target.value.toUpperCase().slice(0, 24));
+                      }}
+                      className={field}
+                      placeholder="e.g. 20% OFF"
+                    />
+                  </label>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {[...new Set([suggestBadge(headline, categoryById(category).badge), ...BADGE_IDEAS])].map((b) => (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => {
+                          touched.current.badge = true;
+                          setBadgeText(b);
+                        }}
+                        className={chip(badgeText === b)}
+                      >
+                        {b}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="block">
+                    <span className="text-xs font-medium text-muted">Button text (leave empty to hide)</span>
+                    <input
+                      value={cta}
+                      onChange={(e) => {
+                        touched.current.cta = true;
+                        setCta(e.target.value.slice(0, 28));
+                      }}
+                      className={field}
+                      placeholder="e.g. Order now"
+                    />
+                  </label>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {[...new Set([categoryById(category).cta, ...CTA_IDEAS])].map((b) => (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => {
+                          touched.current.cta = true;
+                          setCta(b);
+                        }}
+                        className={chip(cta === b)}
+                      >
+                        {b}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="block">
+                  <span className="text-xs font-medium text-muted">Valid till (optional)</span>
+                  <input type="date" value={validOn} onChange={(e) => setValidOn(e.target.value)} className={field} />
+                </label>
+                <div>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" checked={codeOn} onChange={(e) => setCodeOn(e.target.checked)} className="size-4 accent-stone-900" />
+                    Show a code to bring to the counter
+                  </label>
+                  {codeOn && (
+                    <input
+                      value={codeText}
+                      onChange={(e) => setCodeText(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))}
+                      className={`${field} font-mono uppercase`}
+                      aria-label="Counter code"
+                      placeholder="e.g. DIWALI-4821"
+                    />
+                  )}
+                </div>
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={qrOn} onChange={(e) => setQrOn(e.target.checked)} className="size-4 accent-stone-900" />
+                  Add a QR code (customers scan it to follow your offers)
+                </label>
+              </>
+            )}
+
+            {tab === "style" && (
+              <>
+                <div>
+                  <p className="text-xs font-medium text-muted">Your business</p>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {CATEGORIES.map((c) => (
+                      <button key={c.id} type="button" onClick={() => changeCategory(c.id)} className={chip(category === c.id)} aria-pressed={category === c.id}>
+                        {c.emoji} {c.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted">Sets the colours, the button words and the picture used when there’s no photo.</p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted">Colours</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    {PALETTES.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setPal({ id: p.id })}
+                        aria-label={p.label}
+                        title={p.label}
+                        aria-pressed={pal.id === p.id}
+                        className={`size-9 rounded-full ring-2 ring-offset-2 ${pal.id === p.id ? "ring-stone-900" : "ring-transparent"}`}
+                        style={{ background: `linear-gradient(135deg, ${p.bg1}, ${p.bg2})` }}
+                      >
+                        <span className="block size-3 translate-x-5 translate-y-1 rounded-full ring-2 ring-white" style={{ background: p.accent }} />
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {logoColor && (
+                      <button type="button" onClick={() => setPal({ id: "logo", base: logoColor })} className={chip(pal.id === "logo")}>
+                        <span className="mr-1 inline-block size-2.5 rounded-full align-middle" style={{ background: logoColor }} /> Match my logo
+                      </button>
+                    )}
+                    <label className={`${chip(pal.id === "custom")} flex cursor-pointer items-center gap-1.5`}>
+                      Pick a colour
+                      <input
+                        type="color"
+                        value={pal.base || "#e8590c"}
+                        onChange={(e) => setPal({ id: "custom", base: e.target.value })}
+                        className="size-5 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                    </label>
+                  </div>
+                </div>
+                {showBrand && <p className="text-[11px] text-muted">A small “Made with Review Booster” line is added at the bottom of the banner.</p>}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 bg-stone-950 px-3 py-3">
+        {msg && <p className="w-full text-center text-xs text-white/80">{msg}</p>}
+        <button type="button" onClick={download} className="flex-1 rounded-xl bg-white py-3 text-sm font-semibold text-ink">
+          ⬇ Download
+        </button>
+        <button type="button" onClick={share} className="flex-1 rounded-xl bg-brand-500 py-3 text-sm font-semibold text-white">
+          📤 Share
+        </button>
+      </footer>
+    </div>
+  );
+}
