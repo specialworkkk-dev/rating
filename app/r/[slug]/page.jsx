@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import FollowOffers from "@/components/FollowOffers";
 import RatingFlow from "@/components/RatingFlow";
 import ShopHeader from "@/components/ShopHeader";
+import SocialFollow from "@/components/SocialFollow";
 import { BRAND } from "@/lib/brand";
 import { INLINE_ICON } from "@/lib/inlineIcon";
 import { getPublicShop, SHOP_CACHE_SECONDS } from "@/lib/shopCache";
@@ -42,6 +43,8 @@ export default async function RatePage({ params }) {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-10 pb-8">
       <ShopHeader name={shop.name} logoUrl={shop.logoUrl} />
       {shop.active ? <RatingFlow shop={shop} /> : <Unavailable shopName={shop.name} />}
+      {/* Shown to every customer alike, whatever they rated; never tied to the review. */}
+      {shop.active && <SocialFollow instagramUrl={shop.instagramUrl} facebookUrl={shop.facebookUrl} />}
       {/* Separate from rating on purpose: no stars, reviews or Google here. */}
       {shop.offers && <FollowOffers slug={shop.slug} shopName={shop.name} />}
       <p className="mt-auto pt-10 text-center text-xs text-stone-400">

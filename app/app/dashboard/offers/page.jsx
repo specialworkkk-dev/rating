@@ -11,7 +11,6 @@ import { publicShop } from "@/lib/shop";
 import { imageStore } from "@/lib/imageStore";
 import { templateById } from "@/lib/offerTemplates";
 import ShopPhoneCard from "@/components/ShopPhoneCard";
-import ShopSocialCard from "@/components/ShopSocialCard";
 import { DEFAULT_OFFERS_PRICE, formatINR } from "@/lib/pricing";
 import Follower from "@/models/Follower";
 import Offer from "@/models/Offer";
@@ -149,7 +148,6 @@ export default async function OffersPage({ searchParams }) {
       />
 
       <ShopPhoneCard phone={shop.publicPhone || ""} />
-      <ShopSocialCard instagram={shop.instagramUrl || ""} facebook={shop.facebookUrl || ""} />
 
       <section className={card}>
         <h2 className="font-semibold">Sent offers</h2>

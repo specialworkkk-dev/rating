@@ -12,6 +12,7 @@ import { getTermsVersion } from "@/lib/tokenSettings";
 import GettingStarted from "@/components/GettingStarted";
 import PausedNotice from "@/components/PausedNotice";
 import QrPoster from "@/components/QrPoster";
+import ShopSocialCard from "@/components/ShopSocialCard";
 import SpikeWarning from "@/components/SpikeWarning";
 import StatsCards from "@/components/StatsCards";
 import { card, fmtDate } from "@/components/ui";
@@ -119,6 +120,7 @@ export default async function DashboardPage({ searchParams }) {
           ratingUrl={ratingUrl}
           version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${POSTER_DESIGN}`}
         />
+        <ShopSocialCard instagram={shop.instagramUrl || ""} facebook={shop.facebookUrl || ""} />
         {shop.rulesAcceptedAt && (
           <details className={`${card} group`}>
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
