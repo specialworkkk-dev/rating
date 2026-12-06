@@ -133,6 +133,7 @@ export default async function OffersPage({ searchParams }) {
       </section>
 
       <OfferComposer
+        shopSlug={shop.slug}
         shopName={shop.name}
         logoUrl={shop.logoUrl || null}
         mapsUrl={publicShop(shop).mapsUrl}

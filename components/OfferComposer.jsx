@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { fmtNum } from "@/lib/format";
 import { OFFER_TEMPLATES, offerCodeWord } from "@/lib/offerTemplates";
 import OfferCard from "./OfferCard";
+import OfferPosterDialog from "./OfferPosterDialog";
 import ShopHeader from "./ShopHeader";
 import { btnPrimary, btnSecondary, card } from "./ui";
 
@@ -46,7 +47,7 @@ async function shrinkPhoto(file) {
   }
 }
 
-export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false }) {
+export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false }) {
   const router = useRouter();
   const [text, setText] = useState(initialText);
   const [imageUrl, setImageUrl] = useState(null);
@@ -59,6 +60,7 @@ export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, insta
   const [linkUrl, setLinkUrl] = useState("");
   const [group, setGroup] = useState(0);
   const [previewing, setPreviewing] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
 
   // While the preview is open, the page behind it doesn't scroll (so the phone's
   // address bar doesn't resize and uncover it).
@@ -364,6 +366,10 @@ export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, insta
         </div>
       )}
 
+      {posterOpen && (
+        <OfferPosterDialog text={text.trim()} endsOn={endsOn} code={withCode ? code : ""} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} onClose={() => setPosterOpen(false)} />
+      )}
+
       {confirming ? (
         <div className="space-y-3 rounded-xl bg-amber-50 p-3 text-sm ring-1 ring-amber-200">
           <p>
@@ -383,6 +389,9 @@ export default function OfferComposer({ shopName, logoUrl, mapsUrl, phone, insta
         <div className="flex flex-col gap-2 sm:flex-row">
           <button type="button" onClick={() => setPreviewing(true)} disabled={text.trim().length < 3} className={`${btnSecondary} w-full py-3 sm:w-auto`}>
             👁 Preview page
+          </button>
+          <button type="button" onClick={() => setPosterOpen(true)} disabled={text.trim().length < 3} className={`${btnSecondary} w-full py-3 sm:w-auto`}>
+            🖼 Make poster
           </button>
           <button
             type="button"
