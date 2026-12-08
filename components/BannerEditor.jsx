@@ -6,7 +6,7 @@ import { drawBanner } from "@/lib/bannerCanvas";
 import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
 
 const PREFS_KEY = "rb_banner_prefs";
-const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night" };
+const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night", editorial: "Editorial (Swiss)", zen: "Zen (Japan)", soft: "Soft studio (Korea)", y2k: "Y2K", street: "Street", vintage: "Vintage poster", bauhaus: "Bauhaus" };
 const LOOK_GROUPS = [...new Set(TEMPLATES.map((t) => t.look))].map((look) => ({
   look,
   label: LOOK_LABELS[look] || look,
