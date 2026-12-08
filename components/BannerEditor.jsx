@@ -309,6 +309,42 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
     }
   }
 
+  // WhatsApp Status wants a tall 9:16 picture, so this always shares the Story size, whatever size is on screen.
+  async function shareStatus() {
+    setMsg("");
+    try {
+      let canvas = canvasRef.current;
+      if (size !== "story") {
+        canvas = document.createElement("canvas");
+        drawBanner(canvas, { ...opts, size: "story" });
+      }
+      const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t save the banner"))), "image/png"));
+      const name = `status-${shopSlug || "banner"}.png`;
+      const file = new File([blob], name, { type: "image/png" });
+      const caption = headline.trim().slice(0, 200);
+      if (navigator.canShare?.({ files: [file] })) {
+        setMsg("In the menu that opens, choose WhatsApp, then “My status”.");
+        try {
+          await navigator.share({ files: [file], text: caption });
+          return;
+        } catch (e) {
+          if (e?.name === "AbortError") return;
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setMsg("Saved. Now open WhatsApp → Status → the + button, and pick this picture.");
+    } catch (err) {
+      setMsg(err.message);
+    }
+  }
+
   const tabs = [
     ["templates", "Templates"],
     ["layout", "Layout"],
@@ -639,6 +675,12 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
 
       <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 bg-stone-950 px-3 py-3">
         {msg && <p className="w-full text-center text-xs text-white/80">{msg}</p>}
+        <button type="button" onClick={shareStatus} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] py-3 text-sm font-semibold text-[#06260f]">
+          <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
+            <path d="M12.04 2a9.93 9.93 0 0 0-8.5 15.07L2 22l5.1-1.5A9.94 9.94 0 1 0 12.04 2Zm5.8 14.13c-.25.7-1.43 1.34-1.97 1.4-.5.06-1.13.08-1.82-.12a16.7 16.7 0 0 1-1.65-.61c-2.9-1.25-4.78-4.17-4.92-4.37-.14-.2-1.17-1.56-1.17-2.97s.74-2.1 1-2.39c.26-.29.57-.36.76-.36h.55c.18 0 .42-.07.65.5.25.58.83 2 .9 2.15.07.14.12.31.02.5-.1.2-.15.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.12.58.17.29.75 1.24 1.62 2.01 1.11 1 2.05 1.3 2.34 1.45.29.14.46.12.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.8 1.97.94.29.15.48.22.55.34.07.12.07.7-.18 1.4Z" />
+          </svg>
+          Share to WhatsApp Status
+        </button>
         <button type="button" onClick={download} className="flex-1 rounded-xl bg-white py-3 text-sm font-semibold text-ink">
           ⬇ Download
         </button>
