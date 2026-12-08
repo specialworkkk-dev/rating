@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dominantColor, loadBannerFont, loadImage, photoFromFile, photoIssues } from "@/lib/bannerAssets";
 import { drawBanner } from "@/lib/bannerCanvas";
-import { categoryById, CATEGORIES, LAYOUTS, makePalette, PALETTES, paletteById, SIZES, suggestBadge } from "@/lib/bannerConfig";
+import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
 
 const PREFS_KEY = "rb_banner_prefs";
 const dateFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -36,21 +36,21 @@ function loadPrefs() {
 }
 
 /** A small preview of one layout, drawn with the owner's own offer. */
-function Thumb({ layout, opts, rev, selected, onPick, label }) {
+function Thumb({ layout, over = {}, delay = 0, opts, rev, selected, onPick, label }) {
   const ref = useRef(null);
   useEffect(() => {
     const t = setTimeout(() => {
       const el = ref.current;
       if (!el) return;
       const tmp = document.createElement("canvas");
-      drawBanner(tmp, { ...opts, layout });
+      drawBanner(tmp, { ...opts, qrUrl: null, ...over, layout });
       const w = 150;
       el.width = w;
       el.height = Math.round((w * tmp.height) / tmp.width);
       const ctx = el.getContext("2d");
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(tmp, 0, 0, el.width, el.height);
-    }, 120);
+    }, 120 + delay);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rev, layout]);
@@ -74,11 +74,13 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   const drag = useRef(null);
   const prefs = useMemo(() => (typeof window === "undefined" ? {} : loadPrefs()), []);
 
-  const [tab, setTab] = useState("layout");
+  const [tab, setTab] = useState("templates");
   const [size, setSize] = useState(prefs.size && SIZES[prefs.size] ? prefs.size : "story");
   const [layout, setLayout] = useState(prefs.layout && LAYOUTS.some((l) => l.id === prefs.layout) ? prefs.layout : "hero");
+  const [look, setLook] = useState(prefs.look || "classic");
+  const [tplId, setTplId] = useState(prefs.tpl || null);
   const [category, setCategory] = useState(() => (prefs.category ? prefs.category : guessCategory(shopName)));
-  const [pal, setPal] = useState(prefs.pal || { id: categoryById(prefs.category || guessCategory(shopName)).palette });
+  const [pal, setPal] = useState(() => (prefs.tpl && templateById(prefs.tpl) ? { id: "tpl", palette: templateById(prefs.tpl).palette } : prefs.pal || { id: categoryById(prefs.category || guessCategory(shopName)).palette }));
   const [photo, setPhoto] = useState(null);
   const [photoPos, setPhotoPos] = useState({ zoom: 1, x: 0, y: 0 });
   const [brighten, setBrighten] = useState(false);
@@ -137,11 +139,12 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
 
   useEffect(() => {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ size, layout, category, pal: pal.id === "logo" || pal.id === "custom" ? pal : { id: pal.id } }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ size, layout, look, tpl: tplId, category, pal: pal.id === "logo" || pal.id === "custom" ? pal : { id: pal.id } }));
     } catch {}
-  }, [size, layout, category, pal]);
+  }, [size, layout, look, tplId, category, pal]);
 
   const palette = useMemo(() => {
+    if (pal.id === "tpl") return pal.palette;
     if (pal.id === "custom") return makePalette(pal.base, "Your colour");
     if (pal.id === "logo") return makePalette(pal.base, "Logo colour");
     return paletteById(pal.id);
@@ -151,6 +154,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
     () => ({
       size,
       layout,
+      look,
       category,
       palette,
       photo,
@@ -166,7 +170,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
       qrUrl: qrOn && shopSlug && typeof window !== "undefined" ? `${window.location.origin}/r/${shopSlug}/offers` : null,
       showBrand,
     }),
-    [size, layout, category, palette, photo, photoPos, brighten, logo, shopName, headline, badgeText, cta, validOn, codeOn, codeText, qrOn, shopSlug, showBrand]
+    [size, layout, look, category, palette, photo, photoPos, brighten, logo, shopName, headline, badgeText, cta, validOn, codeOn, codeText, qrOn, shopSlug, showBrand]
   );
 
   // Redraw the banner whenever anything changes.
@@ -188,7 +192,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
     const next = categoryById(id);
     const prev = categoryById(category);
     setCategory(id);
-    setPal({ id: next.palette });
+    if (!tplId) setPal({ id: next.palette });
     if (!touched.current.cta || cta === prev.cta) {
       setCta(next.cta);
       touched.current.cta = false;
@@ -197,6 +201,23 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
       setBadgeText(suggestBadge(headline, next.badge));
       touched.current.badge = false;
     }
+  };
+
+  const applyTemplate = (t) => {
+    setLayout(t.layout);
+    setLook(t.look);
+    setPal({ id: "tpl", palette: t.palette });
+    setTplId(t.id);
+  };
+  const applyOccasion = (o) => {
+    setHeadline(o.headline);
+    setBadgeText(o.badge);
+    setCta(o.cta);
+    touched.current = { badge: true, cta: true };
+  };
+  const pickColour = (next) => {
+    setPal(next);
+    setTplId(null);
   };
 
   async function pickPhoto(e) {
@@ -283,6 +304,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   }
 
   const tabs = [
+    ["templates", "Templates"],
     ["layout", "Layout"],
     ["photo", "Photo"],
     ["text", "Text"],
@@ -333,6 +355,40 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
           </div>
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+            {tab === "templates" && (
+              <>
+                <div>
+                  <p className="text-xs font-medium text-muted">1. Pick the words (optional)</p>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {OCCASIONS.map((o) => (
+                      <button key={o.id} type="button" onClick={() => applyOccasion(o)} className={chip(headline === o.headline)}>
+                        {o.emoji} {o.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted">Fills in the offer text, sticker and button. You can change every word in the Text tab.</p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted">2. Pick a style</p>
+                  <div className="mt-1 grid grid-cols-3 gap-1.5">
+                    {TEMPLATES.map((t, i) => (
+                      <Thumb
+                        key={t.id}
+                        layout={t.layout}
+                        over={{ look: t.look, palette: t.palette }}
+                        delay={i * 45}
+                        label={t.label}
+                        opts={opts}
+                        rev={rev}
+                        selected={tplId === t.id}
+                        onPick={() => applyTemplate(t)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
             {tab === "layout" && (
               <>
                 <div>
@@ -535,7 +591,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                       <button
                         key={p.id}
                         type="button"
-                        onClick={() => setPal({ id: p.id })}
+                        onClick={() => pickColour({ id: p.id })}
                         aria-label={p.label}
                         title={p.label}
                         aria-pressed={pal.id === p.id}
@@ -548,7 +604,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {logoColor && (
-                      <button type="button" onClick={() => setPal({ id: "logo", base: logoColor })} className={chip(pal.id === "logo")}>
+                      <button type="button" onClick={() => pickColour({ id: "logo", base: logoColor })} className={chip(pal.id === "logo")}>
                         <span className="mr-1 inline-block size-2.5 rounded-full align-middle" style={{ background: logoColor }} /> Match my logo
                       </button>
                     )}
@@ -557,7 +613,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                       <input
                         type="color"
                         value={pal.base || "#e8590c"}
-                        onChange={(e) => setPal({ id: "custom", base: e.target.value })}
+                        onChange={(e) => pickColour({ id: "custom", base: e.target.value })}
                         className="size-5 cursor-pointer rounded border-0 bg-transparent p-0"
                       />
                     </label>
