@@ -6,6 +6,12 @@ import { drawBanner } from "@/lib/bannerCanvas";
 import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
 
 const PREFS_KEY = "rb_banner_prefs";
+const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night" };
+const LOOK_GROUPS = [...new Set(TEMPLATES.map((t) => t.look))].map((look) => ({
+  look,
+  label: LOOK_LABELS[look] || look,
+  items: TEMPLATES.map((t, index) => ({ ...t, index })).filter((t) => t.look === look),
+}));
 const dateFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const dayLabel = (iso) => (iso ? dateFmt.format(new Date(`${iso}T12:00:00+05:30`)) : null);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -370,21 +376,26 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted">2. Pick a style</p>
-                  <div className="mt-1 grid grid-cols-3 gap-1.5">
-                    {TEMPLATES.map((t, i) => (
-                      <Thumb
-                        key={t.id}
-                        layout={t.layout}
-                        over={{ look: t.look, palette: t.palette }}
-                        delay={i * 45}
-                        label={t.label}
-                        opts={opts}
-                        rev={rev}
-                        selected={tplId === t.id}
-                        onPick={() => applyTemplate(t)}
-                      />
-                    ))}
-                  </div>
+                  {LOOK_GROUPS.map((g) => (
+                    <div key={g.look} className="mt-2">
+                      <p className="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">{g.label}</p>
+                      <div className="mt-1 grid grid-cols-3 gap-1.5">
+                        {g.items.map((t) => (
+                          <Thumb
+                            key={t.id}
+                            layout={t.layout}
+                            over={{ look: t.look, palette: t.palette }}
+                            delay={t.index * 45}
+                            label={t.label}
+                            opts={opts}
+                            rev={rev}
+                            selected={tplId === t.id}
+                            onPick={() => applyTemplate(t)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </>
             )}
