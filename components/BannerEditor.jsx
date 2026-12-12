@@ -6,11 +6,10 @@ import { drawBanner } from "@/lib/bannerCanvas";
 import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
 
 const PREFS_KEY = "rb_banner_prefs";
-const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night", editorial: "Editorial (Swiss)", zen: "Zen (Japan)", soft: "Soft studio (Korea)", y2k: "Y2K", street: "Street", vintage: "Vintage poster", bauhaus: "Bauhaus" };
-const LOOK_GROUPS = [...new Set(TEMPLATES.map((t) => t.look))].map((look) => ({
-  look,
-  label: LOOK_LABELS[look] || look,
-  items: TEMPLATES.map((t, index) => ({ ...t, index })).filter((t) => t.look === look),
+const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night", editorial: "Editorial (Swiss)", zen: "Zen (Japan)", soft: "Soft studio (Korea)", y2k: "Y2K", street: "Street", vintage: "Vintage poster", bauhaus: "Bauhaus", d3: "3D", gold3d: "3D" };
+const LOOK_GROUPS = [...new Set(TEMPLATES.map((t) => LOOK_LABELS[t.look] || t.look))].map((label) => ({
+  label,
+  items: TEMPLATES.map((t, index) => ({ ...t, index })).filter((t) => (LOOK_LABELS[t.look] || t.look) === label),
 }));
 const dateFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const dayLabel = (iso) => (iso ? dateFmt.format(new Date(`${iso}T12:00:00+05:30`)) : null);
@@ -413,7 +412,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                 <div>
                   <p className="text-xs font-medium text-muted">2. Pick a style</p>
                   {LOOK_GROUPS.map((g) => (
-                    <div key={g.look} className="mt-2">
+                    <div key={g.label} className="mt-2">
                       <p className="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">{g.label}</p>
                       <div className="mt-1 grid grid-cols-3 gap-1.5">
                         {g.items.map((t) => (
