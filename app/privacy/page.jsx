@@ -202,6 +202,8 @@ const sections = [
           For shop owners we store your name, email address, a contact phone number if you give us one (seen only by the{" "}
           {P} team, to call you about your account), your shop’s details (name, logo, Google listing ID, plan and payments),
           and your password in a scrambled form that nobody can read, not even us. A login cookie keeps you signed in.
+          If you choose to link a crypto wallet for the optional RBT holder discount, we also store that wallet’s public address and
+          its RBT balance (a public blockchain figure) until you unlink it. We never ask for your seed phrase or private key.
         </p>
         <p>
           We use this to run your account, show your dashboard, and contact you about your plan. We keep it while your account is

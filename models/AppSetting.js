@@ -10,6 +10,7 @@ const AppSettingSchema = new mongoose.Schema(
     ownersTold: Switch, // token section in the Terms; owners agree again
     legalOk: Switch, // lawyer and CA approved: real network allowed
     burnsPaused: Switch, // stop the daily burn
+    holdDiscount: Switch, // owners who hold RBT get a discount on the base plan
     // _id "data": how many months of raw records (each rating, scan, Google tap) to keep.
     rawKeepMonths: Number,
     rawKeepChangedAt: Date,

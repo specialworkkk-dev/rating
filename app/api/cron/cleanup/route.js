@@ -3,6 +3,7 @@ import { cleanupAll } from "@/lib/cleanup";
 import { connectDB } from "@/lib/db";
 import { getRawKeepMonths } from "@/lib/dataSettings";
 import { runDailyBurns } from "@/lib/token";
+import { refreshAllDiscounts } from "@/lib/holdDiscount";
 import { deleteUnusedOfferPhotos } from "@/lib/imageStore";
 import Offer from "@/models/Offer";
 
@@ -33,6 +34,14 @@ export async function GET(req) {
     tokenBurn = { status: "error", error: String(err?.message || err).slice(0, 300) };
   }
   console.log("[token-burn]", JSON.stringify(tokenBurn));
+  // Re-check every linked wallet's RBT balance for the owners' hold discount.
+  let holdDiscount;
+  try {
+    holdDiscount = await refreshAllDiscounts();
+  } catch (err) {
+    holdDiscount = { status: "error", error: String(err?.message || err).slice(0, 300) };
+  }
+  console.log("[hold-discount]", JSON.stringify(holdDiscount));
   // Offer photos uploaded but never sent (removed or abandoned), older than a day.
   let photos;
   try {
@@ -42,5 +51,5 @@ export async function GET(req) {
     photos = { error: String(err?.message || err).slice(0, 200) };
   }
   console.log("[offer-photos]", JSON.stringify(photos));
-  return Response.json({ ...result, tokenBurn, photos });
+  return Response.json({ ...result, tokenBurn, holdDiscount, photos });
 }

@@ -2,6 +2,9 @@ import BurnNowButton from "@/components/BurnNowButton";
 import TokenSwitches from "@/components/TokenSwitches";
 import TokenWallet from "@/components/TokenWallet";
 import { getTokenSettings } from "@/lib/tokenSettings";
+import { holdDiscountStatus, TOKEN_SYMBOL } from "@/lib/holdDiscount";
+import { connectDB } from "@/lib/db";
+import Shop from "@/models/Shop";
 import { card } from "@/components/ui";
 import { fmtNum } from "@/lib/format";
 import { requirePageRole } from "@/lib/session";
@@ -49,7 +52,14 @@ function Figure({ label, value, hint }) {
 
 export default async function TokenPage() {
   await requirePageRole("admin");
-  const [{ config: c, chain, burns, error }, settings] = await Promise.all([getTokenStatus(), getTokenSettings()]);
+  await connectDB();
+  const [{ config: c, chain, burns, error }, settings, hold, linked, discounted] = await Promise.all([
+    getTokenStatus(),
+    getTokenSettings(),
+    holdDiscountStatus(),
+    Shop.countDocuments({ tokenWallet: { $type: "string" } }),
+    Shop.countDocuments({ tokenDiscountPct: { $gt: 0 } }),
+  ]);
   const confirmed = burns.filter((b) => b.status === "confirmed");
   const recentDaily = confirmed.slice(0, 7).reduce((a, b) => a + (b.tokens || 0), 0) / Math.max(1, Math.min(7, confirmed.length));
   const poolDaysLeft = chain?.burnPool && recentDaily ? Math.round(chain.burnPool / recentDaily) : null;
@@ -75,6 +85,30 @@ export default async function TokenPage() {
         settings={settings}
         vesting={chain?.vesting ? { cliff: fmtUnix(chain.vesting.cliff), end: fmtUnix(chain.vesting.end) } : null}
       />
+
+      <section className={`${card} space-y-2 text-sm`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold">Owner discount: hold {TOKEN_SYMBOL}, pay less</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${hold.active ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-600"}`}>
+            {hold.active ? "Live" : "Not live"}
+          </span>
+        </div>
+        <p className="text-muted">
+          {hold.tiers.map((t) => `Hold ${fmtNum(t.min)} ${TOKEN_SYMBOL} → ${t.pct}% off`).join(" · ")}. Applies to the base plan only (not Offers). Change the levels with
+          <code className="mx-1 rounded bg-stone-100 px-1">TOKEN_DISCOUNT_TIERS</code> (for example <code className="rounded bg-stone-100 px-1">10000:10,50000:25</code>).
+        </p>
+        <p>
+          <b>{linked}</b> {linked === 1 ? "shop has" : "shops have"} a linked wallet · <b>{discounted}</b> {discounted === 1 ? "gets" : "get"} a discount now.
+        </p>
+        {hold.warning && <p className="text-amber-800">⚠ {hold.warning}</p>}
+        {!hold.active && (
+          <ul className="list-disc space-y-0.5 pl-5 text-amber-900">
+            {hold.problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {!c.configured ? (
         <section className={`${card} space-y-2 text-sm`}>

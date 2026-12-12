@@ -84,6 +84,7 @@ wallet could be taken, not all 20 crore.
    TOKEN_BURN_WALLET_KEY=0x...          (hot burn wallet private key, Secret)
    TOKEN_BURN_START=2026-12-01          (first day to burn, YYYY-MM-DD)
    TOKEN_BURN_PER_RATING=10
+   TOKEN_DISCOUNT_TIERS=10000:10,50000:25   (optional; owner holder discount, see above)
    ```
 
 2. Redeploy. Then open **Admin → Token**. You should see the supply, the team lock and the wallets.
@@ -97,6 +98,21 @@ wallet could be taken, not all 20 crore.
 3. The admin Shops list shows "terms not agreed" until each owner has agreed.
 
 Customers see nothing: no token wording anywhere on the rating pages.
+
+### Optional: owner discount, "hold RBT, pay less" (test it now on the test network)
+
+Shop owners who hold RBT in their own wallet get a discount on the **base plan** (not on Offers). The app only *reads* their balance; nobody pays in RBT and no price for RBT is needed.
+
+1. **Before deploying the app:** run `npm run migrate` (against production too). It adds the index that lets one wallet link to one shop only.
+2. Optional, in Vercel: `TOKEN_DISCOUNT_TIERS=10000:10,50000:25` (hold 10,000 RBT for 10% off, 50,000 for 25%). Each level must give a bigger discount than the one before; the most allowed is 50%. Without it, those two levels are used.
+3. **Admin → Token → Switches:** "Owners told" must be on, then turn on **"Hold RBT, get a discount (owners)"**. The Terms become version 3 (with an optional holder-discount clause) and every owner is asked to agree again.
+4. The **"Owner discount"** box on the Token page says "Live", or lists what is still missing.
+5. Owners then see **"RBT holder discount"** on their dashboard, connect MetaMask, and sign a free message (it proves the wallet is theirs and cannot move anything). The discount shows on their plan price, and in Admin as "RBT holder −10%".
+6. Balances are re-checked every night and when the owner presses "Check my balance". Switching the feature off removes every discount at once.
+
+How payment works is unchanged: you still mark a shop paid by hand, and the amount shown on the button already includes the discount. **Before marking paid, glance at the shop's discount in Admin.** It is the balance from the last check, so a wallet could briefly borrow tokens. If you see doubtful cases, ask the owner to keep the discount level for a month, or check the wallet on BscScan.
+
+**On the real network** it needs the same two gates as the burn: "Owners told" and "Lawyer & CA approved". Ask your lawyer and CA about the discount as well: a price reduction linked to holding a token may have tax (GST) and consumer-law treatment of its own.
 
 ## Step 5: real launch on BNB Smart Chain (only after Step 0)
 

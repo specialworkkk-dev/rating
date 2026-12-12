@@ -1,4 +1,5 @@
 import { bad, readJson } from "@/lib/http";
+import { refreshAllDiscounts } from "@/lib/holdDiscount";
 import { requireApiRole } from "@/lib/session";
 import { getTokenSettings, setTokenSwitch, SWITCH_KEYS } from "@/lib/tokenSettings";
 
@@ -14,5 +15,9 @@ export async function PATCH(req) {
   if (typeof on !== "boolean") return bad("on must be true or false");
   if (key === "legalOk" && on && confirm !== "APPROVED") return bad("Type APPROVED to confirm your lawyer and CA have approved in writing");
   await setTokenSwitch(key, on, user.email);
+  // These switches decide whether the owners' RBT discount applies: update every shop now.
+  if (["holdDiscount", "ownersTold", "legalOk"].includes(key)) {
+    await refreshAllDiscounts().catch((err) => console.error("[hold-discount] refresh failed:", err?.message));
+  }
   return Response.json({ ok: true, settings: await getTokenSettings() });
 }

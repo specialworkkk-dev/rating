@@ -24,6 +24,14 @@ const SWITCHES = [
     confirmOff: "Turn off? Real-network burns stop until it is switched on again.",
   },
   {
+    key: "holdDiscount",
+    title: "Hold RBT, get a discount (owners)",
+    on: "Owners can link a wallet on their dashboard. Holding the set amount of RBT gives a discount on the base plan (not Offers). Balances are re-checked every night.",
+    off: "No owner discount. Any discount already given is removed.",
+    confirmOn: "Turn on? Owners will be asked to agree to the updated Terms (version 3), and can then link a wallet to get the discount. Needs “Owners told” on.",
+    confirmOff: "Turn off? Every owner's RBT discount ends right away, and their plan price goes back to the list price.",
+  },
+  {
     key: "burnsPaused",
     title: "Pause daily burns",
     on: "Burns are paused: nothing is burned until you switch this off. Paused days are burned afterwards (up to 7 per night).",

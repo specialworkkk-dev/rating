@@ -12,7 +12,7 @@ export const metadata = {
 };
 
 // TOKEN_TERMS: the admin's "Owners told" switch (Admin → Token).
-const buildSections = (TOKEN_TERMS) => [
+const buildSections = (TOKEN_TERMS, HOLD_DISCOUNT) => [
   {
     id: "service",
     title: "The service",
@@ -254,8 +254,19 @@ const buildSections = (TOKEN_TERMS) => [
                   Only a single daily count is used. <b>No names, phone numbers, messages, devices or shop-level figures</b> are
                   shared or put on the blockchain.
                 </li>
-                <li>It does not change your service, your price, your figures or how your customers rate you.</li>
-                <li>You are not asked to buy, hold or promote RBT, and it is not part of your plan or payment.</li>
+                <li>It does not change your service, your figures or how your customers rate you{HOLD_DISCOUNT ? "" : ", or your price"}.</li>
+                {HOLD_DISCOUNT ? (
+                  <li>
+                    <b>Optional holder discount.</b> You may, if you wish, link a wallet by signing a free message (it cannot move funds or
+                    tokens). While that wallet holds enough RBT, your monthly plan price is reduced as shown on your dashboard (the Offers
+                    add-on is not reduced). We only read the wallet’s public RBT balance, once a day and when you press “Check my balance”;
+                    if it drops, the discount drops with it. One wallet can be linked to one shop. You can unlink at any time. We may change
+                    or end the discount with notice. It is never a reward for reviews. You are not asked to buy, hold or promote RBT, and
+                    your plan works fully without it.
+                  </li>
+                ) : (
+                  <li>You are not asked to buy, hold or promote RBT, and it is not part of your plan or payment.</li>
+                )}
                 <li>RBT is not an investment offer from {P}, and no one is promised that its price will rise.</li>
               </ul>
             </>
@@ -294,7 +305,8 @@ const buildSections = (TOKEN_TERMS) => [
 export const dynamic = "force-dynamic";
 
 export default async function TermsPage() {
-  const sections = buildSections((await getTokenSettings()).ownersTold.on);
+  const settings = await getTokenSettings();
+  const sections = buildSections(settings.ownersTold.on, settings.holdDiscount.on);
   return (
     <LegalPage
       title="Terms of Service"

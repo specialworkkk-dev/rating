@@ -156,7 +156,16 @@ export default function BillingPanel({ shop }) {
           </button>
         </form>
         <p className="text-xs text-muted">
-          Total for this shop: <b className="text-ink">{formatINR(shop.monthlyPrice)}</b>
+          Total for this shop:{" "}
+          {shop.discountPct > 0 ? (
+            <>
+              <s className="text-muted">{formatINR(shop.monthlyPrice)}</s>{" "}
+              <b className="text-ink">{formatINR(shop.discountedMonthlyPrice)}</b>{" "}
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">RBT holder −{shop.discountPct}%</span>
+            </>
+          ) : (
+            <b className="text-ink">{formatINR(shop.monthlyPrice)}</b>
+          )}
           {shop.offersEnabled ? (
             <>
               {" "}+ Offers <b className="text-ink">{formatINR(shop.offersPrice)}</b> ={" "}

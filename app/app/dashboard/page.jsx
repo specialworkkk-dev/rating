@@ -11,6 +11,7 @@ import { hasAgreedToTerms } from "@/lib/legal";
 import { getTermsVersion } from "@/lib/tokenSettings";
 import GettingStarted from "@/components/GettingStarted";
 import PausedNotice from "@/components/PausedNotice";
+import OwnerWalletCard from "@/components/OwnerWalletCard";
 import QrPoster from "@/components/QrPoster";
 import ShopSocialCard from "@/components/ShopSocialCard";
 import SpikeWarning from "@/components/SpikeWarning";
@@ -21,7 +22,9 @@ import { POSTER_DESIGN } from "@/lib/posterDesign";
 import { fmtNum } from "@/lib/format";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { getShopSpike } from "@/lib/spike";
-import { formatINR, totalPrice } from "@/lib/pricing";
+import { formatINR, holdDiscountPct, totalPrice } from "@/lib/pricing";
+import { holdDiscountStatus, TOKEN_SYMBOL } from "@/lib/holdDiscount";
+import { walletState } from "@/lib/ownerWallet";
 import { siteUrl } from "@/lib/site";
 import { getDailySeries, getShopStats, hasAnyRating, normalizeRange, sinceFor } from "@/lib/stats";
 
@@ -55,13 +58,14 @@ export default async function DashboardPage({ searchParams }) {
   const range = normalizeRange((await searchParams).range);
   const sparkDays = range === "7" ? 7 : 30;
   // Everything loads in parallel; the day-by-day series feeds the sparklines.
-  const [stats, base, series, everRated, spike, termsVersion] = await Promise.all([
+  const [stats, base, series, everRated, spike, termsVersion, hold] = await Promise.all([
     getShopStats(shop._id, sinceFor(range)),
     siteUrl(),
     getDailySeries(shop._id, sparkDays),
     hasAnyRating(shop._id),
     getShopSpike(shop._id),
     getTermsVersion(),
+    holdDiscountStatus(),
   ]);
   // Every 2 months: suggest deleting feedback older than 2 months (never automatic).
   const oldFeedback = hasAgreedToTerms(shop, termsVersion) ? await feedbackReminderCount(shop) : 0;
@@ -73,7 +77,7 @@ export default async function DashboardPage({ searchParams }) {
   const planText =
     shop.status === "trial"
       ? `Free trial${daysLeft != null ? ` · ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left` : ""}`
-      : `${formatINR(totalPrice(shop))}/month${shop.offersEnabled ? " incl. Offers" : ""}${until ? ` · paid until ${fmtDate(until)}` : ""}`;
+      : `${formatINR(totalPrice(shop))}/month${shop.offersEnabled ? " incl. Offers" : ""}${holdDiscountPct(shop) ? ` · ${TOKEN_SYMBOL} holder −${holdDiscountPct(shop)}%` : ""}${until ? ` · paid until ${fmtDate(until)}` : ""}`;
 
   const period = { 7: "In the last 7 days", 30: "In the last 30 days", all: "So far" }[range];
   const summary = stats.ratings
@@ -115,6 +119,7 @@ export default async function DashboardPage({ searchParams }) {
         <StatsCards stats={stats} series={series} />
 
 
+        {hold.active && hasAgreedToTerms(shop, termsVersion) && <OwnerWalletCard initial={walletState(shop, hold)} symbol={TOKEN_SYMBOL} />}
         <QrPoster
           endpoint="/api/dashboard/qr"
           ratingUrl={ratingUrl}

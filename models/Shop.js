@@ -45,6 +45,16 @@ const ShopSchema = new mongoose.Schema(
     // The Terms of Service version the owner agreed to (see lib/legal.js), and when.
     termsVersion: Number,
     termsAcceptedAt: Date,
+    // RBT hold-to-discount (lib/holdDiscount.js). The wallet is linked by a signed
+    // message; the balance and discount are a snapshot refreshed daily and on request.
+    // One wallet can be linked to one shop only (unique index below).
+    tokenWallet: { type: String, lowercase: true, trim: true },
+    tokenWalletLinkedAt: Date,
+    tokenBalance: Number,
+    tokenDiscountPct: { type: Number, default: 0, min: 0, max: 50 },
+    tokenCheckedAt: Date,
+    // A pending signing request (one at a time, expires in 10 minutes).
+    walletChallenge: { nonce: String, address: String, issuedAt: Date },
     // When the shop was last paused, for the "delete within 90 days" reminder.
     pausedAt: Date,
     // The owner's answer to the "delete feedback older than 2 months?" pop-up:
@@ -53,6 +63,9 @@ const ShopSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// A wallet can discount only one shop; shops without a wallet are not indexed.
+ShopSchema.index({ tokenWallet: 1 }, { unique: true, partialFilterExpression: { tokenWallet: { $type: "string" } } });
 
 ShopSchema.pre("save", function () {
   if (this.isModified("status")) this.pausedAt = this.status === "paused" ? new Date() : undefined;
