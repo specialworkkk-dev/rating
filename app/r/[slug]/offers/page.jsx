@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import FollowOffers from "@/components/FollowOffers";
 import ShopHeader from "@/components/ShopHeader";
+import ShopVisitCard from "@/components/ShopVisitCard";
 import SocialFollow from "@/components/SocialFollow";
 import { BRAND } from "@/lib/brand";
 import { INLINE_ICON } from "@/lib/inlineIcon";
@@ -40,6 +41,7 @@ export default async function FollowPage({ params }) {
       {shop.offers ? (
         <>
           <FollowOffers slug={shop.slug} shopName={shop.name} />
+          <ShopVisitCard shopName={shop.name} mapsUrl={shop.mapsUrl} phone={shop.publicPhone} />
           <SocialFollow instagramUrl={shop.instagramUrl} facebookUrl={shop.facebookUrl} />
         </>
       ) : (
