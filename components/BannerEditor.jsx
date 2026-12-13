@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { dominantColor, loadBannerFont, loadImage, photoFromFile, photoIssues } from "@/lib/bannerAssets";
 import { drawBanner } from "@/lib/bannerCanvas";
 import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
@@ -56,19 +56,51 @@ function pumpThumbs() {
   else thumbPumping = false;
 }
 
+// Thumbnails already drawn are kept (up to 100), so coming back to a tab shows them at once.
+const thumbCache = new Map();
+const THUMB_CACHE_MAX = 100;
+const objIds = new WeakMap();
+let objSeq = 0;
+const idOf = (o) => {
+  if (!o) return 0;
+  if (!objIds.has(o)) objIds.set(o, ++objSeq);
+  return objIds.get(o);
+};
+const thumbKey = (o) => JSON.stringify({ ...o, photo: idOf(o.photo), logo: idOf(o.logo) });
+
 /** A small preview of one layout, drawn with the owner's own offer. Drawn small, only when on screen, after a short pause. */
-function Thumb({ layout, over = {}, opts, rev, selected, onPick, label }) {
+function Thumb({ layout, over = {}, opts, rev, ready, selected, onPick, label }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     let alive = true;
     let timer = null;
+    const o = { ...opts, qrUrl: null, ...over, layout };
+    const key = thumbKey(o) + (ready ? "+f" : "-f"); // a thumbnail drawn before the fonts loaded is never reused
+    const paint = (src) => {
+      el.width = src.width;
+      el.height = src.height;
+      el.getContext("2d").drawImage(src, 0, 0);
+    };
+    const cached = thumbCache.get(key);
+    if (cached) {
+      thumbCache.delete(key);
+      thumbCache.set(key, cached); // most recently used
+      paint(cached);
+      return;
+    }
     const draw = () => {
       if (!alive) return;
       try {
         const full = SIZES[opts.size] || SIZES.story;
-        drawBanner(el, { ...opts, qrUrl: null, ...over, layout, scale: 220 / full.w });
+        drawBanner(el, { ...o, scale: 220 / full.w });
+        const copy = document.createElement("canvas");
+        copy.width = el.width;
+        copy.height = el.height;
+        copy.getContext("2d").drawImage(el, 0, 0);
+        thumbCache.set(key, copy);
+        if (thumbCache.size > THUMB_CACHE_MAX) thumbCache.delete(thumbCache.keys().next().value);
       } catch {}
     };
     const io = new IntersectionObserver(
@@ -86,7 +118,7 @@ function Thumb({ layout, over = {}, opts, rev, selected, onPick, label }) {
       io.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rev, layout]);
+  }, [rev, layout, ready]);
   return (
     <button type="button" onClick={onPick} aria-pressed={selected} className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 ${selected ? "bg-stone-900" : "bg-stone-100 hover:bg-stone-200"}`}>
       <canvas ref={ref} width={220} height={391} className="h-auto w-full rounded-md bg-stone-300" />
@@ -133,6 +165,11 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   const [fontReady, setFontReady] = useState(false);
   const [msg, setMsg] = useState("");
   const [rev, setRev] = useState(0);
+  // The live preview is drawn only as large as it is shown; downloads and shares are drawn full size.
+  const boxRef = useRef(null);
+  const warm = useRef({ canvas: null, opts: null });
+  const [box, setBox] = useState(null);
+  const [dpr, setDpr] = useState(1);
 
   // Load the font, the shop's logo and (if there is one) the offer's photo.
   useEffect(() => {
@@ -206,12 +243,33 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
     [size, layout, look, category, palette, photo, photoPos, brighten, logo, shopName, headline, badgeText, cta, validOn, codeOn, codeText, qrOn, shopSlug, showBrand]
   );
 
+  // Measure the preview area (also when a laptop window is resized).
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setBox((b) => (b && Math.abs(b.w - r.width) < 1 && Math.abs(b.h - r.height) < 1 ? b : { w: r.width, h: r.height }));
+      setDpr(Math.min(window.devicePixelRatio || 1, 2));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // On-screen size: the same as before (as big as fits, never bigger than the real picture).
+  const full = SIZES[size] || SIZES.story;
+  const fit = box ? Math.max(0.05, Math.min(1, box.w / full.w, box.h / full.h)) : 0.3;
+  // Pixels actually drawn for the preview: what the screen can show (at most 2x sharp), and at most about 1 million pixels.
+  const previewScale = Math.min(1, Math.max(0.2, Math.ceil(Math.min(fit * dpr, Math.sqrt(1000000 / (full.w * full.h))) * 20) / 20));
+
   // Redraw the banner whenever anything changes.
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       if (canvasRef.current) {
         try {
-          drawBanner(canvasRef.current, opts);
+          drawBanner(canvasRef.current, { ...opts, scale: previewScale });
         } catch (e) {
           console.error("[banner] draw failed:", e);
         }
@@ -219,7 +277,44 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
       setRev((r) => r + 1);
     });
     return () => cancelAnimationFrame(id);
+  }, [opts, fontReady, previewScale]);
+
+  // Free the remembered thumbnails when the editor closes.
+  useEffect(() => () => thumbCache.clear(), []);
+
+  // Once you pause, the full-size picture is prepared quietly, so Download / Share answer at once.
+  useEffect(() => {
+    if (!fontReady) return;
+    const w = warm.current;
+    let timer = null;
+    let idle = null;
+    const run = () => {
+      try {
+        if (!w.canvas) w.canvas = document.createElement("canvas");
+        drawBanner(w.canvas, opts);
+        w.opts = opts;
+      } catch {
+        w.opts = null;
+      }
+    };
+    timer = setTimeout(() => {
+      if (window.requestIdleCallback) idle = window.requestIdleCallback(run, { timeout: 3000 });
+      else run();
+    }, 900);
+    return () => {
+      clearTimeout(timer);
+      if (idle && window.cancelIdleCallback) window.cancelIdleCallback(idle);
+    };
   }, [opts, fontReady]);
+  useEffect(() => {
+    const w = warm.current;
+    return () => {
+      if (w.canvas) {
+        w.canvas.width = 0;
+        w.canvas = null;
+      }
+    };
+  }, []);
 
   const changeCategory = (id) => {
     const next = categoryById(id);
@@ -293,10 +388,20 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
     drag.current = null;
   };
 
-  const toBlob = () =>
-    new Promise((resolve, reject) =>
-      canvasRef.current?.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t save the banner"))), "image/png")
-    );
+  const canvasToBlob = (canvas) =>
+    new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t save the banner"))), "image/png"));
+  // The finished picture at full size: the one prepared in the background if it is current, else drawn now.
+  async function finalCanvas(sizeId = size) {
+    const w = warm.current;
+    if (sizeId === size && w.canvas && w.opts === opts) return w.canvas;
+    setMsg("Preparing your picture…");
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    const c = document.createElement("canvas");
+    drawBanner(c, { ...opts, size: sizeId });
+    setMsg("");
+    return c;
+  }
+  const toBlob = async () => canvasToBlob(await finalCanvas());
   const fileName = `offer-${shopSlug || "banner"}-${size}.png`;
 
   async function download() {
@@ -340,12 +445,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   async function shareStatus() {
     setMsg("");
     try {
-      let canvas = canvasRef.current;
-      if (size !== "story") {
-        canvas = document.createElement("canvas");
-        drawBanner(canvas, { ...opts, size: "story" });
-      }
-      const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn’t save the banner"))), "image/png"));
+      const blob = await canvasToBlob(await finalCanvas("story"));
       const name = `status-${shopSlug || "banner"}.png`;
       const file = new File([blob], name, { type: "image/png" });
       const caption = headline.trim().slice(0, 200);
@@ -394,16 +494,18 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Live preview */}
         <div className="relative flex min-h-0 flex-1 items-center justify-center p-3">
-          <canvas
-            ref={canvasRef}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
-            style={{ maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto", touchAction: tab === "photo" && photo ? "none" : "auto" }}
-            className={`rounded-xl shadow-2xl ring-1 ring-white/10 ${tab === "photo" && photo ? "cursor-grab" : ""}`}
-            aria-label="Banner preview"
-          />
+          <div ref={boxRef} className="absolute inset-3 flex items-center justify-center">
+            <canvas
+              ref={canvasRef}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              style={{ width: `${full.w * fit}px`, height: `${full.h * fit}px`, flex: "none", touchAction: tab === "photo" && photo ? "none" : "auto" }}
+              className={`rounded-xl shadow-2xl ring-1 ring-white/10 ${tab === "photo" && photo ? "cursor-grab" : ""}`}
+              aria-label="Banner preview"
+            />
+          </div>
         </div>
 
         {/* Controls */}
@@ -451,6 +553,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                             label={t.label}
                             opts={opts}
                             rev={rev}
+                            ready={fontReady}
                             selected={tplId === t.id}
                             onPick={() => applyTemplate(t)}
                           />
@@ -478,7 +581,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                   <p className="text-xs font-medium text-muted">Design</p>
                   <div className="mt-1 grid grid-cols-4 gap-1.5 md:grid-cols-3">
                     {LAYOUTS.map((l) => (
-                      <Thumb key={l.id} layout={l.id} label={l.label} opts={opts} rev={rev} selected={layout === l.id} onPick={() => setLayout(l.id)} />
+                      <Thumb key={l.id} layout={l.id} label={l.label} opts={opts} rev={rev} ready={fontReady} selected={layout === l.id} onPick={() => setLayout(l.id)} />
                     ))}
                   </div>
                 </div>

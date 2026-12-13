@@ -1,13 +1,24 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmtNum } from "@/lib/format";
 import { OFFER_TEMPLATES, offerCodeWord } from "@/lib/offerTemplates";
 import OfferCard from "./OfferCard";
-import BannerEditor from "./BannerEditor";
 import ShopHeader from "./ShopHeader";
 import { btnPrimary, btnSecondary, card } from "./ui";
+
+// The banner editor is big, so it is only fetched when the owner opens it (and warmed up as they reach for the button).
+const loadBannerEditor = () => import("./BannerEditor");
+const BannerEditor = dynamic(loadBannerEditor, {
+  ssr: false,
+  loading: () => (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950 text-sm text-white" role="status">
+      Opening the banner editor…
+    </div>
+  ),
+});
 
 // Emoji tabs for offers, grouped so owners find the right one fast.
 const EMOJI_GROUPS = [
@@ -390,7 +401,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
           <button type="button" onClick={() => setPreviewing(true)} disabled={text.trim().length < 3} className={`${btnSecondary} w-full py-3 sm:w-auto`}>
             👁 Preview page
           </button>
-          <button type="button" onClick={() => setPosterOpen(true)} disabled={text.trim().length < 3} className={`${btnSecondary} w-full py-3 sm:w-auto`}>
+          <button type="button" onClick={() => setPosterOpen(true)} onPointerEnter={loadBannerEditor} onTouchStart={loadBannerEditor} onFocus={loadBannerEditor} disabled={text.trim().length < 3} className={`${btnSecondary} w-full py-3 sm:w-auto`}>
             🖼 Make banner
           </button>
           <button
