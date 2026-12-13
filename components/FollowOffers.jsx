@@ -35,6 +35,15 @@ function detect() {
   };
 }
 
+// Where this visitor came from (the owner's Instagram / Facebook / WhatsApp link), if they came from one.
+function cameFrom(slug) {
+  try {
+    return sessionStorage.getItem(`rb_src_${slug}`) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function currentSubscription() {
   const reg = await navigator.serviceWorker.getRegistration(SCOPE);
   return reg ? reg.pushManager.getSubscription() : null;
@@ -83,7 +92,7 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
       const res = await fetch("/api/offers/follow", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, subscription: sub.toJSON(), device: env.device }),
+        body: JSON.stringify({ slug, subscription: sub.toJSON(), device: env.device, from: cameFrom(slug) }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t follow");
       try {
@@ -126,7 +135,7 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
     const res = await fetch("/api/offers/whatsapp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug, phone: f.get("phone"), name: f.get("name"), consent: f.get("consent") === "on" }),
+      body: JSON.stringify({ slug, phone: f.get("phone"), name: f.get("name"), consent: f.get("consent") === "on", from: cameFrom(slug) }),
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
     setBusy(false);

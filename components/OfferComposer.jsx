@@ -378,7 +378,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
       )}
 
       {posterOpen && (
-        <BannerEditor text={text.trim()} endsOn={endsOn} code={withCode ? code : ""} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} offerPhotoUrl={imageUrl} showBrand={showBrand} onClose={() => setPosterOpen(false)} />
+        <BannerEditor text={text.trim()} endsOn={endsOn} code={withCode ? code : ""} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} offerPhotoUrl={imageUrl} showBrand={showBrand} phone={phone} instagramUrl={instagramUrl} facebookUrl={facebookUrl} onClose={() => setPosterOpen(false)} />
       )}
 
       {confirming ? (

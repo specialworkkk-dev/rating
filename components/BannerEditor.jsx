@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { dominantColor, loadBannerFont, loadImage, photoFromFile, photoIssues } from "@/lib/bannerAssets";
 import { drawBanner } from "@/lib/bannerCanvas";
+import BannerPostTab from "./BannerPostTab";
+import { buildCaption } from "@/lib/bannerCaption";
 import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
 
 const PREFS_KEY = "rb_banner_prefs";
@@ -134,7 +136,7 @@ const chip = (on) => `rounded-full px-3 py-1.5 text-xs font-medium whitespace-no
  * The banner editor: pick a layout, add the shop's own photo, edit the words, pick colours.
  * The banner redraws live in this browser; Download / Share give a PNG.
  */
-export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, logoUrl, offerPhotoUrl, showBrand = true, onClose }) {
+export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, logoUrl, offerPhotoUrl, showBrand = true, phone = null, instagramUrl = null, facebookUrl = null, onClose }) {
   const canvasRef = useRef(null);
   const drag = useRef(null);
   const prefs = useMemo(() => (typeof window === "undefined" ? {} : loadPrefs()), []);
@@ -170,6 +172,28 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   const warm = useRef({ canvas: null, opts: null });
   const [box, setBox] = useState(null);
   const [dpr, setDpr] = useState(1);
+
+  // The caption for Instagram / Facebook / WhatsApp: written for the owner, and theirs to edit.
+  const [captionKind, setCaptionKind] = useState("instagram");
+  const [caption, setCaption] = useState("");
+  const captionEdited = useRef(false);
+  const autoCaption = useMemo(
+    () =>
+      buildCaption({
+        kind: captionKind,
+        headline: headline.trim(),
+        shopName,
+        categoryId: category,
+        code: codeOn ? codeText.trim() : "",
+        endsLabel: dayLabel(validOn),
+        phone,
+        link: typeof window === "undefined" ? "" : `${window.location.origin}/r/${shopSlug}/offers?from=${captionKind}`,
+      }),
+    [captionKind, headline, shopName, category, codeOn, codeText, validOn, phone, shopSlug]
+  );
+  useEffect(() => {
+    if (!captionEdited.current) setCaption(autoCaption);
+  }, [autoCaption]);
 
   // Load the font, the shop's logo and (if there is one) the offer's photo.
   useEffect(() => {
@@ -478,6 +502,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
     ["photo", "Photo"],
     ["text", "Text"],
     ["style", "Style"],
+    ["post", "Post"],
   ];
   const noPhotoLayout = layout === "type";
 
@@ -510,7 +535,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
 
         {/* Controls */}
         <div className="flex max-h-[44dvh] shrink-0 flex-col overflow-hidden rounded-t-2xl bg-white text-ink md:max-h-none md:w-[24rem] md:rounded-none">
-          <div className="flex shrink-0 gap-1 border-b border-stone-100 p-1.5" role="tablist" aria-label="Banner controls">
+          <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-stone-100 p-1.5" role="tablist" aria-label="Banner controls">
             {tabs.map(([id, label]) => (
               <button
                 key={id}
@@ -518,7 +543,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`flex-1 rounded-lg py-2 text-sm font-semibold ${tab === id ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100"}`}
+                className={`flex-1 rounded-lg px-1.5 py-2 text-[13px] font-semibold whitespace-nowrap ${tab === id ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100"}`}
               >
                 {label}
               </button>
@@ -747,6 +772,29 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
               </>
             )}
 
+            {tab === "post" && (
+              <BannerPostTab
+                caption={caption}
+                onCaption={(v) => {
+                  captionEdited.current = true;
+                  setCaption(v);
+                }}
+                kind={captionKind}
+                onKind={(k) => {
+                  captionEdited.current = false;
+                  setCaptionKind(k);
+                }}
+                onReset={() => {
+                  captionEdited.current = false;
+                  setCaption(autoCaption);
+                }}
+                headline={headline}
+                shopSlug={shopSlug}
+                instagramUrl={instagramUrl}
+                facebookUrl={facebookUrl}
+                setMsg={setMsg}
+              />
+            )}
             {tab === "style" && (
               <>
                 <div>

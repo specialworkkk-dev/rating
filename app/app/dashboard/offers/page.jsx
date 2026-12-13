@@ -1,3 +1,4 @@
+import MarketingLinks from "@/components/MarketingLinks";
 import OfferComposer from "@/components/OfferComposer";
 import OfferHistoryItem from "@/components/OfferHistoryItem";
 import WhatsAppOffersList from "@/components/WhatsAppOffersList";
@@ -5,6 +6,7 @@ import { card } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { fmtNum } from "@/lib/format";
 import { LEGAL } from "@/lib/legal";
+import { linkTotals } from "@/lib/linkStats";
 import { offersLimit, offersLive, offersUsedThisMonth, pushConfigured } from "@/lib/offers";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { publicShop } from "@/lib/shop";
@@ -66,12 +68,13 @@ export default async function OffersPage({ searchParams }) {
     );
   }
 
-  const [devices, waTotal, waPeople, used, offers] = await Promise.all([
+  const [devices, waTotal, waPeople, used, offers, links] = await Promise.all([
     Follower.aggregate([{ $match: { shopId: shop._id } }, { $group: { _id: "$device", n: { $sum: 1 } } }]),
     WhatsAppOptIn.countDocuments({ shopId: shop._id }),
     WhatsAppOptIn.find({ shopId: shop._id }).sort({ createdAt: -1 }).limit(50).lean(),
     offersUsedThisMonth(shop._id),
     Offer.find({ shopId: shop._id }).sort({ sentAt: -1 }).limit(120).lean(),
+    linkTotals(shop._id, 30).catch(() => []),
   ]);
   const followers = devices.reduce((a, d) => a + d.n, 0);
   const byDevice = Object.fromEntries(devices.map((d) => [d._id, d.n]));
@@ -148,6 +151,8 @@ export default async function OffersPage({ searchParams }) {
         initialText={templateById(template)?.text || ""}
         canUploadPhoto={Boolean(imageStore())}
       />
+
+      <MarketingLinks slug={shop.slug} stats={links} />
 
       <ShopPhoneCard phone={shop.publicPhone || ""} />
 

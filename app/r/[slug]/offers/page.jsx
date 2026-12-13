@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import FollowOffers from "@/components/FollowOffers";
+import LinkSource from "@/components/LinkSource";
 import ShopHeader from "@/components/ShopHeader";
 import ShopVisitCard from "@/components/ShopVisitCard";
 import SocialFollow from "@/components/SocialFollow";
 import { BRAND } from "@/lib/brand";
 import { INLINE_ICON } from "@/lib/inlineIcon";
+import { getShareImage } from "@/lib/offerShare";
 import { getPublicShop, SHOP_CACHE_SECONDS } from "@/lib/shopCache";
 
 // Where the QR on an offer poster leads: follow the shop's offers, nothing else.
@@ -20,10 +22,24 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const shop = await getPublicShop(slug);
+  // The picture and words shown when this link is shared on Facebook / WhatsApp.
+  const shareImage = shop?.offers ? (await getShareImage(slug)) || shop.logoUrl : null;
+  const image = typeof shareImage === "string" && /^https:\/\//.test(shareImage) ? shareImage : null;
   return {
     title: shop ? `Offers from ${shop.name}` : "Not found",
     robots: { index: false, follow: false },
     icons: { icon: INLINE_ICON },
+    ...(shop?.offers
+      ? {
+          openGraph: {
+            type: "website",
+            siteName: shop.name,
+            title: `Offers from ${shop.name}`,
+            description: `Follow ${shop.name} to get their latest offers. Get directions or call the shop.`,
+            ...(image ? { images: [{ url: image }] } : {}),
+          },
+        }
+      : {}),
     ...(shop?.offers
       ? { manifest: `/r/${shop.slug}/manifest.webmanifest`, appleWebApp: { capable: true, title: shop.name, statusBarStyle: "default" } }
       : {}),
@@ -40,6 +56,7 @@ export default async function FollowPage({ params }) {
       <ShopHeader name={shop.name} logoUrl={shop.logoUrl} />
       {shop.offers ? (
         <>
+          <LinkSource slug={shop.slug} />
           <FollowOffers slug={shop.slug} shopName={shop.name} whatsappAlways />
           <ShopVisitCard shopName={shop.name} mapsUrl={shop.mapsUrl} phone={shop.publicPhone} />
           <SocialFollow instagramUrl={shop.instagramUrl} facebookUrl={shop.facebookUrl} />

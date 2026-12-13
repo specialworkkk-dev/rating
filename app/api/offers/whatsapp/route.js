@@ -1,5 +1,6 @@
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
+import { bumpLink } from "@/lib/linkStats";
 import { consentText, offersLive } from "@/lib/offers";
 import { cleanPhone, isIndianMobile } from "@/lib/phone";
 import { getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
@@ -10,7 +11,7 @@ import WhatsAppOptIn from "@/models/WhatsAppOptIn";
 export async function POST(req) {
   const rl = await rateLimit(`waopt:${hashIp(getClientIp(req))}`, { limit: 10, windowMs: 10 * MINUTE });
   if (!rl.ok) return tooMany(rl.retryAfter);
-  const { slug, phone, name, consent } = await readJson(req);
+  const { slug, phone, name, consent, from } = await readJson(req);
   if (consent !== true) return bad("Please tick the box to agree");
   const p = cleanPhone(phone);
   if (p.error || !p.value) return bad(p.error || "Enter your mobile number");
@@ -20,7 +21,7 @@ export async function POST(req) {
   const shop = await Shop.findOne({ slug: slug.toLowerCase() }).select("_id name status trialEndsAt paidUntil offersEnabled").lean();
   if (!shop) return bad("Shop not found", 404);
   if (!offersLive(shop)) return bad("This shop isn’t sending offers right now", 403);
-  await WhatsAppOptIn.updateOne(
+  const saved = await WhatsAppOptIn.updateOne(
     { shopId: shop._id, phone: p.value },
     {
       $set: { name: typeof name === "string" ? name.trim().slice(0, 80) : undefined, consentText: consentText(shop.name) },
@@ -28,5 +29,6 @@ export async function POST(req) {
     },
     { upsert: true }
   );
+  if (saved.upsertedCount) await bumpLink(shop._id, from, "signups");
   return Response.json({ ok: true });
 }

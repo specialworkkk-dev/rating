@@ -5,6 +5,8 @@ import { getRawKeepMonths } from "@/lib/dataSettings";
 import { runDailyBurns } from "@/lib/token";
 import { refreshAllDiscounts } from "@/lib/holdDiscount";
 import { deleteUnusedOfferPhotos } from "@/lib/imageStore";
+import { istDay } from "@/lib/linkStats";
+import LinkStat from "@/models/LinkStat";
 import Offer from "@/models/Offer";
 
 // Runs once a day from Vercel Cron (see vercel.json). Deletes raw records
@@ -51,5 +53,13 @@ export async function GET(req) {
     photos = { error: String(err?.message || err).slice(0, 200) };
   }
   console.log("[offer-photos]", JSON.stringify(photos));
-  return Response.json({ ...result, tokenBurn, holdDiscount, photos });
+  // Instagram / Facebook link counters older than about 13 months.
+  let linkStats;
+  try {
+    linkStats = { removed: (await LinkStat.deleteMany({ day: { $lt: istDay(new Date(Date.now() - 400 * 86400e3)) } })).deletedCount };
+  } catch (err) {
+    linkStats = { error: String(err?.message || err).slice(0, 200) };
+  }
+  console.log("[link-stats]", JSON.stringify(linkStats));
+  return Response.json({ ...result, tokenBurn, holdDiscount, photos, linkStats });
 }
