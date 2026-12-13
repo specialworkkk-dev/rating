@@ -6,7 +6,7 @@ import { drawBanner } from "@/lib/bannerCanvas";
 import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
 
 const PREFS_KEY = "rb_banner_prefs";
-const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night", editorial: "Editorial (Swiss)", zen: "Zen (Japan)", soft: "Soft studio (Korea)", y2k: "Y2K", street: "Street", vintage: "Vintage poster", bauhaus: "Bauhaus", d3: "3D", gold3d: "3D" };
+const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night", editorial: "Editorial (Swiss)", zen: "Zen (Japan)", soft: "Soft studio (Korea)", y2k: "Y2K", street: "Street", vintage: "Vintage poster", bauhaus: "Bauhaus", d3: "3D", gold3d: "3D", blueprint: "Blueprint", halftone: "Comic", kraft: "Kraft paper", chalk: "Chalkboard", bokeh: "Bokeh lights", stripes: "Retro stripes", topo: "Topo map", brutal: "Boxed (neo-brutal)", party: "Party" };
 const LOOK_GROUPS = [...new Set(TEMPLATES.map((t) => LOOK_LABELS[t.look] || t.look))].map((label) => ({
   label,
   items: TEMPLATES.map((t, index) => ({ ...t, index })).filter((t) => (LOOK_LABELS[t.look] || t.look) === label),
@@ -420,7 +420,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                             key={t.id}
                             layout={t.layout}
                             over={{ look: t.look, palette: t.palette }}
-                            delay={t.index * 45}
+                            delay={Math.min(t.index * 22, 2600)}
                             label={t.label}
                             opts={opts}
                             rev={rev}
