@@ -40,28 +40,56 @@ function loadPrefs() {
   }
 }
 
-/** A small preview of one layout, drawn with the owner's own offer. */
-function Thumb({ layout, over = {}, delay = 0, opts, rev, selected, onPick, label }) {
+// Thumbnails are drawn one at a time, a few milliseconds per frame, so the page never freezes.
+const thumbQueue = [];
+let thumbPumping = false;
+function enqueueThumb(job) {
+  thumbQueue.push(job);
+  if (thumbPumping) return;
+  thumbPumping = true;
+  requestAnimationFrame(pumpThumbs);
+}
+function pumpThumbs() {
+  const t0 = performance.now();
+  while (thumbQueue.length && performance.now() - t0 < 8) thumbQueue.shift()();
+  if (thumbQueue.length) requestAnimationFrame(pumpThumbs);
+  else thumbPumping = false;
+}
+
+/** A small preview of one layout, drawn with the owner's own offer. Drawn small, only when on screen, after a short pause. */
+function Thumb({ layout, over = {}, opts, rev, selected, onPick, label }) {
   const ref = useRef(null);
   useEffect(() => {
-    const t = setTimeout(() => {
-      const el = ref.current;
-      if (!el) return;
-      const tmp = document.createElement("canvas");
-      drawBanner(tmp, { ...opts, qrUrl: null, ...over, layout });
-      const w = 150;
-      el.width = w;
-      el.height = Math.round((w * tmp.height) / tmp.width);
-      const ctx = el.getContext("2d");
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(tmp, 0, 0, el.width, el.height);
-    }, 120 + delay);
-    return () => clearTimeout(t);
+    const el = ref.current;
+    if (!el) return;
+    let alive = true;
+    let timer = null;
+    const draw = () => {
+      if (!alive) return;
+      try {
+        const full = SIZES[opts.size] || SIZES.story;
+        drawBanner(el, { ...opts, qrUrl: null, ...over, layout, scale: 220 / full.w });
+      } catch {}
+    };
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        timer = setTimeout(() => enqueueThumb(draw), 200);
+      },
+      { rootMargin: "300px" }
+    );
+    io.observe(el);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      io.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rev, layout]);
   return (
     <button type="button" onClick={onPick} aria-pressed={selected} className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 ${selected ? "bg-stone-900" : "bg-stone-100 hover:bg-stone-200"}`}>
-      <canvas ref={ref} className="h-auto w-full rounded-md bg-stone-300" />
+      <canvas ref={ref} width={220} height={391} className="h-auto w-full rounded-md bg-stone-300" />
       <span className={`text-[11px] font-medium ${selected ? "text-white" : "text-stone-700"}`}>{label}</span>
     </button>
   );
@@ -420,7 +448,6 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                             key={t.id}
                             layout={t.layout}
                             over={{ look: t.look, palette: t.palette }}
-                            delay={Math.min(t.index * 22, 2600)}
                             label={t.label}
                             opts={opts}
                             rev={rev}
