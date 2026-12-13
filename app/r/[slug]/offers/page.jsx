@@ -40,7 +40,7 @@ export default async function FollowPage({ params }) {
       <ShopHeader name={shop.name} logoUrl={shop.logoUrl} />
       {shop.offers ? (
         <>
-          <FollowOffers slug={shop.slug} shopName={shop.name} />
+          <FollowOffers slug={shop.slug} shopName={shop.name} whatsappAlways />
           <ShopVisitCard shopName={shop.name} mapsUrl={shop.mapsUrl} phone={shop.publicPhone} />
           <SocialFollow instagramUrl={shop.instagramUrl} facebookUrl={shop.facebookUrl} />
         </>

@@ -40,7 +40,7 @@ async function currentSubscription() {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
-export default function FollowOffers({ slug, shopName }) {
+export default function FollowOffers({ slug, shopName, whatsappAlways = false }) {
   const [env, setEnv] = useState(null);
   const [following, setFollowing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -136,6 +136,9 @@ export default function FollowOffers({ slug, shopName }) {
 
   if (!env) return null;
 
+  // Poster-scan page: Android / computers also see the (optional) WhatsApp form under the Follow button.
+  const both = whatsappAlways && !showWhatsApp;
+
   return (
     <section className="mt-8 rounded-2xl bg-white p-5 text-center shadow-sm ring-1 ring-stone-200" aria-label="Offers">
       <p className="text-2xl" aria-hidden="true">
@@ -164,7 +167,7 @@ export default function FollowOffers({ slug, shopName }) {
               </button>
             )}
           </div>
-          {!following && (
+          {!following && !whatsappAlways && (
             <button type="button" onClick={() => setShowWhatsApp(true)} className="mt-3 text-xs text-stone-500 underline">
               Prefer WhatsApp?
             </button>
@@ -172,14 +175,24 @@ export default function FollowOffers({ slug, shopName }) {
         </>
       )}
 
-      {showWhatsApp &&
+      {both && (
+        <div className="mt-5 flex items-center gap-3 text-xs text-stone-400" aria-hidden="true">
+          <span className="h-px flex-1 bg-stone-200" />
+          or
+          <span className="h-px flex-1 bg-stone-200" />
+        </div>
+      )}
+
+      {(showWhatsApp || both) &&
         (waDone ? (
           <p className="mt-3 text-sm text-emerald-700">
             ✓ Done. {shopName} will send offers to your WhatsApp. Save their number so the messages reach you.
           </p>
         ) : (
-          <form onSubmit={joinWhatsApp} className="mt-3 space-y-3 text-left">
-            <p className="text-center text-sm text-muted">Get their offers on WhatsApp instead.</p>
+          <form onSubmit={joinWhatsApp} className={`${both ? "mt-4" : "mt-3"} space-y-3 text-left`}>
+            <p className="text-center text-sm text-muted">
+              {both ? "Get their offers on WhatsApp (optional)." : "Get their offers on WhatsApp instead."}
+            </p>
             <input name="phone" type="tel" inputMode="tel" required maxLength={20} placeholder="WhatsApp number" autoComplete="tel" className={inputClass} />
             <input name="name" maxLength={80} placeholder="Your name (optional)" autoComplete="name" className={inputClass} />
             <label className="flex items-start gap-2 text-xs text-stone-600">
@@ -199,7 +212,7 @@ export default function FollowOffers({ slug, shopName }) {
                 Or get them as notifications: tap <b>Share</b> → <b>Add to Home Screen</b>, open it from your home screen, then tap Follow.
               </p>
             )}
-            {!env.iosNeedsHomeScreen && env.push && (
+            {!env.iosNeedsHomeScreen && env.push && !both && (
               <button type="button" onClick={() => setShowWhatsApp(false)} className="block w-full text-center text-xs text-stone-500 underline">
                 Use notifications instead
               </button>
@@ -234,9 +247,11 @@ export default function FollowOffers({ slug, shopName }) {
               </p>
             </>
           )}
-          <button type="button" onClick={() => setShowWhatsApp(true)} className="mt-2 font-semibold text-[#1f8f4e] underline">
-            Or get offers on WhatsApp instead
-          </button>
+          {!whatsappAlways && (
+            <button type="button" onClick={() => setShowWhatsApp(true)} className="mt-2 font-semibold text-[#1f8f4e] underline">
+              Or get offers on WhatsApp instead
+            </button>
+          )}
         </div>
       )}
       {msg && (
