@@ -2,6 +2,8 @@ import MarketingLinks from "@/components/MarketingLinks";
 import OfferComposer from "@/components/OfferComposer";
 import OfferHistoryItem from "@/components/OfferHistoryItem";
 import WhatsAppOffersList from "@/components/WhatsAppOffersList";
+import WheelPanel from "@/components/WheelPanel";
+import WheelSpin from "@/models/WheelSpin";
 import { card } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { fmtNum } from "@/lib/format";
@@ -76,6 +78,29 @@ export default async function OffersPage({ searchParams }) {
     Offer.find({ shopId: shop._id }).sort({ sentAt: -1 }).limit(120).lean(),
     linkTotals(shop._id, 30).catch(() => []),
   ]);
+  // Spin & Win offers (premium): prizes left and how many were won and used.
+  let wheels = [];
+  if (shop.wheelEnabled) {
+    const wheelOffers = offers.filter((o) => o.wheel?.prizes?.length).slice(0, 6);
+    const counts = wheelOffers.length
+      ? await WheelSpin.aggregate([
+          { $match: { offerId: { $in: wheelOffers.map((o) => o._id) } } },
+          { $group: { _id: "$offerId", won: { $sum: 1 }, used: { $sum: { $cond: [{ $ifNull: ["$redeemedAt", false] }, 1, 0] } } } },
+        ])
+      : [];
+    const by = Object.fromEntries(counts.map((c) => [String(c._id), c]));
+    wheels = wheelOffers.map((o) => ({
+      id: String(o._id),
+      text: o.text,
+      enabled: Boolean(o.wheel.enabled),
+      ended: Boolean(o.endsAt && o.endsAt < new Date()),
+      sentLabel: sentFmt.format(o.sentAt),
+      useDays: o.wheel.useDays || 7,
+      prizes: o.wheel.prizes.map((p) => ({ label: p.label, stock: p.stock, total: p.total })),
+      won: by[String(o._id)]?.won || 0,
+      used: by[String(o._id)]?.used || 0,
+    }));
+  }
   const followers = devices.reduce((a, d) => a + d.n, 0);
   const byDevice = Object.fromEntries(devices.map((d) => [d._id, d.n]));
   const limit = offersLimit(shop);
@@ -150,7 +175,11 @@ export default async function OffersPage({ searchParams }) {
         disabled={!live}
         initialText={templateById(template)?.text || ""}
         canUploadPhoto={Boolean(imageStore())}
+        wheelEnabled={Boolean(shop.wheelEnabled)}
+        packs={shop.packs || []}
       />
+
+      {shop.wheelEnabled && <WheelPanel wheels={wheels} />}
 
       <MarketingLinks slug={shop.slug} stats={links} />
 

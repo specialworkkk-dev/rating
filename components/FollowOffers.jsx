@@ -99,6 +99,7 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
         localStorage.setItem(key, "1");
       } catch {}
       setFollowing(true);
+      window.dispatchEvent(new Event("rb:joined")); // lets a Spin & Win wheel on the page unlock
     } catch (err) {
       setMsg(err?.message || "Couldn’t follow. Please try again.");
     } finally {
@@ -140,7 +141,11 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
     if (!res?.ok) return setMsg(json?.error || "Couldn’t save. Please try again.");
+    try {
+      localStorage.setItem(`rb_wa_${slug}`, String(f.get("phone") || ""));
+    } catch {}
     setWaDone(true);
+    window.dispatchEvent(new Event("rb:joined"));
   }
 
   if (!env) return null;

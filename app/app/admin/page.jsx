@@ -184,6 +184,7 @@ export default async function AdminHome({ searchParams }) {
                   <p className="shrink-0 text-right text-xs text-muted">
                     <span className="block text-sm font-semibold text-ink">{formatINR(s.totalPrice)}/mo</span>
                     {s.offersEnabled && <span className="block text-[11px]">incl. ⭐ Offers {formatINR(s.offersPrice)}</span>}
+                    {s.addonLabels?.length > 0 && <span className="block text-[11px]">+ {s.addonLabels.join(", ")}</span>}
                     {s.status === "trial"
                       ? `Trial until ${fmtDate(s.trialEndsAt)}`
                       : s.status === "active"

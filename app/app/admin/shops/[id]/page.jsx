@@ -2,6 +2,7 @@ import { POSTER_DESIGN } from "@/lib/posterDesign";
 import mongoose from "mongoose";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AddonsPanel from "@/components/AddonsPanel";
 import BillingPanel from "@/components/BillingPanel";
 import CopyButton from "@/components/CopyButton";
 import DeleteShopPanel from "@/components/DeleteShopPanel";
@@ -109,6 +110,7 @@ export default async function AdminShopPage({ params, searchParams }) {
       <ShopContactCard shopId={shop.id} contact={shop.contact} />
       <SuspiciousPanel shopId={shop.id} bursts={bursts} />
       <BillingPanel shop={shop} />
+      <AddonsPanel shop={shop} />
       <QrPoster
         endpoint={`/api/admin/shops/${shop.id}/qr`}
         ratingUrl={ratingUrl}

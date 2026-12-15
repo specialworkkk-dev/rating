@@ -5,7 +5,8 @@ import { dominantColor, loadBannerFont, loadImage, photoFromFile, photoIssues } 
 import { drawBanner } from "@/lib/bannerCanvas";
 import BannerPostTab from "./BannerPostTab";
 import { buildCaption } from "@/lib/bannerCaption";
-import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
+import { categoryById, CATEGORIES, LAYOUTS, makePalette, OCCASIONS, PALETTES, paletteById, PACK_TEMPLATES, SIZES, suggestBadge, TEMPLATES, templateById } from "@/lib/bannerConfig";
+import { PACKS } from "@/lib/addons";
 
 const PREFS_KEY = "rb_banner_prefs";
 const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night", editorial: "Editorial (Swiss)", zen: "Zen (Japan)", soft: "Soft studio (Korea)", y2k: "Y2K", street: "Street", vintage: "Vintage poster", bauhaus: "Bauhaus", d3: "3D", gold3d: "3D", blueprint: "Blueprint", halftone: "Comic", kraft: "Kraft paper", chalk: "Chalkboard", bokeh: "Bokeh lights", stripes: "Retro stripes", topo: "Topo map", brutal: "Boxed (neo-brutal)", party: "Party" };
@@ -71,7 +72,7 @@ const idOf = (o) => {
 const thumbKey = (o) => JSON.stringify({ ...o, photo: idOf(o.photo), logo: idOf(o.logo) });
 
 /** A small preview of one layout, drawn with the owner's own offer. Drawn small, only when on screen, after a short pause. */
-function Thumb({ layout, over = {}, opts, rev, ready, selected, onPick, label }) {
+function Thumb({ layout, over = {}, opts, rev, ready, selected, onPick, label, locked = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -122,8 +123,13 @@ function Thumb({ layout, over = {}, opts, rev, ready, selected, onPick, label })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rev, layout, ready]);
   return (
-    <button type="button" onClick={onPick} aria-pressed={selected} className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 ${selected ? "bg-stone-900" : "bg-stone-100 hover:bg-stone-200"}`}>
+    <button type="button" onClick={onPick} aria-pressed={selected} className={`group relative flex flex-col items-center gap-1 rounded-xl p-1.5 ${selected ? "bg-stone-900" : "bg-stone-100 hover:bg-stone-200"}`}>
       <canvas ref={ref} width={220} height={391} className="h-auto w-full rounded-md bg-stone-300" />
+      {locked && (
+        <span className="absolute top-2.5 right-2.5 grid size-5 place-items-center rounded-full bg-black/60 text-[10px]" aria-label="Premium">
+          🔒
+        </span>
+      )}
       <span className={`text-[11px] font-medium ${selected ? "text-white" : "text-stone-700"}`}>{label}</span>
     </button>
   );
@@ -136,7 +142,7 @@ const chip = (on) => `rounded-full px-3 py-1.5 text-xs font-medium whitespace-no
  * The banner editor: pick a layout, add the shop's own photo, edit the words, pick colours.
  * The banner redraws live in this browser; Download / Share give a PNG.
  */
-export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, logoUrl, offerPhotoUrl, showBrand = true, phone = null, instagramUrl = null, facebookUrl = null, onClose }) {
+export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, logoUrl, offerPhotoUrl, showBrand = true, phone = null, instagramUrl = null, facebookUrl = null, packs = [], onClose }) {
   const canvasRef = useRef(null);
   const drag = useRef(null);
   const prefs = useMemo(() => (typeof window === "undefined" ? {} : loadPrefs()), []);
@@ -428,7 +434,15 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   const toBlob = async () => canvasToBlob(await finalCanvas());
   const fileName = `offer-${shopSlug || "banner"}-${size}.png`;
 
+  // A template from a premium pack can be previewed by anyone, but only shops that have the pack can save or share it.
+  const lockedPack = (() => {
+    const pk = templateById(tplId)?.pack;
+    return pk && !packs.includes(pk) ? PACKS.find((p) => p.id === pk) : null;
+  })();
+  const lockMsg = lockedPack ? `🔒 This design is part of the ${lockedPack.label} pack (premium). Pick another style, or ask us to switch the pack on.` : "";
+
   async function download() {
+    if (lockedPack) return setMsg(lockMsg);
     setMsg("");
     try {
       const blob = await toBlob();
@@ -446,6 +460,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   }
 
   async function share() {
+    if (lockedPack) return setMsg(lockMsg);
     setMsg("");
     try {
       const blob = await toBlob();
@@ -467,6 +482,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
 
   // WhatsApp Status wants a tall 9:16 picture, so this always shares the Story size, whatever size is on screen.
   async function shareStatus() {
+    if (lockedPack) return setMsg(lockMsg);
     setMsg("");
     try {
       const blob = await canvasToBlob(await finalCanvas("story"));
@@ -586,6 +602,26 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                       </div>
                     </div>
                   ))}
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted">3. Premium packs 🔒</p>
+                  {PACKS.map((pk) => {
+                    const owned = packs.includes(pk.id);
+                    return (
+                      <div key={pk.id} className="mt-2 rounded-2xl bg-amber-50 p-2 ring-1 ring-amber-200">
+                        <p className="flex items-center gap-2 px-1 text-[11px] font-bold tracking-wide text-amber-900 uppercase">
+                          {pk.label} pack
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] ${owned ? "bg-emerald-100 text-emerald-800" : "bg-amber-200 text-amber-900"}`}>{owned ? "✓ Yours" : "🔒 Premium"}</span>
+                        </p>
+                        <p className="mt-1 px-1 text-[11px] text-stone-600">{owned ? pk.blurb : `${pk.blurb} You can preview them; to download or share, ask us to switch the pack on.`}</p>
+                        <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                          {PACK_TEMPLATES.filter((t) => t.pack === pk.id).map((t) => (
+                            <Thumb key={t.id} layout={t.layout} over={{ look: t.look, palette: t.palette }} label={t.label} locked={!owned} opts={opts} rev={rev} ready={fontReady} selected={tplId === t.id} onPick={() => applyTemplate(t)} />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </>
             )}
@@ -851,6 +887,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
       </div>
 
       <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 bg-stone-950 px-3 py-3">
+        {lockedPack && !msg && <p className="w-full text-center text-xs text-amber-200">{lockMsg}</p>}
         {msg && <p className="w-full text-center text-xs text-white/80">{msg}</p>}
         <button type="button" onClick={shareStatus} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] py-3 text-sm font-semibold text-[#06260f]">
           <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">

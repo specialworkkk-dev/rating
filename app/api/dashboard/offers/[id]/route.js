@@ -3,6 +3,7 @@ import { bad, readJson } from "@/lib/http";
 import { deleteImage } from "@/lib/imageStore";
 import { requireApiRole } from "@/lib/session";
 import Offer from "@/models/Offer";
+import WheelSpin from "@/models/WheelSpin";
 
 /** The owner deletes one offer and its numbers, permanently. */
 export async function DELETE(_req, { params }) {
@@ -13,6 +14,7 @@ export async function DELETE(_req, { params }) {
   const offer = await Offer.findOneAndDelete({ _id: id, shopId: user.shopId }).select("imageUrl").lean();
   if (!offer) return bad("Offer not found", 404);
   if (offer.imageUrl) await deleteImage(offer.imageUrl); // its photo goes too
+  await WheelSpin.deleteMany({ offerId: id, shopId: user.shopId }); // and its Spin & Win results
   return Response.json({ ok: true });
 }
 

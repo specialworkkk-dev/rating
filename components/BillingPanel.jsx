@@ -168,12 +168,18 @@ export default function BillingPanel({ shop }) {
           )}
           {shop.offersEnabled ? (
             <>
-              {" "}+ Offers <b className="text-ink">{formatINR(shop.offersPrice)}</b> ={" "}
-              <b className="text-ink">{formatINR(shop.totalPrice)}/month</b>
+              {" "}+ Offers <b className="text-ink">{formatINR(shop.offersPrice)}</b>
             </>
           ) : (
-            " / month (Offers off)"
+            " (Offers off)"
           )}
+          {shop.totalPrice - shop.discountedMonthlyPrice - (shop.offersEnabled ? shop.offersPrice : 0) > 0 && (
+            <>
+              {" "}+ Add-ons{" "}
+              <b className="text-ink">{formatINR(shop.totalPrice - shop.discountedMonthlyPrice - (shop.offersEnabled ? shop.offersPrice : 0))}</b>
+            </>
+          )}{" "}
+          = <b className="text-ink">{formatINR(shop.totalPrice)}/month</b>
         </p>
       </div>
 

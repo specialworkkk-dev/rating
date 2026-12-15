@@ -2,11 +2,13 @@ import { notFound } from "next/navigation";
 import FollowOffers from "@/components/FollowOffers";
 import LinkSource from "@/components/LinkSource";
 import ShopHeader from "@/components/ShopHeader";
+import WheelCard from "@/components/WheelCard";
 import ShopVisitCard from "@/components/ShopVisitCard";
 import SocialFollow from "@/components/SocialFollow";
 import { BRAND } from "@/lib/brand";
 import { INLINE_ICON } from "@/lib/inlineIcon";
 import { getShareImage } from "@/lib/offerShare";
+import { getAddonFlags } from "@/lib/shopAddons";
 import { getPublicShop, SHOP_CACHE_SECONDS } from "@/lib/shopCache";
 
 // Where the QR on an offer poster leads: follow the shop's offers, nothing else.
@@ -50,6 +52,8 @@ export default async function FollowPage({ params }) {
   const { slug } = await params;
   const shop = await getPublicShop(slug);
   if (!shop) notFound();
+  // Spin & Win (premium): only for shops that have it; the wheel itself loads in the browser.
+  const flags = shop.offers ? await getAddonFlags(slug) : null;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-10 pb-8">
@@ -58,6 +62,7 @@ export default async function FollowPage({ params }) {
         <>
           <LinkSource slug={shop.slug} />
           <FollowOffers slug={shop.slug} shopName={shop.name} whatsappAlways />
+          {flags?.wheel && <WheelCard slug={shop.slug} shopName={shop.name} />}
           <ShopVisitCard shopName={shop.name} mapsUrl={shop.mapsUrl} phone={shop.publicPhone} />
           <SocialFollow instagramUrl={shop.instagramUrl} facebookUrl={shop.facebookUrl} />
         </>

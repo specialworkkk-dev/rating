@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
 
+// Optional "Spin & Win" on an offer (premium add-on, chosen offer by offer).
+const PrizeSchema = new mongoose.Schema({ id: String, label: String, stock: Number, total: Number }, { _id: false });
+const WheelConfigSchema = new mongoose.Schema({ enabled: Boolean, useDays: Number, prizes: [PrizeSchema] }, { _id: false });
+
 // One offer a shop sent to its followers, with its delivery numbers.
 const OfferSchema = new mongoose.Schema(
   {
@@ -15,6 +19,7 @@ const OfferSchema = new mongoose.Schema(
     linkUrl: String, // optional Instagram/Facebook link for this offer (e.g. a reel), shown as a button on the offer page
     code: { type: String, trim: true, maxlength: 20 }, // shown to customers: "Show this at the counter"
     redeemed: { type: Number, default: 0 }, // tapped "+1 used" at the counter
+    wheel: WheelConfigSchema, // only on offers where the owner added Spin & Win
   },
   { versionKey: false }
 );

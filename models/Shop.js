@@ -34,6 +34,13 @@ const ShopSchema = new mongoose.Schema(
     // Offers (premium): send offers to followers' phones. Its own price,
     // added to monthlyPrice, and a monthly sending limit. Set by the admin.
     offersEnabled: { type: Boolean, default: false },
+    // Extra premium add-ons (lib/addons.js). All off until the admin switches them on.
+    shopPageEnabled: { type: Boolean, default: false }, // menu page + mini website
+    shopPagePrice: { type: Number, default: 149, min: 0, max: 1_000_000 },
+    wheelEnabled: { type: Boolean, default: false }, // Spin & Win on offers
+    wheelPrice: { type: Number, default: 99, min: 0, max: 1_000_000 },
+    packs: { type: [String], default: [] }, // template packs the shop has
+    packsPrice: { type: Number, min: 0, max: 1_000_000 }, // the admin's own monthly figure for the packs (else list prices)
     // Admin switch: banners made in the offer editor leave out the small "Made with Review Booster" line.
     hideBannerBrand: { type: Boolean, default: false },
     offersPrice: { type: Number, default: 199, min: 0, max: 1_000_000 },

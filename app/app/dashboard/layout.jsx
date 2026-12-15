@@ -20,7 +20,7 @@ export default async function OwnerLayout({ children }) {
   return (
     <>
       <PwaRegister />
-      <AppHeader user={user} shop={shop} badge={unread} links={live ? ownerLinks(unread) : []} showBell={Boolean(live)} />
+      <AppHeader user={user} shop={shop} badge={unread} links={live ? ownerLinks(unread, { shopPage: Boolean(shop.shopPageEnabled) }) : []} showBell={Boolean(live)} />
       {children}
     </>
   );

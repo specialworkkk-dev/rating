@@ -22,6 +22,7 @@ import { POSTER_DESIGN } from "@/lib/posterDesign";
 import { fmtNum } from "@/lib/format";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { getShopSpike } from "@/lib/spike";
+import { addonLabels } from "@/lib/addons";
 import { formatINR, holdDiscountPct, totalPrice } from "@/lib/pricing";
 import { holdDiscountStatus, TOKEN_SYMBOL } from "@/lib/holdDiscount";
 import { walletState } from "@/lib/ownerWallet";
@@ -77,7 +78,7 @@ export default async function DashboardPage({ searchParams }) {
   const planText =
     shop.status === "trial"
       ? `Free trial${daysLeft != null ? ` · ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left` : ""}`
-      : `${formatINR(totalPrice(shop))}/month${shop.offersEnabled ? " incl. Offers" : ""}${holdDiscountPct(shop) ? ` · ${TOKEN_SYMBOL} holder −${holdDiscountPct(shop)}%` : ""}${until ? ` · paid until ${fmtDate(until)}` : ""}`;
+      : `${formatINR(totalPrice(shop))}/month${(() => { const a = [...(shop.offersEnabled ? ["Offers"] : []), ...addonLabels(shop)]; return a.length ? ` incl. ${a.join(", ")}` : ""; })()}${holdDiscountPct(shop) ? ` · ${TOKEN_SYMBOL} holder −${holdDiscountPct(shop)}%` : ""}${until ? ` · paid until ${fmtDate(until)}` : ""}`;
 
   const period = { 7: "In the last 7 days", 30: "In the last 30 days", all: "So far" }[range];
   const summary = stats.ratings
