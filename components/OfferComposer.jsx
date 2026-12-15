@@ -498,6 +498,11 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
                 instagramUrl={instagramUrl}
                 facebookUrl={facebookUrl}
               />
+              {wheelEnabled && wheelOn && (
+                <div className="mt-6">
+                  <WheelPreview prizes={prizes} shopName={shopName} useDays={Number(useDays) || 7} codeMode={codeMode} ownCode={ownCode.trim().toUpperCase()} inPage />
+                </div>
+              )}
               <p className="mt-4 text-center text-sm text-stone-500 underline">Stop offers from {shopName}</p>
             </div>
           </div>

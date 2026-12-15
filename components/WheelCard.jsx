@@ -261,7 +261,7 @@ export default function WheelCard({ slug, shopName, onlyOffer = null }) {
  * For the owner: how the wheel looks to customers, drawn live from the prizes
  * they are typing, with a "try a spin" button. Nothing is saved or counted.
  */
-export function WheelPreview({ prizes, shopName, useDays = 7, codeMode = "auto", ownCode = "" }) {
+export function WheelPreview({ prizes, shopName, useDays = 7, codeMode = "auto", ownCode = "", inPage = false }) {
   const list = prizes.map((p, i) => ({ id: `p${i}`, label: String(p.label || "").trim() || `Prize ${i + 1}`, weight: Math.max(1, Number(p.count) || 1) }));
   const sig = list.map((p) => p.label).join("|");
   const [rotation, setRotation] = useState(0);
@@ -298,8 +298,8 @@ export function WheelPreview({ prizes, shopName, useDays = 7, codeMode = "auto",
   return (
     <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#2a1d10] via-[#3b2410] to-[#1c1209] px-4 pt-5 pb-6 text-center text-amber-50 shadow-lg ring-1 ring-amber-400/30">
       {won && <Confetti />}
-      <p className="mx-auto w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-amber-100">👁 Preview: this is how customers see it</p>
-      <p className="mt-3 text-xs font-bold tracking-[0.25em] text-amber-300 uppercase">Spin &amp; Win</p>
+      {!inPage && <p className="mx-auto w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-amber-100">👁 Preview: this is how customers see it</p>}
+      <p className={`${inPage ? "" : "mt-3 "}text-xs font-bold tracking-[0.25em] text-amber-300 uppercase`}>Spin &amp; Win</p>
       <h3 className="mt-1 text-lg font-bold">{won ? "🎉 You won!" : "Spin for a surprise"}</h3>
       <div className="mt-4">
         <Wheel prizes={list} rotation={rotation} spinning={spinning} dim={false} reduced={reduced.current} />
@@ -321,7 +321,7 @@ export function WheelPreview({ prizes, shopName, useDays = 7, codeMode = "auto",
       <button type="button" onClick={spin} disabled={spinning} className="mt-5 w-full rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-6 py-3.5 text-base font-extrabold text-stone-900 shadow-lg active:scale-[0.98] disabled:opacity-70">
         {spinning ? "Good luck…" : won ? "🎡 Try again" : "🎡 Try a spin"}
       </button>
-      <p className="mt-3 text-[11px] text-amber-100/70">Only a preview: nothing is saved or counted.</p>
+      <p className="mt-3 text-[11px] text-amber-100/70">{inPage ? "Customers who tap your offer can try this." : "Only a preview: nothing is saved or counted."}</p>
     </div>
   );
 }
