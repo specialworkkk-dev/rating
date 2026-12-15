@@ -53,7 +53,7 @@ function Segment({ i, n, label, fill }) {
   );
 }
 
-function Wheel({ prizes, rotation, spinning, dim, reduced }) {
+export function Wheel({ prizes, rotation, spinning, dim, reduced }) {
   const n = prizes.length;
   const pal = PALETTES[n % 2 === 0 ? 2 : 3];
   return (
@@ -90,7 +90,7 @@ function Wheel({ prizes, rotation, spinning, dim, reduced }) {
 }
 
 const confettiColors = ["#f5c451", "#fb7185", "#34d399", "#60a5fa", "#fff8e1", "#f97316"];
-function Confetti() {
+export function Confetti() {
   return (
     <div className="rb-confetti pointer-events-none absolute inset-x-0 top-0 h-64 overflow-hidden" aria-hidden="true">
       {Array.from({ length: 26 }, (_, i) => (
@@ -246,5 +246,68 @@ export default function WheelCard({ slug, shopName }) {
         Free to play · no purchase needed · one spin per person. Every spin wins a discount, valid {cfg.useDays} day{cfg.useDays === 1 ? "" : "s"} at {shopName}.
       </p>
     </section>
+  );
+}
+
+/**
+ * For the owner: how the wheel looks to customers, drawn live from the prizes
+ * they are typing, with a "try a spin" button. Nothing is saved or counted.
+ */
+export function WheelPreview({ prizes, shopName, useDays = 7 }) {
+  const list = prizes.map((p, i) => ({ id: `p${i}`, label: String(p.label || "").trim() || `Prize ${i + 1}`, weight: Math.max(1, Number(p.count) || 1) }));
+  const sig = list.map((p) => p.label).join("|");
+  const [rotation, setRotation] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [won, setWon] = useState(null);
+  const reduced = useRef(false);
+  useEffect(() => {
+    reduced.current = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
+  }, []);
+  useEffect(() => setWon(null), [sig]); // new prizes: start again
+
+  function spin() {
+    if (spinning) return;
+    setWon(null);
+    let r = Math.random() * list.reduce((a, p) => a + p.weight, 0);
+    let idx = 0;
+    for (const [i, p] of list.entries()) {
+      r -= p.weight;
+      if (r < 0) {
+        idx = i;
+        break;
+      }
+    }
+    const seg = 360 / list.length;
+    const jitter = (Math.random() - 0.5) * seg * 0.55;
+    setSpinning(true);
+    setRotation((cur) => (Math.floor(cur / 360) + 7) * 360 + (360 - (idx + 0.5) * seg) + jitter);
+    setTimeout(() => {
+      setSpinning(false);
+      setWon(list[idx]);
+    }, reduced.current ? 500 : 4800);
+  }
+
+  return (
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#2a1d10] via-[#3b2410] to-[#1c1209] px-4 pt-5 pb-6 text-center text-amber-50 shadow-lg ring-1 ring-amber-400/30">
+      {won && <Confetti />}
+      <p className="mx-auto w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-amber-100">👁 Preview: this is how customers see it</p>
+      <p className="mt-3 text-xs font-bold tracking-[0.25em] text-amber-300 uppercase">Spin &amp; Win</p>
+      <h3 className="mt-1 text-lg font-bold">{won ? "🎉 You won!" : "Spin for a surprise"}</h3>
+      <div className="mt-4">
+        <Wheel prizes={list} rotation={rotation} spinning={spinning} dim={false} reduced={reduced.current} />
+      </div>
+      {won ? (
+        <div className="rb-pop mt-5 rounded-2xl bg-gradient-to-br from-amber-200 to-amber-400 p-4 text-stone-900 shadow-lg">
+          <p className="text-sm font-medium">{shopName} gives you</p>
+          <p className="mt-1 text-2xl font-extrabold tracking-tight">{won.label}</p>
+          <p className="mx-auto mt-3 w-fit rounded-xl bg-stone-900 px-4 py-2 font-mono text-base font-bold tracking-widest text-amber-200">SW-AB12CD</p>
+          <p className="mt-2 text-xs">A real, different code is made for every customer. Valid {useDays} day{useDays === 1 ? "" : "s"}.</p>
+        </div>
+      ) : null}
+      <button type="button" onClick={spin} disabled={spinning} className="mt-5 w-full rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-6 py-3.5 text-base font-extrabold text-stone-900 shadow-lg active:scale-[0.98] disabled:opacity-70">
+        {spinning ? "Good luck…" : won ? "🎡 Try again" : "🎡 Try a spin"}
+      </button>
+      <p className="mt-3 text-[11px] text-amber-100/70">Only a preview: nothing is saved or counted.</p>
+    </div>
   );
 }

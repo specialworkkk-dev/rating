@@ -209,7 +209,7 @@ export default async function OffersPage({ searchParams }) {
       />
       )}
 
-      {tab === "prizes" && shop.wheelEnabled && <WheelPanel wheels={wheels} />}
+      {tab === "prizes" && shop.wheelEnabled && <WheelPanel wheels={wheels} shopName={shop.name} />}
 
       {tab === "links" && (<>
       <MarketingLinks slug={shop.slug} stats={links} />

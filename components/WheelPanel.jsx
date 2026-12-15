@@ -3,16 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "./ui";
+import { WheelPreview } from "./WheelCard";
 
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
 /** Owner: check a customer's prize code, and see / stop the Spin & Win offers. */
-export default function WheelPanel({ wheels }) {
+export default function WheelPanel({ wheels, shopName = "Your shop" }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [found, setFound] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [seeing, setSeeing] = useState(null); // the wheel being previewed
 
   async function lookup(mark) {
     setBusy(true);
@@ -107,11 +109,17 @@ export default function WheelPanel({ wheels }) {
                     </li>
                   ))}
                 </ul>
-                {!w.ended && (
-                  <button type="button" onClick={() => toggle(w.id, !w.enabled)} disabled={busy} className={btnSecondary}>
-                    {w.enabled ? "Stop the wheel" : "Start the wheel again"}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setSeeing(seeing === w.id ? null : w.id)} className={btnSecondary}>
+                    {seeing === w.id ? "Hide the wheel" : "👁 See the wheel"}
                   </button>
-                )}
+                  {!w.ended && (
+                    <button type="button" onClick={() => toggle(w.id, !w.enabled)} disabled={busy} className={btnSecondary}>
+                      {w.enabled ? "Stop the wheel" : "Start the wheel again"}
+                    </button>
+                  )}
+                </div>
+                {seeing === w.id && <WheelPreview prizes={w.prizes.map((p) => ({ label: p.label, count: p.total }))} shopName={shopName} useDays={w.useDays} />}
               </li>
             );
           })}

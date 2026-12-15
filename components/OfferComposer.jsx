@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { fmtNum } from "@/lib/format";
 import { tr } from "@/lib/ownerLang";
 import Speak from "./Speak";
+import { WheelPreview } from "./WheelCard";
 import { localTemplate, OFFER_TEMPLATES, offerCodeWord } from "@/lib/offerTemplates";
 import { SAMPLE_PRIZES, WHEEL } from "@/lib/wheelCore";
 import OfferCard from "./OfferCard";
@@ -317,6 +318,49 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
             👥 {t.sendTo} <b className="text-2xl">{fmtNum(followers)}</b> {t.people}
           </p>
 
+              {wheelEnabled && (
+        <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/60 p-4 ring-1 ring-amber-200">
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked={wheelOn} onChange={(e) => setWheelOn(e.target.checked)} disabled={disabled} className="mt-1 size-4 accent-stone-900" />
+            <span>
+              <span className="text-sm font-semibold">🎡 Add Spin &amp; Win to this offer <span className="ml-1 rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-900 uppercase">Premium</span></span>
+              <span className="block text-xs text-muted">Followers who scan your poster get one free spin and win a discount. Optional, offer by offer.</span>
+            </span>
+          </label>
+          {wheelOn && (
+            <div className="mt-4 space-y-3">
+              <WheelPreview prizes={prizes} shopName={shopName} useDays={Number(useDays) || 7} />
+              {prizes.map((p, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input value={p.label} maxLength={WHEEL.maxLabel} onChange={(e) => setPrizes((all) => all.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder="e.g. 10% off" aria-label={`Prize ${i + 1}`} className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" />
+                  <input value={p.count} inputMode="numeric" onChange={(e) => setPrizes((all) => all.map((x, j) => (j === i ? { ...x, count: e.target.value.replace(/\D/g, "").slice(0, 3) } : x)))} aria-label={`How many “${p.label || "prize"}” to give away`} className="w-16 rounded-lg border border-stone-300 bg-white px-2 py-2 text-center text-sm" />
+                  <span className="text-xs text-muted">to give</span>
+                  {prizes.length > WHEEL.minPrizes && (
+                    <button type="button" onClick={() => setPrizes((all) => all.filter((_, j) => j !== i))} className="text-stone-500 hover:text-red-700" aria-label={`Remove prize ${i + 1}`}>
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {prizes.length < WHEEL.maxPrizes && (
+                  <button type="button" onClick={() => setPrizes((all) => [...all, { label: "", count: 10 }])} className="text-sm font-medium text-brand-700 underline">
+                    + Add a prize
+                  </button>
+                )}
+                <label className="ml-auto flex items-center gap-2 text-sm">
+                  Valid for
+                  <input value={useDays} inputMode="numeric" onChange={(e) => setUseDays(e.target.value.replace(/\D/g, "").slice(0, 2))} aria-label="Days the prize can be used" className="w-14 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-center text-sm" />
+                  days
+                </label>
+              </div>
+              <p className="text-xs text-muted">Every spin wins one of these, so each person gets a discount. When a prize runs out it stops being given. Check codes below under “Spin &amp; Win”.</p>
+            </div>
+          )}
+        </div>
+      )}
+
+
           <details className="group rounded-2xl ring-1 ring-stone-200">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-4">
               <span className="text-2xl" aria-hidden="true">⚙️</span>
@@ -357,47 +401,6 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
                 </span>
                 <input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value.slice(0, 300))} type="url" inputMode="url" disabled={disabled} placeholder="instagram.com/reel/…" className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base" />
               </label>
-              {wheelEnabled && (
-        <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/60 p-4 ring-1 ring-amber-200">
-          <label className="flex items-start gap-3">
-            <input type="checkbox" checked={wheelOn} onChange={(e) => setWheelOn(e.target.checked)} disabled={disabled} className="mt-1 size-4 accent-stone-900" />
-            <span>
-              <span className="text-sm font-semibold">🎡 Add Spin &amp; Win to this offer <span className="ml-1 rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-900 uppercase">Premium</span></span>
-              <span className="block text-xs text-muted">Followers who scan your poster get one free spin and win a discount. Optional, offer by offer.</span>
-            </span>
-          </label>
-          {wheelOn && (
-            <div className="mt-4 space-y-3">
-              {prizes.map((p, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <input value={p.label} maxLength={WHEEL.maxLabel} onChange={(e) => setPrizes((all) => all.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder="e.g. 10% off" aria-label={`Prize ${i + 1}`} className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" />
-                  <input value={p.count} inputMode="numeric" onChange={(e) => setPrizes((all) => all.map((x, j) => (j === i ? { ...x, count: e.target.value.replace(/\D/g, "").slice(0, 3) } : x)))} aria-label={`How many “${p.label || "prize"}” to give away`} className="w-16 rounded-lg border border-stone-300 bg-white px-2 py-2 text-center text-sm" />
-                  <span className="text-xs text-muted">to give</span>
-                  {prizes.length > WHEEL.minPrizes && (
-                    <button type="button" onClick={() => setPrizes((all) => all.filter((_, j) => j !== i))} className="text-stone-500 hover:text-red-700" aria-label={`Remove prize ${i + 1}`}>
-                      ✕
-                    </button>
-                  )}
-                </div>
-              ))}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                {prizes.length < WHEEL.maxPrizes && (
-                  <button type="button" onClick={() => setPrizes((all) => [...all, { label: "", count: 10 }])} className="text-sm font-medium text-brand-700 underline">
-                    + Add a prize
-                  </button>
-                )}
-                <label className="ml-auto flex items-center gap-2 text-sm">
-                  Valid for
-                  <input value={useDays} inputMode="numeric" onChange={(e) => setUseDays(e.target.value.replace(/\D/g, "").slice(0, 2))} aria-label="Days the prize can be used" className="w-14 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-center text-sm" />
-                  days
-                </label>
-              </div>
-              <p className="text-xs text-muted">Every spin wins one of these, so each person gets a discount. When a prize runs out it stops being given. Check codes below under “Spin &amp; Win”.</p>
-            </div>
-          )}
-        </div>
-      )}
-
             </div>
           </details>
 
