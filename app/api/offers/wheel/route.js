@@ -43,9 +43,9 @@ export async function POST(req) {
 
   if (!spin) {
     const mine = await WheelSpin.findOne({ offerId: offer._id, who: me.who }).lean();
-    return Response.json({ result: mine ? spinView(mine) : null }, { headers: noStore });
+    return Response.json({ result: mine ? spinView(mine, offer.wheel) : null }, { headers: noStore });
   }
   const r = await spinWheel(offer, me.who);
   if (r.soldOut) return Response.json({ soldOut: true }, { headers: noStore });
-  return Response.json({ result: spinView(r.spin), already: r.already }, { headers: noStore });
+  return Response.json({ result: spinView(r.spin, offer.wheel), already: r.already }, { headers: noStore });
 }

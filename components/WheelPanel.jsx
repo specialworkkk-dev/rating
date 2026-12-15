@@ -3,12 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "./ui";
+import CopyButton from "./CopyButton";
 import { WheelPreview } from "./WheelCard";
+import { tr } from "@/lib/ownerLang";
 
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
 /** Owner: check a customer's prize code, and see / stop the Spin & Win offers. */
-export default function WheelPanel({ wheels, shopName = "Your shop" }) {
+export default function WheelPanel({ wheels, shopName = "Your shop", wheelUrl = "", lang = "en" }) {
+  const t = tr(lang);
   const router = useRouter();
   const [code, setCode] = useState("");
   const [found, setFound] = useState(null);
@@ -44,6 +47,21 @@ export default function WheelPanel({ wheels, shopName = "Your shop" }) {
       <div>
         <h2 className="font-semibold">🎡 Spin &amp; Win</h2>
         <p className="text-sm text-muted">Check a customer’s prize code at the counter, and see how your wheels are doing.</p>
+      </div>
+
+      <div className="rounded-xl bg-amber-50 p-3 text-sm ring-1 ring-amber-200">
+        <p className="font-semibold">{t.whereTitle}</p>
+        <ul className="mt-1.5 space-y-1 text-stone-700">
+          <li>{t.where1}</li>
+          <li>{t.where2}</li>
+          <li>{t.where3}</li>
+        </ul>
+        {wheelUrl && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-amber-200">
+            <span className="min-w-0 flex-1 truncate text-xs">{wheelUrl}</span>
+            <CopyButton text={wheelUrl} label={t.wheelLink} />
+          </div>
+        )}
       </div>
 
       <form
@@ -119,7 +137,10 @@ export default function WheelPanel({ wheels, shopName = "Your shop" }) {
                     </button>
                   )}
                 </div>
-                {seeing === w.id && <WheelPreview prizes={w.prizes.map((p) => ({ label: p.label, count: p.total }))} shopName={shopName} useDays={w.useDays} />}
+                {seeing === w.id && <WheelPreview prizes={w.prizes.map((p) => ({ label: p.label, count: p.total }))} shopName={shopName} useDays={w.useDays} codeMode={w.codeMode} ownCode={w.ownCode} />}
+                {w.codeMode !== "auto" && (
+                  <p className="text-xs text-muted">{w.codeMode === "none" ? "No codes on this wheel: winners just show you their screen." : `Every winner shows the same code (${w.ownCode}), so use the counts above.`}</p>
+                )}
               </li>
             );
           })}

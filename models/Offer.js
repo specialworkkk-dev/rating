@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 // Optional "Spin & Win" on an offer (premium add-on, chosen offer by offer).
 const PrizeSchema = new mongoose.Schema({ id: String, label: String, stock: Number, total: Number }, { _id: false });
-const WheelConfigSchema = new mongoose.Schema({ enabled: Boolean, useDays: Number, prizes: [PrizeSchema] }, { _id: false });
+const WheelConfigSchema = new mongoose.Schema({ enabled: Boolean, useDays: Number, codeMode: String, ownCode: String, prizes: [PrizeSchema] }, { _id: false });
 
 // One offer a shop sent to its followers, with its delivery numbers.
 const OfferSchema = new mongoose.Schema(

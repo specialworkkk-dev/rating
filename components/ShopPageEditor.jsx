@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import CopyButton from "./CopyButton";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "./ui";
+import { useBackLayers } from "./useBackLayers";
 import { ACCENTS, DAY_NAMES, LIMITS, istNow, newId, parseMenuText } from "@/lib/shopPageCore";
 
 const TABS = [
@@ -337,6 +338,7 @@ export default function ShopPageEditor({ shopName, initial, urls, qr, hasPhone }
   const saved = useRef(JSON.stringify(initial)); // what is already stored
   const seq = useRef(0);
   const today = istNow().date;
+  useBackLayers(tab === "menu" ? 0 : 1, () => setTab("menu")); // Back returns to the menu tab, not out of the page
 
   const set = (p) => setPage((x) => ({ ...x, ...p }));
   const setSections = (fn) => setPage((x) => ({ ...x, sections: typeof fn === "function" ? fn(x.sections) : fn }));

@@ -8,6 +8,7 @@ import Speak from "@/components/Speak";
 import LangSwitch from "@/components/LangSwitch";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
+import { siteUrl } from "@/lib/site";
 import WheelSpin from "@/models/WheelSpin";
 import { card } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
@@ -103,6 +104,8 @@ export default async function OffersPage({ searchParams }) {
       ended: Boolean(o.endsAt && o.endsAt < new Date()),
       sentLabel: sentFmt.format(o.sentAt),
       useDays: o.wheel.useDays || 7,
+      codeMode: o.wheel.codeMode || "auto",
+      ownCode: o.wheel.ownCode || "",
       prizes: o.wheel.prizes.map((p) => ({ label: p.label, stock: p.stock, total: p.total })),
       won: by[String(o._id)]?.won || 0,
       used: by[String(o._id)]?.used || 0,
@@ -151,7 +154,7 @@ export default async function OffersPage({ searchParams }) {
 
       <nav className="grid gap-2" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} aria-label={t.offers}>
         {TABS.map(([id, icon, label]) => (
-          <Link key={id} href={`/app/dashboard/offers?tab=${id}`} replace scroll={false} aria-current={tab === id ? "page" : undefined} className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center ring-1 ${tab === id ? "bg-ink text-white ring-ink" : "bg-white text-stone-700 ring-stone-200"}`}>
+          <Link key={id} href={`/app/dashboard/offers?tab=${id}`} scroll={false} aria-current={tab === id ? "page" : undefined} className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center ring-1 ${tab === id ? "bg-ink text-white ring-ink" : "bg-white text-stone-700 ring-stone-200"}`}>
             <span className="text-2xl" aria-hidden="true">{icon}</span>
             <span className="text-[13px] leading-tight font-semibold">{label}</span>
           </Link>
@@ -209,7 +212,7 @@ export default async function OffersPage({ searchParams }) {
       />
       )}
 
-      {tab === "prizes" && shop.wheelEnabled && <WheelPanel wheels={wheels} shopName={shop.name} />}
+      {tab === "prizes" && shop.wheelEnabled && <WheelPanel wheels={wheels} shopName={shop.name} lang={lang} wheelUrl={`${await siteUrl()}/r/${shop.slug}/offers`} />}
 
       {tab === "links" && (<>
       <MarketingLinks slug={shop.slug} stats={links} />

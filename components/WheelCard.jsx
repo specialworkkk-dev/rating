@@ -117,7 +117,7 @@ async function whoAmI(slug) {
 
 const dayFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-export default function WheelCard({ slug, shopName }) {
+export default function WheelCard({ slug, shopName, onlyOffer = null }) {
   const [cfg, setCfg] = useState(null); // null = loading, false = nothing to show
   const [me, setMe] = useState(null);
   const [result, setResult] = useState(null);
@@ -154,8 +154,10 @@ export default function WheelCard({ slug, shopName }) {
       .then((r) => r.json())
       .then((j) => {
         if (!alive) return;
-        setCfg(j.active ? j : false);
-        if (j.active) check(false);
+        // On an offer page, show the wheel only when it belongs to that offer.
+        const show = j.active && (!onlyOffer || j.offerId === onlyOffer);
+        setCfg(show ? j : false);
+        if (show) check(false);
       })
       .catch(() => alive && setCfg(false));
     const joined = () => check(true);
@@ -164,7 +166,7 @@ export default function WheelCard({ slug, shopName }) {
       alive = false;
       window.removeEventListener("rb:joined", joined);
     };
-  }, [slug, check]);
+  }, [slug, check, onlyOffer]);
 
   if (!cfg) return null;
   const unlocked = Boolean(me);
@@ -215,11 +217,17 @@ export default function WheelCard({ slug, shopName }) {
         <div className="rb-pop mt-6 rounded-2xl bg-gradient-to-br from-amber-200 to-amber-400 p-5 text-stone-900 shadow-lg">
           <p className="text-sm font-medium">{shopName} gives you</p>
           <p className="mt-1 text-3xl font-extrabold tracking-tight">{result.prize.label}</p>
-          <button type="button" onClick={copy} className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 font-mono text-lg font-bold tracking-widest text-amber-200" aria-label={`Your code ${result.code}. Tap to copy.`}>
-            {result.code}
-            <span className="font-sans text-xs font-medium tracking-normal text-amber-100/80">{copied ? "Copied" : "Copy"}</span>
-          </button>
-          <p className="mt-3 text-sm">{result.used ? "This prize has been used." : `Show this code at ${shopName} before ${dayFmt.format(new Date(result.expiresAt))}.`}</p>
+          {result.code ? (
+            <button type="button" onClick={copy} className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 font-mono text-lg font-bold tracking-widest text-amber-200" aria-label={`Your code ${result.code}. Tap to copy.`}>
+              {result.code}
+              <span className="font-sans text-xs font-medium tracking-normal text-amber-100/80">{copied ? "Copied" : "Copy"}</span>
+            </button>
+          ) : (
+            <p className="mx-auto mt-4 w-fit rounded-xl bg-stone-900 px-4 py-2.5 text-base font-bold text-amber-200">✓ Won {dayFmt.format(new Date(result.wonAt || Date.now()))}</p>
+          )}
+          <p className="mt-3 text-sm">
+            {result.used ? "This prize has been used." : `Show ${result.code ? "this code" : "this screen"} at ${shopName} before ${dayFmt.format(new Date(result.expiresAt))}.`}
+          </p>
           <p className="mt-1 text-xs text-stone-700">Take a screenshot so you don’t lose it.</p>
         </div>
       ) : (
@@ -253,7 +261,7 @@ export default function WheelCard({ slug, shopName }) {
  * For the owner: how the wheel looks to customers, drawn live from the prizes
  * they are typing, with a "try a spin" button. Nothing is saved or counted.
  */
-export function WheelPreview({ prizes, shopName, useDays = 7 }) {
+export function WheelPreview({ prizes, shopName, useDays = 7, codeMode = "auto", ownCode = "" }) {
   const list = prizes.map((p, i) => ({ id: `p${i}`, label: String(p.label || "").trim() || `Prize ${i + 1}`, weight: Math.max(1, Number(p.count) || 1) }));
   const sig = list.map((p) => p.label).join("|");
   const [rotation, setRotation] = useState(0);
@@ -300,8 +308,14 @@ export function WheelPreview({ prizes, shopName, useDays = 7 }) {
         <div className="rb-pop mt-5 rounded-2xl bg-gradient-to-br from-amber-200 to-amber-400 p-4 text-stone-900 shadow-lg">
           <p className="text-sm font-medium">{shopName} gives you</p>
           <p className="mt-1 text-2xl font-extrabold tracking-tight">{won.label}</p>
-          <p className="mx-auto mt-3 w-fit rounded-xl bg-stone-900 px-4 py-2 font-mono text-base font-bold tracking-widest text-amber-200">SW-AB12CD</p>
-          <p className="mt-2 text-xs">A real, different code is made for every customer. Valid {useDays} day{useDays === 1 ? "" : "s"}.</p>
+          {codeMode === "none" ? (
+            <p className="mx-auto mt-3 w-fit rounded-xl bg-stone-900 px-4 py-2 text-base font-bold text-amber-200">✓ Won today</p>
+          ) : (
+            <p className="mx-auto mt-3 w-fit rounded-xl bg-stone-900 px-4 py-2 font-mono text-base font-bold tracking-widest text-amber-200">{codeMode === "own" ? ownCode || "YOURCODE" : "SW-AB12CD"}</p>
+          )}
+          <p className="mt-2 text-xs">
+            {codeMode === "none" ? "Customers show this screen to you." : codeMode === "own" ? "Every winner sees your code." : "A different code is made for every customer."} Valid {useDays} day{useDays === 1 ? "" : "s"}.
+          </p>
         </div>
       ) : null}
       <button type="button" onClick={spin} disabled={spinning} className="mt-5 w-full rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-6 py-3.5 text-base font-extrabold text-stone-900 shadow-lg active:scale-[0.98] disabled:opacity-70">

@@ -7,6 +7,7 @@ import { fmtNum } from "@/lib/format";
 import { tr } from "@/lib/ownerLang";
 import Speak from "./Speak";
 import { WheelPreview } from "./WheelCard";
+import { useBackLayers } from "./useBackLayers";
 import { localTemplate, OFFER_TEMPLATES, offerCodeWord } from "@/lib/offerTemplates";
 import { SAMPLE_PRIZES, WHEEL } from "@/lib/wheelCore";
 import OfferCard from "./OfferCard";
@@ -70,10 +71,13 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
   const [text, setText] = useState(initialText);
   const [imageUrl, setImageUrl] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const [withCode, setWithCode] = useState(true);
-  const [codeTyped, setCodeTyped] = useState(null); // null = follow the offer text
+  // A counter code is only used when the owner switches it on and types one (or taps "Suggest").
+  const [withCode, setWithCode] = useState(false);
+  const [codeTyped, setCodeTyped] = useState("");
   const digits = useRef(String(Math.floor(1000 + Math.random() * 9000)));
-  const code = codeTyped ?? `${offerCodeWord(text)}-${digits.current}`;
+  const code = codeTyped.trim();
+  const codeOk = /^[A-Z0-9-]{3,20}$/.test(code);
+  const activeCode = withCode && codeOk ? code : "";
   const [endsOn, setEndsOn] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [group, setGroup] = useState(0);
@@ -83,6 +87,8 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
   const [wheelOn, setWheelOn] = useState(false);
   const [prizes, setPrizes] = useState(SAMPLE_PRIZES.map((p) => ({ ...p })));
   const [useDays, setUseDays] = useState(String(WHEEL.defaultDays));
+  const [codeMode, setCodeMode] = useState("auto"); // what a winner is shown: auto | none | own
+  const [ownCode, setOwnCode] = useState("");
 
   // While the preview is open, the page behind it doesn't scroll (so the phone's
   // address bar doesn't resize and uncover it).
@@ -106,7 +112,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
     const res = await fetch("/api/dashboard/offers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, endsOn: endsOn || undefined, imageUrl: imageUrl || undefined, code: withCode ? code : undefined, linkUrl: linkUrl.trim() || undefined, wheel: wheelEnabled && wheelOn ? { prizes, useDays: Number(useDays) } : undefined }),
+      body: JSON.stringify({ text, endsOn: endsOn || undefined, imageUrl: imageUrl || undefined, code: activeCode || undefined, linkUrl: linkUrl.trim() || undefined, wheel: wheelEnabled && wheelOn ? { prizes, useDays: Number(useDays), codeMode, ownCode } : undefined }),
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
@@ -117,7 +123,8 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
     setEndsOn("");
     setLinkUrl("");
     setImageUrl(null);
-    setCodeTyped(null);
+    setCodeTyped("");
+    setWithCode(false);
     setWheelOn(false);
     setStep(1);
     digits.current = String(Math.floor(1000 + Math.random() * 9000));
@@ -158,6 +165,12 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
   }
 
   const big = "rounded-2xl py-4 text-lg font-bold";
+  // The phone's Back button goes back a step, or closes the preview / poster, instead of leaving the page.
+  useBackLayers(step - 1 + (previewing ? 1 : 0) + (posterOpen ? 1 : 0), () => {
+    if (previewing) setPreviewing(false);
+    else if (posterOpen) setPosterOpen(false);
+    else setStep((n) => Math.max(1, n - 1));
+  });
   const canNext = text.trim().length >= 3;
   const stepBtn = (n, icon, label) => (
     <button key={n} type="button" onClick={() => (n === 1 || canNext) && setStep(n)} aria-current={step === n ? "step" : undefined} className={`flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center ${step === n ? "bg-ink text-white" : "bg-stone-100 text-stone-700"}`}>
@@ -329,7 +342,23 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
           </label>
           {wheelOn && (
             <div className="mt-4 space-y-3">
-              <WheelPreview prizes={prizes} shopName={shopName} useDays={Number(useDays) || 7} />
+              <div className="rounded-xl bg-white/80 p-3 text-sm ring-1 ring-amber-200">
+                <p className="font-semibold">{t.whereTitle}</p>
+                <ul className="mt-1.5 space-y-1 text-stone-700">
+                  <li>{t.where1}</li>
+                  <li>{t.where2}</li>
+                  <li>{t.where3}</li>
+                </ul>
+                <p className="mt-2 text-xs text-muted">{t.qrTip}</p>
+                {text.includes("🎡") ? (
+                  <p className="mt-2 text-sm font-medium text-emerald-700">{t.lineAdded}</p>
+                ) : (
+                  <button type="button" onClick={() => setText((x) => `${x.trim()}${x.trim() ? "\n" : ""}${t.wheelLine}`.slice(0, MAX))} className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-950 ring-1 ring-amber-300">
+                    ➕ {t.addLine}
+                  </button>
+                )}
+              </div>
+              <WheelPreview prizes={prizes} shopName={shopName} useDays={Number(useDays) || 7} codeMode={codeMode} ownCode={ownCode.trim().toUpperCase()} />
               {prizes.map((p, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <input value={p.label} maxLength={WHEEL.maxLabel} onChange={(e) => setPrizes((all) => all.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder="e.g. 10% off" aria-label={`Prize ${i + 1}`} className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" />
@@ -354,7 +383,26 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
                   days
                 </label>
               </div>
-              <p className="text-xs text-muted">Every spin wins one of these, so each person gets a discount. When a prize runs out it stops being given. Check codes below under “Spin &amp; Win”.</p>
+              <fieldset className="space-y-2 rounded-xl bg-white/70 p-3 ring-1 ring-amber-200">
+                <legend className="px-1 text-sm font-semibold">What does the winner show you?</legend>
+                {[
+                  ["auto", "A different code for each winner", "You can check and mark each code under Prizes."],
+                  ["none", "No code", "The winner just shows the screen."],
+                  ["own", "My own code", "Every winner sees the same code you choose."],
+                ].map(([id, label, hint]) => (
+                  <label key={id} className="flex items-start gap-3">
+                    <input type="radio" name="wheel-code-mode" checked={codeMode === id} onChange={() => setCodeMode(id)} className="mt-1 size-5 accent-stone-900" />
+                    <span>
+                      <span className="block text-sm font-medium">{label}</span>
+                      <span className="block text-xs text-muted">{hint}</span>
+                    </span>
+                  </label>
+                ))}
+                {codeMode === "own" && (
+                  <input value={ownCode} onChange={(e) => setOwnCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))} placeholder="e.g. SPIN10" aria-label="Your own prize code" className="w-44 rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm tracking-wider uppercase" />
+                )}
+              </fieldset>
+              <p className="text-xs text-muted">Every spin wins one of these, so each person gets a discount. When a prize runs out it stops being given.</p>
             </div>
           )}
         </div>
@@ -383,15 +431,23 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
                   {t.counterCode}
                 </label>
                 {withCode && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <input
-                      value={code}
-                      onChange={(e) => setCodeTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))}
-                      disabled={disabled}
-                      className="w-44 rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm tracking-wider uppercase"
-                      aria-label="Counter code"
-                    />
-                    <span className="text-xs text-muted">Staff tap “+1 used” in Sent offers when a customer shows it.</span>
+                  <div className="mt-2 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={codeTyped}
+                        onChange={(e) => setCodeTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))}
+                        disabled={disabled}
+                        placeholder="e.g. SWEET10"
+                        className="w-44 rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm tracking-wider uppercase"
+                        aria-label="Counter code"
+                      />
+                      <button type="button" onClick={() => setCodeTyped(`${offerCodeWord(text)}-${digits.current}`)} className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-medium text-stone-700">
+                        ✨ Suggest one
+                      </button>
+                    </div>
+                    <p className={`text-xs ${code && !codeOk ? "text-red-600" : "text-muted"}`}>
+                      {code && !codeOk ? "Use 3 to 20 letters or numbers (A–Z, 0–9, -)." : "Type your own code. When a customer shows it, tap “+1 came” in Sent."}
+                    </p>
                   </div>
                 )}
               </div>
@@ -411,7 +467,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
       )}
       {previewing && (
         <div className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto overscroll-contain bg-stone-950 px-4 pt-4 pb-0" role="dialog" aria-modal="true" aria-label="Offer preview">
-          <p className="mt-2 shrink-0 text-sm font-semibold text-white">What customers see when they tap your offer</p>
+          <p className="mt-2 shrink-0 text-sm font-semibold text-white">{t.previewTitle}</p>
           {/* The notification itself */}
           <div className="mt-3 w-full max-w-sm shrink-0 overflow-hidden rounded-2xl bg-white/95 shadow-lg">
             <div className="flex items-start gap-3 p-3">
@@ -437,7 +493,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
                 text={text}
                 endsAt={endsOn ? `${endsOn}T23:59:59+05:30` : null}
                 imageUrl={imageUrl}
-                code={withCode ? code : null}
+                code={activeCode || null}
                 linkUrl={linkUrl.trim() || null}
                 instagramUrl={instagramUrl}
                 facebookUrl={facebookUrl}
@@ -448,7 +504,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
           {/* Always reachable while scrolling. */}
           <div className="sticky bottom-0 mt-4 flex w-full max-w-sm shrink-0 gap-2 bg-stone-950 pt-3 pb-4">
             <button type="button" onClick={() => setPreviewing(false)} className="flex-1 rounded-xl bg-white py-3 font-semibold text-ink">
-              ✏️ Edit
+              ✏️ {t.edit}
             </button>
             <button
               type="button"
@@ -459,7 +515,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
               }}
               className="flex-1 rounded-xl bg-brand-500 py-3 font-semibold text-white disabled:opacity-50"
             >
-              🔔 Send this offer
+              🔔 {t.sendThis}
             </button>
           </div>
         </div>
@@ -500,7 +556,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
       )}
 
       {posterOpen && (
-        <BannerEditor text={text.trim()} endsOn={endsOn} code={withCode ? code : ""} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} offerPhotoUrl={imageUrl} showBrand={showBrand} phone={phone} instagramUrl={instagramUrl} facebookUrl={facebookUrl} packs={packs} onClose={() => setPosterOpen(false)} />
+        <BannerEditor text={text.trim()} endsOn={endsOn} code={activeCode} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} offerPhotoUrl={imageUrl} showBrand={showBrand} phone={phone} instagramUrl={instagramUrl} facebookUrl={facebookUrl} packs={packs} onClose={() => setPosterOpen(false)} />
       )}
     </section>
   );
