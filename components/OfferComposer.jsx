@@ -4,7 +4,9 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmtNum } from "@/lib/format";
-import { OFFER_TEMPLATES, offerCodeWord } from "@/lib/offerTemplates";
+import { tr } from "@/lib/ownerLang";
+import Speak from "./Speak";
+import { localTemplate, OFFER_TEMPLATES, offerCodeWord } from "@/lib/offerTemplates";
 import { SAMPLE_PRIZES, WHEEL } from "@/lib/wheelCore";
 import OfferCard from "./OfferCard";
 import ShopHeader from "./ShopHeader";
@@ -59,7 +61,10 @@ async function shrinkPhoto(file) {
   }
 }
 
-export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false, showBrand = true, wheelEnabled = false, packs = [] }) {
+export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false, showBrand = true, wheelEnabled = false, packs = [], lang = "en" }) {
+  const t = tr(lang);
+  const [step, setStep] = useState(1);
+  const [showEmoji, setShowEmoji] = useState(false);
   const router = useRouter();
   const [text, setText] = useState(initialText);
   const [imageUrl, setImageUrl] = useState(null);
@@ -106,13 +111,14 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
     setBusy(false);
     setConfirming(false);
     if (!res?.ok) return setMsg({ type: "error", text: json?.error || "Couldn’t send. Please try again." });
-    setMsg({ type: "ok", text: `✓ Sent to ${fmtNum(json.offer.sentTo)} follower${json.offer.sentTo === 1 ? "" : "s"}.` });
+    setMsg({ type: "ok", text: t.sentOk.replace("{n}", fmtNum(json.offer.sentTo)) });
     setText("");
     setEndsOn("");
     setLinkUrl("");
     setImageUrl(null);
     setCodeTyped(null);
     setWheelOn(false);
+    setStep(1);
     digits.current = String(Math.floor(1000 + Math.random() * 9000));
     router.refresh();
   }
@@ -150,52 +156,69 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
     }
   }
 
+  const big = "rounded-2xl py-4 text-lg font-bold";
+  const canNext = text.trim().length >= 3;
+  const stepBtn = (n, icon, label) => (
+    <button key={n} type="button" onClick={() => (n === 1 || canNext) && setStep(n)} aria-current={step === n ? "step" : undefined} className={`flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center ${step === n ? "bg-ink text-white" : "bg-stone-100 text-stone-700"}`}>
+      <span className="text-2xl" aria-hidden="true">{icon}</span>
+      <span className="text-[13px] leading-tight font-semibold">{n}. {label}</span>
+    </button>
+  );
+  const nextBtn = `w-full ${big} bg-ink text-white disabled:opacity-40`;
+  const backBtn = `${big} bg-stone-100 px-6 text-stone-800`;
+
   return (
-    <section className={`${card} space-y-4`}>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="font-semibold">New offer</h2>
+    <section className={`${card} space-y-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-bold">🎁 {t.sendOffer}</h2>
         <span className={`text-sm ${left > 0 ? "text-muted" : "font-semibold text-red-700"}`}>
-          {used} of {limit} offers used this month
+          {used}/{limit} {t.usedOf}
         </span>
       </div>
 
-      {/* Ready-made offers: tap, then edit. */}
-      <div>
-        <p className="text-xs font-medium text-muted">Ready-made offers (tap one, then edit)</p>
-        <div className="mt-1 flex gap-1.5 overflow-x-auto pb-1">
-          {OFFER_TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
+      <div className="flex gap-2" role="group" aria-label="Steps">
+        {stepBtn(1, "✍️", t.step1)}
+        {stepBtn(2, "📷", t.step2)}
+        {stepBtn(3, "🔔", t.step3)}
+      </div>
+
+      {msg && <p className={`rounded-2xl p-3 text-base font-medium ${msg.type === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`} role="status">{msg.text}</p>}
+
+      {step === 1 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-lg font-bold">✍️ {t.step1}</p>
+            <Speak text={`${t.step1}. ${t.readyMade}.`} lang={lang} label={t.listen} />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-muted">{t.readyMade}</p>
+            <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+              {OFFER_TEMPLATES.map((x) => localTemplate(x, lang)).sort((a, b) => Number(b.local) - Number(a.local)).map((o) => (
+                <button key={o.id} type="button" disabled={disabled} onClick={() => setText(o.text)} className="shrink-0 rounded-2xl bg-amber-50 px-4 py-3 text-base font-semibold whitespace-nowrap text-amber-950 ring-1 ring-amber-200 active:scale-[0.98] disabled:opacity-40">
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="block">
+            <span className="sr-only">{t.step1}</span>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value.slice(0, MAX))}
+              rows={4}
+              placeholder={t.writeHere}
+              className="w-full rounded-2xl border-2 border-stone-300 bg-white px-4 py-3 text-lg outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
               disabled={disabled}
-              onClick={() => setText(t.text)}
-              className="shrink-0 rounded-full bg-stone-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-stone-700 hover:bg-stone-200 disabled:opacity-40"
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <label className="block">
-        <span className="sr-only">Offer text</span>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value.slice(0, MAX))}
-          rows={3}
-          placeholder="e.g. 🎉 10% off all sweets this weekend!"
-          className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-          disabled={disabled}
-        />
-        <span className="mt-1 flex items-center justify-between text-xs text-muted">
-          <span>Tap an emoji to add it</span>
-          <span className="shrink-0 tabular-nums">
-            {text.length}/{MAX}
-          </span>
-        </span>
-      </label>
-
-      {/* Emoji tabs */}
+            />
+            <span className="mt-1 block text-right text-xs text-muted tabular-nums">
+              {text.length}/{MAX}
+            </span>
+          </label>
+          <button type="button" onClick={() => setShowEmoji((v) => !v)} className="rounded-full bg-stone-100 px-4 py-2.5 text-base font-semibold text-stone-800">
+            {showEmoji ? t.hideEmoji : t.addEmoji}
+          </button>
+          {showEmoji && (
+            <div>
       <div className="rounded-xl ring-1 ring-stone-200">
         <div className="flex gap-1 overflow-x-auto border-b border-stone-100 p-1.5" role="tablist" aria-label="Emoji groups">
           {EMOJI_GROUPS.map((g, i) => (
@@ -226,88 +249,115 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
           ))}
         </div>
       </div>
-      <label className="block w-fit">
-        <span className="text-sm font-medium">
-          Valid till <span className="font-normal text-muted">(optional)</span>
-        </span>
-        <input
-          type="date"
-          min={today}
-          value={endsOn}
-          onChange={(e) => setEndsOn(e.target.value)}
-          disabled={disabled}
-          className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
-        />
-      </label>
+            </div>
+          )}
+          <button type="button" onClick={() => setStep(2)} disabled={!canNext} className={nextBtn}>
+            {canNext ? `${t.next}  ›` : t.needText}
+          </button>
+        </div>
+      )}
 
-      {/* Instagram / Facebook link (optional) */}
-      <label className="block">
-        <span className="text-sm font-medium">
-          Instagram or Facebook link <span className="font-normal text-muted">(optional)</span>
-        </span>
-        <input
-          value={linkUrl}
-          onChange={(e) => setLinkUrl(e.target.value.slice(0, 300))}
-          type="url"
-          inputMode="url"
-          disabled={disabled}
-          placeholder="e.g. a reel or post: instagram.com/reel/…"
-          className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
-        />
-        <span className="mt-1 block text-xs text-muted">Shows as a button on the offer page. Customers tap the notification, then the button.</span>
-      </label>
-
-      {/* Photo (optional) */}
-      <div>
-        <p className="text-sm font-medium">
-          Photo <span className="font-normal text-muted">(optional, shows big in the notification on Android)</span>
-        </p>
-        {imageUrl ? (
-          <div className="mt-2 flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imageUrl} alt="" className="size-20 rounded-xl object-cover ring-1 ring-stone-200" />
-            <button
-              type="button"
-              onClick={() => {
-                discardPhoto(imageUrl);
-                setImageUrl(null);
-              }}
-              className="text-sm text-stone-500 hover:text-red-700"
-            >
-              Remove photo
+      {step === 2 && (
+        <div className="space-y-4">
+          <p className="text-lg font-bold">
+            📷 {t.step2} <span className="text-sm font-normal text-muted">({t.optional})</span>
+          </p>
+          <div className="rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200">
+            <p className="line-clamp-3 text-base">{text}</p>
+          </div>
+          {imageUrl ? (
+            <div className="flex items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imageUrl} alt="" className="size-28 rounded-2xl object-cover ring-1 ring-stone-200" />
+              <button type="button" onClick={() => { discardPhoto(imageUrl); setImageUrl(null); }} className="rounded-full bg-stone-100 px-4 py-2.5 text-base font-semibold text-red-700">
+                ✕ {t.removePhoto}
+              </button>
+            </div>
+          ) : canUploadPhoto ? (
+            <label className={`flex cursor-pointer items-center justify-center gap-3 rounded-2xl bg-sky-50 py-5 text-lg font-bold text-sky-950 ring-1 ring-sky-200 ${disabled || uploading ? "pointer-events-none opacity-50" : ""}`}>
+              <span className="text-3xl" aria-hidden="true">📷</span>
+              {uploading ? t.uploading : t.addPhoto}
+              <input type="file" accept="image/*" onChange={pickPhoto} className="hidden" disabled={disabled || uploading} />
+            </label>
+          ) : null}
+          <button type="button" onClick={() => setPosterOpen(true)} onPointerEnter={loadBannerEditor} onTouchStart={loadBannerEditor} onFocus={loadBannerEditor} disabled={!canNext} className="flex w-full items-center justify-center gap-3 rounded-2xl bg-violet-50 py-5 text-lg font-bold text-violet-950 ring-1 ring-violet-200 disabled:opacity-40">
+            <span className="text-3xl" aria-hidden="true">🖼</span>
+            {t.makePoster}
+          </button>
+          <div className="flex gap-3">
+            <button type="button" onClick={() => setStep(1)} className={backBtn}>
+              ‹ {t.back}
+            </button>
+            <button type="button" onClick={() => setStep(3)} className={`flex-1 ${big} bg-ink text-white`}>
+              {imageUrl ? t.next : t.skip} ›
             </button>
           </div>
-        ) : canUploadPhoto ? (
-          <label className={`${btnSecondary} mt-2 cursor-pointer ${disabled || uploading ? "pointer-events-none opacity-50" : ""}`}>
-            {uploading ? "Uploading…" : "📷 Add a photo"}
-            <input type="file" accept="image/*" onChange={pickPhoto} className="hidden" disabled={disabled || uploading} />
-          </label>
-        ) : (
-          <p className="mt-1 text-xs text-muted">Photo uploads are being set up. You can send offers without a photo.</p>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Counter code */}
-      <div>
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" checked={withCode} onChange={(e) => setWithCode(e.target.checked)} disabled={disabled} className="size-4 accent-stone-900" />
-          Show a code to bring to the counter
-        </label>
-        {withCode && (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <input
-              value={code}
-              onChange={(e) => setCodeTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))}
-              disabled={disabled}
-              className="w-44 rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm tracking-wider uppercase"
-              aria-label="Counter code"
-            />
-            <span className="text-xs text-muted">Staff tap “+1 used” in Sent offers when a customer shows it.</span>
+      {step === 3 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-lg font-bold">🔔 {t.step3}</p>
+            <Speak text={`${t.step3}. ${t.sendTo} ${followers} ${t.people}.`} lang={lang} label={t.listen} />
           </div>
-        )}
-      </div>
+          {/* How the notification will look on a phone. */}
+          <div className="flex items-start gap-3 rounded-2xl bg-stone-100 p-3.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-sm font-bold text-brand-700">{initials(shopName)}</span>
+            <span className="min-w-0 text-base">
+              <span className="block font-semibold">{shopName}</span>
+              <span className="block break-words text-stone-700">{text}</span>
+            </span>
+            {imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={imageUrl} alt="" className="size-14 shrink-0 rounded-lg object-cover" />
+            )}
+          </div>
+          <p className="text-center text-lg">
+            👥 {t.sendTo} <b className="text-2xl">{fmtNum(followers)}</b> {t.people}
+          </p>
 
-      {wheelEnabled && (
+          <details className="group rounded-2xl ring-1 ring-stone-200">
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-4">
+              <span className="text-2xl" aria-hidden="true">⚙️</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold">{t.morePrefix}</span>
+                <span className="block text-xs text-muted">{t.moreHint}</span>
+              </span>
+              <span className="text-xl text-stone-400 group-open:rotate-90" aria-hidden="true">›</span>
+            </summary>
+            <div className="space-y-4 border-t border-stone-100 p-4">
+              <label className="block w-fit">
+                <span className="text-sm font-medium">
+                  {t.validTill} <span className="font-normal text-muted">({t.optional})</span>
+                </span>
+                <input type="date" min={today} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} disabled={disabled} className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2 text-base" />
+              </label>
+              <div>
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={withCode} onChange={(e) => setWithCode(e.target.checked)} disabled={disabled} className="size-5 accent-stone-900" />
+                  {t.counterCode}
+                </label>
+                {withCode && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      value={code}
+                      onChange={(e) => setCodeTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))}
+                      disabled={disabled}
+                      className="w-44 rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm tracking-wider uppercase"
+                      aria-label="Counter code"
+                    />
+                    <span className="text-xs text-muted">Staff tap “+1 used” in Sent offers when a customer shows it.</span>
+                  </div>
+                )}
+              </div>
+              <label className="block">
+                <span className="text-sm font-medium">
+                  {t.link} <span className="font-normal text-muted">({t.optional})</span>
+                </span>
+                <input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value.slice(0, 300))} type="url" inputMode="url" disabled={disabled} placeholder="instagram.com/reel/…" className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base" />
+              </label>
+              {wheelEnabled && (
         <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/60 p-4 ring-1 ring-amber-200">
           <label className="flex items-start gap-3">
             <input type="checkbox" checked={wheelOn} onChange={(e) => setWheelOn(e.target.checked)} disabled={disabled} className="mt-1 size-4 accent-stone-900" />
@@ -348,21 +398,9 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
         </div>
       )}
 
-      {/* How the notification will look on a phone. */}
-      <div>
-        <p className="text-xs font-medium text-muted">Preview</p>
-        <div className="mt-1 flex items-start gap-3 rounded-2xl bg-stone-100 p-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-xs font-bold text-brand-700">
-            {initials(shopName)}
-          </span>
-          <span className="min-w-0 text-sm">
-            <span className="block font-semibold">{shopName}</span>
-            <span className="block break-words text-stone-700">{text || "Your offer appears here"}</span>
-          </span>
-        </div>
-      </div>
+            </div>
+          </details>
 
-      {msg && <p className={`text-sm ${msg.type === "error" ? "text-red-600" : "text-emerald-700"}`}>{msg.text}</p>}
 
       {previewing && (
         // Dark cover for the tallest screen size (browser bars hidden), so the page never peeks through.
@@ -424,42 +462,42 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
         </div>
       )}
 
-      {posterOpen && (
-        <BannerEditor text={text.trim()} endsOn={endsOn} code={withCode ? code : ""} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} offerPhotoUrl={imageUrl} showBrand={showBrand} phone={phone} instagramUrl={instagramUrl} facebookUrl={facebookUrl} packs={packs} onClose={() => setPosterOpen(false)} />
+
+          {confirming ? (
+            <div className="space-y-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+              <p className="text-lg font-semibold">{t.areYou}</p>
+              <p className="text-sm text-stone-700">
+                👥 {fmtNum(followers)} {t.people} · {used + 1}/{limit} {t.usedOf}
+              </p>
+              <div className="flex gap-3">
+                <button type="button" onClick={send} disabled={busy} className={`flex-1 ${big} bg-emerald-600 text-white disabled:opacity-60`}>
+                  {busy ? t.sending : `✓ ${t.yesSend}`}
+                </button>
+                <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={backBtn}>
+                  {t.cancel}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <button type="button" onClick={() => setConfirming(true)} disabled={disabled || text.trim().length < 3 || left <= 0} className={`w-full ${big} bg-emerald-600 text-white shadow-md disabled:opacity-40`}>
+                🔔 {t.sendOffer}
+              </button>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setStep(2)} className={backBtn}>
+                  ‹ {t.back}
+                </button>
+                <button type="button" onClick={() => setPreviewing(true)} disabled={text.trim().length < 3} className="flex-1 rounded-2xl bg-stone-100 py-4 text-base font-semibold text-stone-800 disabled:opacity-40">
+                  👁 {t.seeLook}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
-      {confirming ? (
-        <div className="space-y-3 rounded-xl bg-amber-50 p-3 text-sm ring-1 ring-amber-200">
-          <p>
-            Send this offer to <b>{fmtNum(followers)}</b> follower{followers === 1 ? "" : "s"} now? It uses 1 of your {limit} offers this
-            month, even if you delete it later.
-          </p>
-          <div className="flex gap-2">
-            <button type="button" onClick={send} disabled={busy} className={btnPrimary}>
-              {busy ? "Sending…" : "Yes, send"}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={btnSecondary}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button type="button" onClick={() => setPreviewing(true)} disabled={text.trim().length < 3} className={`${btnSecondary} w-full py-3 sm:w-auto`}>
-            👁 Preview page
-          </button>
-          <button type="button" onClick={() => setPosterOpen(true)} onPointerEnter={loadBannerEditor} onTouchStart={loadBannerEditor} onFocus={loadBannerEditor} disabled={text.trim().length < 3} className={`${btnSecondary} w-full py-3 sm:w-auto`}>
-            🖼 Make banner
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            disabled={disabled || text.trim().length < 3 || left <= 0}
-            className={`${btnPrimary} w-full py-3 sm:w-auto`}
-          >
-            🔔 Send offer
-          </button>
-        </div>
+      {posterOpen && (
+        <BannerEditor text={text.trim()} endsOn={endsOn} code={withCode ? code : ""} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} offerPhotoUrl={imageUrl} showBrand={showBrand} phone={phone} instagramUrl={instagramUrl} facebookUrl={facebookUrl} packs={packs} onClose={() => setPosterOpen(false)} />
       )}
     </section>
   );

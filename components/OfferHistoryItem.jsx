@@ -38,7 +38,7 @@ export default function OfferHistoryItem({ offer }) {
 
   const Row = ({ label, value, note }) => (
     <div className="flex items-baseline gap-3 py-1">
-      <dt className="w-40 shrink-0 text-muted">{label}</dt>
+      <dt className="w-48 shrink-0 text-muted">{label}</dt>
       <dd className="w-14 text-right font-semibold tabular-nums">{fmtNum(value)}</dd>
       {note && <dd className="text-xs text-muted">{note}</dd>}
     </div>
@@ -66,12 +66,12 @@ export default function OfferHistoryItem({ offer }) {
         </p>
       )}
       <dl className="mt-2 border-t border-stone-100 pt-1 text-sm">
-        <Row label="Followers" value={offer.followers} />
-        <Row label="Sent to" value={offer.sentTo} note="✓" />
-        <Row label="No longer following" value={offer.removed} note="(removed automatically)" />
+        <Row label="People who get your offers" value={offer.followers} />
+        <Row label="Reached their phone" value={offer.sentTo} note="✓" />
+        <Row label="Stopped offers" value={offer.removed} note="(removed for you)" />
         {offer.code && (
           <div className="flex items-center gap-3 py-1">
-            <dt className="w-40 shrink-0 text-muted">Used at counter</dt>
+            <dt className="w-48 shrink-0 text-muted">Customers who came with it</dt>
             <dd className="w-14 text-right font-semibold tabular-nums">{fmtNum(redeemed)}</dd>
             <dd className="flex gap-1">
               <button
@@ -80,7 +80,7 @@ export default function OfferHistoryItem({ offer }) {
                 disabled={counting}
                 className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
               >
-                +1 used
+                +1 came
               </button>
               {redeemed > 0 && (
                 <button type="button" onClick={() => count(-1)} disabled={counting} className="rounded-lg px-2 py-1 text-xs text-stone-500 hover:bg-stone-100" aria-label="Undo one">

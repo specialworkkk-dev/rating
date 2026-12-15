@@ -334,7 +334,7 @@ export default function ShopPageEditor({ shopName, initial, urls, qr, hasPhone }
   const [page, setPage] = useState(initial);
   const [status, setStatus] = useState("saved"); // saved | dirty | saving | error
   const [err, setErr] = useState("");
-  const first = useRef(true);
+  const saved = useRef(JSON.stringify(initial)); // what is already stored
   const seq = useRef(0);
   const today = istNow().date;
 
@@ -343,17 +343,16 @@ export default function ShopPageEditor({ shopName, initial, urls, qr, hasPhone }
 
   // Save a moment after the owner stops typing.
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    const body = JSON.stringify(page);
+    if (body === saved.current) return; // nothing changed (also on first load)
     setStatus("dirty");
     const t = setTimeout(async () => {
       const mine = ++seq.current;
       setStatus("saving");
-      const res = await fetch("/api/dashboard/shop-page", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(page) }).catch(() => null);
+      const res = await fetch("/api/dashboard/shop-page", { method: "PUT", headers: { "Content-Type": "application/json" }, body }).catch(() => null);
       if (mine !== seq.current) return;
       if (res?.ok) {
+        saved.current = body;
         setStatus("saved");
         setErr("");
       } else {

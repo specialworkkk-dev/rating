@@ -366,6 +366,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
     setLook(t.look);
     setPal({ id: "tpl", palette: t.palette });
     setTplId(t.id);
+    setMsg(""); // e.g. the "pack is locked" note from the last design
   };
   const applyOccasion = (o) => {
     setHeadline(o.headline);

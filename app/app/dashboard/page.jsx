@@ -1,5 +1,8 @@
 import Link from "next/link";
 import DashboardHero from "@/components/DashboardHero";
+import OwnerActions from "@/components/OwnerActions";
+import { getOwnerLang } from "@/lib/ownerLangServer";
+import Offer from "@/models/Offer";
 import FairReviewRules from "@/components/FairReviewRules";
 import FairRulesAgree from "@/components/FairRulesAgree";
 import FeedbackReminder from "@/components/FeedbackReminder";
@@ -59,7 +62,8 @@ export default async function DashboardPage({ searchParams }) {
   const range = normalizeRange((await searchParams).range);
   const sparkDays = range === "7" ? 7 : 30;
   // Everything loads in parallel; the day-by-day series feeds the sparklines.
-  const [stats, base, series, everRated, spike, termsVersion, hold] = await Promise.all([
+  const lang = await getOwnerLang();
+  const [stats, base, series, everRated, spike, termsVersion, hold, sentAny] = await Promise.all([
     getShopStats(shop._id, sinceFor(range)),
     siteUrl(),
     getDailySeries(shop._id, sparkDays),
@@ -67,6 +71,7 @@ export default async function DashboardPage({ searchParams }) {
     getShopSpike(shop._id),
     getTermsVersion(),
     holdDiscountStatus(),
+    shop.offersEnabled ? Offer.exists({ shopId: shop._id }) : true,
   ]);
   // Every 2 months: suggest deleting feedback older than 2 months (never automatic).
   const oldFeedback = hasAgreedToTerms(shop, termsVersion) ? await feedbackReminderCount(shop) : 0;
@@ -96,6 +101,15 @@ export default async function DashboardPage({ searchParams }) {
         <SpikeWarning spike={spike} />
         {festival && <FestivalReminder festival={festival} offersOn={Boolean(shop.offersEnabled)} />}
 
+        <OwnerActions
+          lang={lang}
+          offers={Boolean(shop.offersEnabled)}
+          shopPage={Boolean(shop.shopPageEnabled)}
+          wheel={Boolean(shop.offersEnabled && shop.wheelEnabled)}
+          unread={stats.unreadFeedback}
+          nextStep={!everRated ? "qr" : !sentAny ? "offer" : null}
+        />
+
         <DashboardHero shop={shop} planText={planText} summary={summary} ratingUrl={ratingUrl} unread={stats.unreadFeedback} />
 
         {!hasAgreedToTerms(shop, termsVersion) && <FairRulesAgree rulesDone={Boolean(shop.rulesAcceptedAt)} />}
@@ -121,6 +135,7 @@ export default async function DashboardPage({ searchParams }) {
 
 
         {hold.active && hasAgreedToTerms(shop, termsVersion) && <OwnerWalletCard initial={walletState(shop, hold)} symbol={TOKEN_SYMBOL} />}
+        <div id="qr" className="scroll-mt-20" />
         <QrPoster
           endpoint="/api/dashboard/qr"
           ratingUrl={ratingUrl}

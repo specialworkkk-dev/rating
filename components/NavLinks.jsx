@@ -31,12 +31,26 @@ export default function NavLinks({ links, variant = "bar" }) {
                 ? `flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 text-sm font-medium ${
                     active ? "border-stone-900 text-ink" : "border-transparent text-stone-500"
                   }`
-                : `flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                : `flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium whitespace-nowrap transition-colors ${
                     active ? "bg-stone-100 text-ink" : "text-stone-500 hover:bg-stone-50 hover:text-ink"
                   }`
             }
           >
-            {tabs ? l.short || l.label : l.label}
+            {tabs ? (
+              <span className="flex flex-col items-center gap-0.5 leading-tight">
+                {l.icon && (
+                  <span className="text-lg" aria-hidden="true">
+                    {l.icon}
+                  </span>
+                )}
+                <span className="text-[13px]">{l.short || l.label}</span>
+              </span>
+            ) : (
+              <>
+                {l.icon && <span aria-hidden="true">{l.icon}</span>}
+                {l.label}
+              </>
+            )}
             {l.badge > 0 && (
               <span className="rounded-full bg-red-600 px-1.5 text-[11px] leading-4.5 font-bold text-white tabular-nums">
                 {l.badge > 99 ? "99+" : l.badge}

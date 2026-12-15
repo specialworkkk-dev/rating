@@ -3,6 +3,11 @@ import OfferComposer from "@/components/OfferComposer";
 import OfferHistoryItem from "@/components/OfferHistoryItem";
 import WhatsAppOffersList from "@/components/WhatsAppOffersList";
 import WheelPanel from "@/components/WheelPanel";
+import Link from "next/link";
+import Speak from "@/components/Speak";
+import LangSwitch from "@/components/LangSwitch";
+import { tr } from "@/lib/ownerLang";
+import { getOwnerLang } from "@/lib/ownerLangServer";
 import WheelSpin from "@/models/WheelSpin";
 import { card } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
@@ -61,7 +66,9 @@ function Premium({ shop }) {
 
 export default async function OffersPage({ searchParams }) {
   const { shop, paused } = await getOwnerContext();
-  const { template } = await searchParams;
+  const { template, tab: tabParam } = await searchParams;
+  const lang = await getOwnerLang();
+  const t = tr(lang);
   if (!shop?.offersEnabled) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-6">
@@ -126,12 +133,30 @@ export default async function OffersPage({ searchParams }) {
     });
   }
 
+  const TABS = [
+    ["send", "🎁", t.oSend],
+    ["sent", "📋", t.oSent],
+    ["people", "👥", t.oPeople],
+    ...(shop.wheelEnabled ? [["prizes", "🎡", t.oPrizes]] : []),
+    ["links", "🔗", t.oLinks],
+  ];
+  const tab = TABS.some((x) => x[0] === tabParam) ? tabParam : "send";
+
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
-      <div>
-        <h1 className="text-xl font-bold">Offers</h1>
-        <p className="mt-1 text-sm text-muted">Send offers to customers who follow your shop. ⭐ Premium</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">🎁 {t.offers}</h1>
+        <Speak text={TABS.map((x) => x[2]).join(". ")} lang={lang} label={t.listen} />
       </div>
+
+      <nav className="grid gap-2" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} aria-label={t.offers}>
+        {TABS.map(([id, icon, label]) => (
+          <Link key={id} href={`/app/dashboard/offers?tab=${id}`} replace scroll={false} aria-current={tab === id ? "page" : undefined} className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center ring-1 ${tab === id ? "bg-ink text-white ring-ink" : "bg-white text-stone-700 ring-stone-200"}`}>
+            <span className="text-2xl" aria-hidden="true">{icon}</span>
+            <span className="text-[13px] leading-tight font-semibold">{label}</span>
+          </Link>
+        ))}
+      </nav>
 
       {paused && (
         <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
@@ -142,10 +167,11 @@ export default async function OffersPage({ searchParams }) {
         <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">Offers are being set up. Sending will open soon.</p>
       )}
 
+      {tab === "people" && (<>
       <section className={`${card} grid grid-cols-3 gap-3 text-center`}>
         <div>
           <p className="text-2xl font-bold tabular-nums">{fmtNum(followers)}</p>
-          <p className="text-xs text-muted">Followers</p>
+          <p className="text-xs text-muted">People who get your offers</p>
         </div>
         <div>
           <p className="text-2xl font-bold tabular-nums">{fmtNum(byDevice.Android || 0)}</p>
@@ -156,10 +182,12 @@ export default async function OffersPage({ searchParams }) {
           <p className="text-xs text-muted">iPhone &amp; computer</p>
         </div>
         <p className="col-span-3 text-xs text-muted">
-          Customers follow you from your rating page. Plus {fmtNum(waTotal)} on WhatsApp (below).
+          Customers join from your poster QR. Plus {fmtNum(waTotal)} people on WhatsApp (below).
         </p>
       </section>
+      </>)}
 
+      {tab === "send" && (
       <OfferComposer
         shopSlug={shop.slug}
         shopName={shop.name}
@@ -177,14 +205,19 @@ export default async function OffersPage({ searchParams }) {
         canUploadPhoto={Boolean(imageStore())}
         wheelEnabled={Boolean(shop.wheelEnabled)}
         packs={shop.packs || []}
+        lang={lang}
       />
+      )}
 
-      {shop.wheelEnabled && <WheelPanel wheels={wheels} />}
+      {tab === "prizes" && shop.wheelEnabled && <WheelPanel wheels={wheels} />}
 
+      {tab === "links" && (<>
       <MarketingLinks slug={shop.slug} stats={links} />
 
       <ShopPhoneCard phone={shop.publicPhone || ""} />
+      </>)}
 
+      {tab === "sent" && (
       <section className={card}>
         <h2 className="font-semibold">Sent offers</h2>
         {groups.length === 0 ? (
@@ -202,11 +235,16 @@ export default async function OffersPage({ searchParams }) {
           ))
         )}
       </section>
+      )}
 
+      {tab === "people" && (
       <WhatsAppOffersList
         total={waTotal}
         people={waPeople.map((p) => ({ id: String(p._id), name: p.name || "", phone: p.phone }))}
       />
+      )}
+
+      <LangSwitch lang={lang} label={t.language} />
 
       <p className="text-xs text-muted">
         Never offer discounts or gifts in exchange for a rating or a Google review. Offers must be open to all your followers.

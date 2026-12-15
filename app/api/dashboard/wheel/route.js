@@ -18,12 +18,15 @@ export async function POST(req) {
   let spin = await WheelSpin.findOne({ code: c, shopId: user.shopId }).lean();
   if (!spin) return bad("No prize with this code at your shop", 404);
   const now = new Date();
+  let justMarked = false;
   if (mark && !spin.redeemedAt && spin.expiresAt > now) {
     const done = await WheelSpin.findOneAndUpdate({ _id: spin._id, redeemedAt: null }, { $set: { redeemedAt: now } }, { new: true }).lean();
-    if (done) spin = done;
-    else spin = await WheelSpin.findById(spin._id).lean();
+    if (done) {
+      spin = done;
+      justMarked = true;
+    } else spin = await WheelSpin.findById(spin._id).lean(); // someone else just marked it
   }
   const offer = await Offer.findById(spin.offerId).select("text").lean();
   const status = spin.redeemedAt ? "used" : spin.expiresAt <= now ? "expired" : "valid";
-  return Response.json({ status, code: c, prize: spin.label, offer: offer?.text || "", expiresAt: spin.expiresAt, redeemedAt: spin.redeemedAt || null, marked: Boolean(mark && status === "used") });
+  return Response.json({ status, code: c, prize: spin.label, offer: offer?.text || "", expiresAt: spin.expiresAt, redeemedAt: spin.redeemedAt || null, marked: justMarked });
 }
