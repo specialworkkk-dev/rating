@@ -1,3 +1,5 @@
+import CoinCelebrations from "@/components/CoinCelebrations";
+import CoinPostsManager from "@/components/CoinPostsManager";
 import CoinSettingsForm from "@/components/CoinSettingsForm";
 import { card, fmtDateTime } from "@/components/ui";
 import { readCoinSettings } from "@/lib/coinSettings";
@@ -6,6 +8,7 @@ import { fmtNum } from "@/lib/format";
 import { requirePageRole } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
 import CoinInterest from "@/models/CoinInterest";
+import CoinPost from "@/models/CoinPost";
 
 export const metadata = { title: "Coin · Admin" };
 export const dynamic = "force-dynamic";
@@ -34,7 +37,7 @@ export default async function CoinAdminPage() {
   await requirePageRole("admin");
   await connectDB();
   const days = lastSevenDays();
-  const [settings, apiBase, totals, perDay, latest] = await Promise.all([
+  const [settings, apiBase, totals, perDay, latest, postRows] = await Promise.all([
     readCoinSettings(),
     siteUrl(),
     CoinInterest.aggregate([
@@ -58,7 +61,17 @@ export default async function CoinAdminPage() {
       },
     ]),
     CoinInterest.find({ name: { $type: "string", $ne: "" } }).sort({ updatedAt: -1 }).limit(20).select("name choice updatedAt").lean(),
+    CoinPost.find().sort({ createdAt: -1 }).limit(30).lean(),
   ]);
+  const posts = postRows.map((p) => ({
+    id: String(p._id),
+    kind: p.kind,
+    title: p.title,
+    pinned: Boolean(p.pinned),
+    hidden: Boolean(p.hidden),
+    startsAt: p.startsAt ? p.startsAt.toISOString() : null,
+    createdAt: p.createdAt ? p.createdAt.toISOString() : null,
+  }));
   const t = totals[0] || { joined: 0, notNow: 0, telegram: 0 };
   const byDay = new Map(perDay.map((r) => [r._id, r]));
 
@@ -133,6 +146,22 @@ export default async function CoinAdminPage() {
             </table>
           </div>
         )}
+      </section>
+
+      <section className={`${card} space-y-3`}>
+        <div>
+          <h2 className="font-semibold">Celebrations</h2>
+          <p className="text-sm text-muted">Pick one and it plays full screen on the coin page for everyone who has it open: a big moment for a new burn, a listing or a milestone.</p>
+        </div>
+        <CoinCelebrations enabled={settings.enabled} origin={settings.origin} last={settings.celebration} />
+      </section>
+
+      <section className={`${card} space-y-3`}>
+        <div>
+          <h2 className="font-semibold">Updates on the coin page</h2>
+          <p className="text-sm text-muted">News, events with a countdown, and a one-line banner. They show on the coin page within a minute.</p>
+        </div>
+        <CoinPostsManager posts={posts} />
       </section>
 
       <section className={card}>

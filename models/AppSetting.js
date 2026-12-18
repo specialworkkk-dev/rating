@@ -21,6 +21,8 @@ const AppSettingSchema = new mongoose.Schema(
     origin: String,
     coinChangedAt: Date,
     coinChangedBy: String,
+    // The last celebration the admin played on the coin page. `seq` goes up by one each time.
+    celebration: { seq: Number, kind: String, title: String, message: String, at: Date },
     history: [{ _id: false, key: String, on: Boolean, at: Date, by: String }],
   },
   { versionKey: false }

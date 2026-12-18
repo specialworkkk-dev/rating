@@ -49,6 +49,12 @@ behind it grows. So **shops come first, coin second.**
 - [ ] Share the coin site link in the Telegram group. Check the **preview card** shows the gold coin picture.
   If the picture doesn't show, paste the link into Telegram's `@WebpageBot` to refresh it.
 
+### Step C2: Try the celebrations and updates
+- [ ] Admin → Coin → **Celebrations**: type a title and message, click **Preview** on each of the 5 (treasure box, fireworks, coin rain, rocket, burn flames).
+- [ ] Open the coin site on my phone, then click **▶ Play for everyone**. The celebration should appear on my phone within about 15 seconds.
+- [ ] Admin → Coin → **Updates**: post one News, one Event (with a date, it shows a countdown) and one Banner. They show on the coin page within a minute.
+- [ ] Use celebrations for real moments only: a new burn, the testnet / mainnet launch, a listing, a member milestone. Never promise a price in the message.
+
 ### Step D: Safety clean-up
 - [ ] On GitHub → Settings → Developer settings → Fine-grained tokens: **delete the old tokens** (`rating1234567` and the others). They have been pasted in chat many times. Make a new one only when I need to push again.
 - [ ] Turn on **2FA** on Vercel and GitHub (Vercel is already asking).

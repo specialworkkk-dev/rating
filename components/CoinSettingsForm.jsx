@@ -3,15 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { fmtFull } from "@/lib/format";
+import { stripScheme, withHttps } from "@/lib/urlInput";
 import CopyButton from "./CopyButton";
-import { btnPrimary, smallInputClass } from "./ui";
+import UrlInput from "./UrlInput";
+import { btnPrimary } from "./ui";
 
 /** Admin → Coin: switch, Telegram link, coin-site address. Saved and checked on the server. */
 export default function CoinSettingsForm({ settings, apiUrl }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(settings.enabled);
-  const [telegramUrl, setTelegramUrl] = useState(settings.telegramUrl);
-  const [origin, setOrigin] = useState(settings.origin);
+  const [telegramUrl, setTelegramUrl] = useState(stripScheme(settings.telegramUrl));
+  const [origin, setOrigin] = useState(stripScheme(settings.origin));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -24,7 +26,7 @@ export default function CoinSettingsForm({ settings, apiUrl }) {
     const res = await fetch("/api/admin/coin", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled, telegramUrl, origin }),
+      body: JSON.stringify({ enabled, telegramUrl: telegramUrl ? withHttps(telegramUrl) : "", origin: origin ? withHttps(origin) : "" }),
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
@@ -64,25 +66,11 @@ export default function CoinSettingsForm({ settings, apiUrl }) {
 
       <label className="block">
         <span className="text-xs font-medium">Telegram link</span>
-        <input
-          className={`${smallInputClass} mt-1`}
-          value={telegramUrl}
-          onChange={(e) => setTelegramUrl(e.target.value)}
-          placeholder="https://t.me/your_group"
-          inputMode="url"
-          autoComplete="off"
-        />
+        <UrlInput value={telegramUrl} onChange={setTelegramUrl} placeholder="t.me/your_group" label="Telegram link" />
       </label>
       <label className="block">
         <span className="text-xs font-medium">Coin site address (where the page is hosted)</span>
-        <input
-          className={`${smallInputClass} mt-1`}
-          value={origin}
-          onChange={(e) => setOrigin(e.target.value)}
-          placeholder="https://rbt.example.com"
-          inputMode="url"
-          autoComplete="off"
-        />
+        <UrlInput value={origin} onChange={setOrigin} placeholder="rbt.example.com" label="Coin site address" />
         <span className="text-xs text-muted">Only this address may call the API from a browser.</span>
       </label>
 

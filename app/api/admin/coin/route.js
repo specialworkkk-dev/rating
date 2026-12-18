@@ -13,8 +13,8 @@ export async function PATCH(req) {
   const rawOrigin = typeof body.origin === "string" ? body.origin.trim() : "";
   const telegramUrl = rawTg ? cleanTelegramUrl(rawTg) : "";
   const origin = rawOrigin ? cleanOrigin(rawOrigin) : "";
-  if (rawTg && !telegramUrl) return bad("Telegram link must start with https://t.me/ or https://telegram.me/");
-  if (rawOrigin && !origin) return bad("Coin site address must look like https://your-site.com (no path)");
+  if (rawTg && !telegramUrl) return bad("The Telegram link must be a t.me link, like t.me/your_group");
+  if (rawOrigin && !origin) return bad("The coin site address must look like your-site.com (no folder after it)");
   if (body.enabled && !origin) return bad("Add the coin site address before turning the page on");
   if (body.enabled && !telegramUrl) return bad("Add the Telegram link before turning the page on");
 
