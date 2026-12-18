@@ -71,25 +71,38 @@ wallet could be taken, not all 20 crore.
 6. Run both verify commands. The contract code is then public and readable on testnet.bscscan.com.
 7. From the burn reserve wallet, **send a small amount of RBT to the hot burn wallet** (for example 1,00,000), plus a little test BNB for fees.
 
-## Step 3: connect the app on the test network (you, in Vercel)
+## Step 3: connect the app on the test network (you, in the Admin → Token page)
 
-1. In Vercel → Settings → Environment Variables, add these. Use type **Secret** for the key; the rest can be **Config**.
+Most of these are typed in the admin screen now. **No redeploy is needed** and no environment variable is needed, except for the burn wallet's private key.
+
+1. Open **Admin → Token → Token settings** and fill in:
+
+   | Box | What to put |
+   |---|---|
+   | Network | **BNB test network** |
+   | Token contract address | printed by the deploy |
+   | Team lock contract address | printed by the deploy |
+   | Liquidity wallet | the Liquidity wallet's address |
+   | Burn reserve wallet (cold) | the reserve wallet's address |
+   | First burn day | the first day to burn (a date) |
+   | RBT burned per rating | `10` |
+   | Owner discount levels | optional; the standard levels are 10,000 RBT → 10% and 50,000 RBT → 25% |
+
+   Click **Save token settings**. Every change is logged with your email and the time.
+
+2. **The burn wallet's private key stays in Vercel only.** Vercel → Settings → Environment Variables, type **Secret**:
 
    ```
-   TOKEN_NETWORK=bsc-testnet
-   TOKEN_ADDRESS=0x...                  (printed by the deploy)
-   TOKEN_VESTING_ADDRESS=0x...          (printed by the deploy)
-   TOKEN_LIQUIDITY_WALLET=0x...
-   TOKEN_BURN_RESERVE_WALLET=0x...
-   TOKEN_BURN_WALLET_KEY=0x...          (hot burn wallet private key, Secret)
-   TOKEN_BURN_START=2026-12-01          (first day to burn, YYYY-MM-DD)
-   TOKEN_BURN_PER_RATING=10
-   TOKEN_DISCOUNT_TIERS=10000:10,50000:25   (optional; owner holder discount, see above)
+   TOKEN_BURN_WALLET_KEY=0x...          (hot burn wallet private key)
    ```
 
-2. Redeploy. Then open **Admin → Token**. You should see the supply, the team lock and the wallets.
-3. The night after TOKEN_BURN_START, the first burn runs by itself. You can also press **Run burn now**.
-4. Click the transaction links and check each burn on testnet.bscscan.com.
+   It is never typed into the admin screen and never stored in the database. After adding it, redeploy once. The Token page then shows "Burn wallet key: ✓ set in Vercel".
+
+   (Older setups can still use environment variables for everything else: `TOKEN_NETWORK`, `TOKEN_ADDRESS`, `TOKEN_VESTING_ADDRESS`, `TOKEN_LIQUIDITY_WALLET`, `TOKEN_BURN_RESERVE_WALLET`, `TOKEN_LP_PAIR`, `TOKEN_BURN_START`, `TOKEN_BURN_PER_RATING`, `TOKEN_MAX_BURN_PER_DAY`, `TOKEN_DISCOUNT_TIERS`, `TOKEN_RPC_URL`. A value typed in the admin screen wins; a box left empty uses the Vercel value.)
+
+3. Open **Admin → Token**. You should see the supply, the team lock and the wallets.
+4. The night after the first burn day, the first burn runs by itself. You can also press **Run burn now**.
+5. Click the transaction links and check each burn on testnet.bscscan.com.
 
 ## Step 4: tell the shop owners (still before mainnet)
 
@@ -104,7 +117,7 @@ Customers see nothing: no token wording anywhere on the rating pages.
 Shop owners who hold RBT in their own wallet get a discount on the **base plan** (not on Offers). The app only *reads* their balance; nobody pays in RBT and no price for RBT is needed.
 
 1. **Before deploying the app:** run `npm run migrate` (against production too). It adds the index that lets one wallet link to one shop only.
-2. Optional, in Vercel: `TOKEN_DISCOUNT_TIERS=10000:10,50000:25` (hold 10,000 RBT for 10% off, 50,000 for 25%). Each level must give a bigger discount than the one before; the most allowed is 50%. Without it, those two levels are used.
+2. Optional, in **Admin → Token → Token settings → Owner discount levels**: for example hold 10,000 RBT for 10% off and 50,000 for 25%. Each level must give a bigger discount than the one before; the most allowed is 50%. Without your own levels, those two are used.
 3. **Admin → Token → Switches:** "Owners told" must be on, then turn on **"Hold RBT, get a discount (owners)"**. The Terms become version 3 (with an optional holder-discount clause) and every owner is asked to agree again.
 4. The **"Owner discount"** box on the Token page says "Live", or lists what is still missing.
 5. Owners then see **"RBT holder discount"** on their dashboard, connect MetaMask, and sign a free message (it proves the wallet is theirs and cannot move anything). The discount shows on their plan price, and in Admin as "RBT holder −10%".
@@ -138,35 +151,33 @@ How payment works is unchanged: you still mark a shop paid by hand, and the amou
    - **Starting price = BNB added ÷ RBT added.** Example: 30 crore RBT with 10 BNB gives about 0.000000033 BNB per RBT.
 4. Confirm. You receive "LP tokens", which are your share of the pool.
 5. **Lock the LP tokens** with a well-known, public liquidity-locker service. Check its reputation first. Publish the lock link, so buyers can see you can't pull the pool out.
-6. Find the pool (pair) address on BscScan and add it in Vercel as `TOKEN_LP_PAIR`. The Token page then shows the pool.
+6. Find the pool (pair) address on BscScan and type it into **Admin → Token → Token settings → PancakeSwap pool address**. The Token page then shows the pool.
 
-## Step 7: switch the app to the real network (you, in Vercel)
+## Step 7: switch the app to the real network (you, in the Admin → Token page)
 
-1. Change these settings:
+1. In **Admin → Token → Token settings**, change:
+   - **Network** to **BNB Smart Chain (real money)**. The page asks you to type `REAL NETWORK` to confirm;
+   - **Token contract**, **Team lock contract**, **Liquidity wallet**, **Burn reserve wallet** and **PancakeSwap pool** to the real addresses;
+   - **First burn day** to the launch day (it must be after your last test burn).
 
-   ```
-   TOKEN_NETWORK=bsc
-   TOKEN_ADDRESS / TOKEN_VESTING_ADDRESS / wallets   (the real ones)
-   TOKEN_BURN_WALLET_KEY=0x...    (real hot burn wallet, Secret)
-   TOKEN_BURN_START=<launch day>
-   ```
-
-2. In **Admin → Token → Switches**:
+   If burns were already recorded, changing the token address also asks you to type `CHANGE TOKEN`.
+2. In Vercel, replace the secret `TOKEN_BURN_WALLET_KEY` with the real hot burn wallet's key, then redeploy once.
+3. In **Admin → Token → Switches**:
    - keep **"Owners told"** on;
    - turn on **"Lawyer & CA approved"** (type APPROVED), only with their written OK.
 
    Both switches are recorded with your email and the time.
-3. Fund the hot burn wallet:
+4. Fund the hot burn wallet:
    - send 1–2 months of burns from the reserve (example: 5,000 ratings a day × 10 × 60 days = 30,00,000 RBT);
    - send a little BNB for fees.
-4. Redeploy. **Admin → Token** shows "BNB Smart Chain (real money)" and should list no problems.
+5. **Admin → Token** shows "BNB Smart Chain (real money)" and should list no problems.
 
 ## Every week / month
 
 - **Admin → Token:**
   - if the burn wallet shows fewer than 14 days of burns, top it up from the reserve;
   - if the gas shows "Low", add a little BNB.
-- To stop burning at any moment, use **Admin → Token → "Pause daily burns"**. Days missed while paused are burned afterwards, up to 7 per night.
+- To stop burning at any moment, use **Admin → Token → "Pause daily burns"**. Days missed while paused are burned afterwards: **7 days burned per night, automatically up to 60 days back. Older days need a manual burn**: they show in Admin → Token as “Day X was missed and is outside the automatic window”, with **Burn this day now** and **Skip** buttons. Nothing is ever dropped silently.
 - A day marked **"Check BscScan"** means a crash happened mid-burn. Open the burn wallet on BscScan and confirm the burn for that day happened once. The app never sends a second burn for the same day.
 - **Team tokens:**
   - after the cliff, open the TeamVesting contract on BscScan → Write Contract → `release(token)`, and the unlocked part goes to the Team wallet;

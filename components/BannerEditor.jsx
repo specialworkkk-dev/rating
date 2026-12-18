@@ -151,9 +151,11 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   const [size, setSize] = useState(prefs.size && SIZES[prefs.size] ? prefs.size : "story");
   const [layout, setLayout] = useState(prefs.layout && LAYOUTS.some((l) => l.id === prefs.layout) ? prefs.layout : "hero");
   const [look, setLook] = useState(prefs.look || "classic");
-  const [tplId, setTplId] = useState(prefs.tpl || null);
+  // A design from a pack the shop doesn't own is not restored (it would block Download and Share).
+  const savedTpl = prefs.tpl && templateById(prefs.tpl) && (!templateById(prefs.tpl).pack || packs.includes(templateById(prefs.tpl).pack)) ? prefs.tpl : null;
+  const [tplId, setTplId] = useState(savedTpl);
   const [category, setCategory] = useState(() => (prefs.category ? prefs.category : guessCategory(shopName)));
-  const [pal, setPal] = useState(() => (prefs.tpl && templateById(prefs.tpl) ? { id: "tpl", palette: templateById(prefs.tpl).palette } : prefs.pal || { id: categoryById(prefs.category || guessCategory(shopName)).palette }));
+  const [pal, setPal] = useState(() => (savedTpl ? { id: "tpl", palette: templateById(savedTpl).palette } : prefs.pal || { id: categoryById(prefs.category || guessCategory(shopName)).palette }));
   const [photo, setPhoto] = useState(null);
   const [photoPos, setPhotoPos] = useState({ zoom: 1, x: 0, y: 0 });
   const [brighten, setBrighten] = useState(false);

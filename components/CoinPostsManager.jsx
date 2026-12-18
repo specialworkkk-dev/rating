@@ -32,7 +32,11 @@ export default function CoinPostsManager({ posts }) {
     setBusy(true);
     setError("");
     setSaved(false);
-    const body = { kind, title: f.title, text: f.text, link: f.link ? withHttps(f.link) : "", imageUrl: f.imageUrl ? withHttps(f.imageUrl) : "", pinned: f.pinned };
+    const body = { kind, title: f.title, link: f.link ? withHttps(f.link) : "", pinned: f.pinned };
+    if (kind !== "banner") {
+      body.text = f.text;
+      body.imageUrl = f.imageUrl ? withHttps(f.imageUrl) : "";
+    }
     if (kind === "event") body.startsAt = f.startsAt ? new Date(f.startsAt).toISOString() : "";
     const res = await fetch("/api/admin/coin/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
@@ -44,12 +48,16 @@ export default function CoinPostsManager({ posts }) {
   }
 
   async function change(id, patch) {
-    await fetch(`/api/admin/coin/posts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).catch(() => null);
+    setError("");
+    const res = await fetch(`/api/admin/coin/posts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).catch(() => null);
+    if (!res?.ok) return setError("Couldn’t change that post. Check your internet or log in again.");
     router.refresh();
   }
   async function remove(id) {
     if (!window.confirm("Delete this post for good?")) return;
-    await fetch(`/api/admin/coin/posts/${id}`, { method: "DELETE" }).catch(() => null);
+    setError("");
+    const res = await fetch(`/api/admin/coin/posts/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) return setError("Couldn’t delete that post. Check your internet or log in again.");
     router.refresh();
   }
 
@@ -113,6 +121,7 @@ export default function CoinPostsManager({ posts }) {
 
       <div>
         <h3 className="mb-2 text-sm font-semibold">Your posts</h3>
+        {error && <p className="mb-2 text-sm text-red-700">{error}</p>}
         {posts.length === 0 ? (
           <p className="text-sm text-muted">Nothing yet.</p>
         ) : (

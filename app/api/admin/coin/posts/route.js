@@ -12,7 +12,8 @@ export async function POST(req) {
   if (problem) return bad(problem);
   await connectDB();
   // A page has one banner at a time: a new banner hides the older ones.
-  if (value.kind === "banner") await CoinPost.updateMany({ kind: "banner", hidden: { $ne: true } }, { $set: { hidden: true } });
+  // (A banner scheduled for later leaves the current one up until its time comes.)
+  if (value.kind === "banner" && (!value.publishAt || value.publishAt <= new Date())) await CoinPost.updateMany({ kind: "banner", hidden: { $ne: true } }, { $set: { hidden: true } });
   const post = await CoinPost.create({ ...value, by: user.email });
   refreshPosts();
   return Response.json({ ok: true, id: String(post._id) });

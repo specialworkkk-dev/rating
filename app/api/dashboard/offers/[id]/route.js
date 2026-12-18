@@ -2,7 +2,10 @@ import mongoose from "mongoose";
 import { bad, readJson } from "@/lib/http";
 import { deleteImage } from "@/lib/imageStore";
 import { requireApiRole } from "@/lib/session";
+import { refreshShareImage } from "@/lib/offerShare";
+import { refreshShopPage } from "@/lib/shopPage";
 import Offer from "@/models/Offer";
+import Shop from "@/models/Shop";
 import WheelSpin from "@/models/WheelSpin";
 
 /** The owner deletes one offer and its numbers, permanently. */
@@ -15,6 +18,11 @@ export async function DELETE(_req, { params }) {
   if (!offer) return bad("Offer not found", 404);
   if (offer.imageUrl) await deleteImage(offer.imageUrl); // its photo goes too
   await WheelSpin.deleteMany({ offerId: id, shopId: user.shopId }); // and its Spin & Win results
+  const shop = await Shop.findById(user.shopId).select("slug").lean();
+  if (shop?.slug) {
+    refreshShopPage(shop.slug); // the Shop page must not keep listing it
+    refreshShareImage(shop.slug);
+  }
   return Response.json({ ok: true });
 }
 

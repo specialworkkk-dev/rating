@@ -340,6 +340,25 @@ export default function ShopPageEditor({ shopName, initial, urls, qr, hasPhone }
   const today = istNow().date;
   useBackLayers(tab === "menu" ? 0 : 1, () => setTab("menu")); // Back returns to the menu tab, not out of the page
 
+  // Leaving the page (a header tab, Back, closing the tab) within a second of the last edit must not lose it.
+  const latest = useRef(page);
+  useEffect(() => {
+    latest.current = page;
+  });
+  useEffect(() => {
+    const flush = () => {
+      const body = JSON.stringify(latest.current);
+      if (body === saved.current) return;
+      saved.current = body;
+      fetch("/api/dashboard/shop-page", { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+
   const set = (p) => setPage((x) => ({ ...x, ...p }));
   const setSections = (fn) => setPage((x) => ({ ...x, sections: typeof fn === "function" ? fn(x.sections) : fn }));
 

@@ -13,6 +13,7 @@ export default function BillingPanel({ shop }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [selKey, setSelKey] = useState(0);
   const [trialEndsAt, setTrialEndsAt] = useState(toInputDate(shop.trialEndsAt));
   const [paidUntil, setPaidUntil] = useState(toInputDate(shop.paidUntil));
   const [price, setPrice] = useState(String(shop.monthlyPrice));
@@ -31,7 +32,10 @@ export default function BillingPanel({ shop }) {
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
-    if (!res?.ok) return setError(json?.error || "Couldn’t update");
+    if (!res?.ok) {
+      setSelKey((k) => k + 1); // put the dropdown back to the real value
+      return setError(json?.error || "Couldn’t update");
+    }
     setTrialEndsAt(toInputDate(json.shop.trialEndsAt));
     setPaidUntil(toInputDate(json.shop.paidUntil));
     setPrice(String(json.shop.monthlyPrice));
@@ -213,7 +217,7 @@ export default function BillingPanel({ shop }) {
             <span className="text-xs text-muted">Status</span>
             <select
               defaultValue={shop.status}
-              key={shop.status}
+              key={`${shop.status}-${selKey}`}
               disabled={busy}
               onChange={(e) => patch({ status: e.target.value })}
               className={input}

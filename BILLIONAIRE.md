@@ -131,15 +131,14 @@ Detailed commands are in `token/LAUNCH.md` (Steps 1 to 4). Short version:
 - [ ] From the burn reserve, send a little test RBT and test BNB to the hot burn wallet.
 
 ### 5.3 Connect the live app to the test coin
-In Vercel → project **rating** → Settings → Environment Variables:
-- [ ] `TOKEN_NETWORK` = `bsc-testnet`
-- [ ] `TOKEN_ADDRESS` = (from the deploy)
-- [ ] `TOKEN_VESTING_ADDRESS` = (from the deploy)
-- [ ] `TOKEN_LIQUIDITY_WALLET`, `TOKEN_BURN_RESERVE_WALLET` = (addresses)
-- [ ] `TOKEN_BURN_WALLET_KEY` = hot burn wallet key, type **Secret**
-- [ ] `TOKEN_BURN_START` = first burn day, like `2026-12-20`
-- [ ] `TOKEN_BURN_PER_RATING` = `10`
-- [ ] **Redeploy.**
+Most of it is typed in **Admin → Token → Token settings** now, with no redeploy:
+- [ ] **Network** = BNB test network
+- [ ] **Token contract address** and **Team lock contract address** (from the deploy)
+- [ ] **Liquidity wallet** and **Burn reserve wallet** (public addresses)
+- [ ] **First burn day** = a date a day or two ahead
+- [ ] **RBT burned per rating** = `10`
+- [ ] Click **Save token settings**
+- [ ] The only secret goes in Vercel → project **rating** → Settings → Environment Variables, type **Secret**: `TOKEN_BURN_WALLET_KEY` (the hot burn wallet's key). It is never typed into the admin screen. **Redeploy once** after adding it.
 - [ ] Open **Admin → Token**: supply, team lock and wallets should show, with no problems.
 - [ ] Press **Run burn now**, or wait for the night. Check the burn on testnet.bscscan.com.
 - [ ] Open https://coin-three-phi.vercel.app. **Live numbers should appear** (marked as test), with burn links.
@@ -166,11 +165,11 @@ Everything below needs the lawyer and CA's written OK.
 - [ ] **PancakeSwap pool:** connect the Liquidity wallet, Add liquidity, choose BNB and paste the **RBT contract address** (never pick by name, because fake copies exist).
   - Starting price = BNB added ÷ RBT added. Decide this number carefully with the CA.
 - [ ] **Lock the LP tokens** with a well-known public locker. Publish the lock link.
-- [ ] Add the pool address in Vercel as `TOKEN_LP_PAIR`.
-- [ ] Switch Vercel to the real network: `TOKEN_NETWORK=bsc`, the real addresses, the real burn key, `TOKEN_BURN_START` = launch day.
+- [ ] Type the pool address into Admin → Token → Token settings → PancakeSwap pool address.
+- [ ] Admin → Token → Token settings: Network = **BNB Smart Chain (real money)** (type `REAL NETWORK` to confirm), the real addresses, and First burn day = launch day. In Vercel, replace the secret `TOKEN_BURN_WALLET_KEY` with the real hot burn wallet key.
 - [ ] Admin → Token → Switches: **Owners told** stays ON, and turn on **Lawyer & CA approved** only with their written OK.
 - [ ] Fund the hot burn wallet with 1 to 2 months of burns, plus a little BNB.
-- [ ] **Redeploy.** Admin → Token must say "BNB Smart Chain (real money)" with no problems.
+- [ ] **Redeploy once** (for the new burn key). Admin → Token must say "BNB Smart Chain (real money)" with no problems.
 - [ ] Coin site: add the **contract address and BscScan link** (the API shows it once launched). Update the About page, since the coin split is no longer a plan.
 
 ### 6.1 Make the coin look proper everywhere (logo submissions)
@@ -189,6 +188,7 @@ The logo files are in `coin/assets/` (256 and 512 PNG). A logo is **not** stored
 - [ ] **Admin → Token:** if the burn wallet has fewer than 14 days of burns, top it up from the reserve.
 - [ ] If gas shows "Low", add a little BNB to the burn wallet.
 - [ ] A day marked **"Check BscScan"** means a crash happened mid-burn. Open the burn wallet on BscScan and confirm the burn happened once.
+- [ ] **Missed days:** if Admin → Token shows “Day X was missed and is outside the automatic window” (the nightly job goes back 60 days, 7 days per night), press **Burn this day now** or **Skip** for each. Nothing is dropped silently.
 - [ ] To stop burning at once: Admin → Token → **Pause daily burns**.
 - [ ] Download the database backup weekly (Admin → Services).
 - [ ] **Team tokens:** after the 6-month cliff, release unlocked tokens from the TeamVesting contract (BscScan → Write Contract → `release`). Sell **slowly**, in small amounts. Keep records for the CA.

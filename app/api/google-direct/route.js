@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { connectDB } from "@/lib/db";
 import { rememberDevice, resolveDeviceId } from "@/lib/deviceId";
 import { readJson } from "@/lib/http";
-import { firstExceeded, getClientIp, hashIp, MINUTE, tooMany } from "@/lib/rateLimit";
+import { firstExceeded, getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
 import { isShopActive } from "@/lib/shop";
 import { bumpPeriods, bumpTotals } from "@/lib/totals";
 import { isOwnerOfShop } from "@/lib/viewer";
@@ -31,6 +31,10 @@ export async function POST(req) {
   const jar = await cookies();
   const deviceId = resolveDeviceId(jar, body.deviceId);
   rememberDevice(jar, deviceId);
+
+  // Two taps in the same instant (double-tap, retry): only the first goes on. (The check below is not atomic by itself.)
+  const first = await rateLimit(`direct-once:${shop._id}:${deviceId}`, { limit: 1, windowMs: 10_000 });
+  if (!first.ok) return Response.json({ ok: true, counted: false });
 
   const already = await DirectTap.exists({ shopId: shop._id, deviceId, createdAt: { $gte: new Date(Date.now() - DAY_MS) } });
   if (already) return Response.json({ ok: true, counted: false });

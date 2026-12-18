@@ -7,6 +7,7 @@ export default function UnfollowOffers({ slug, shopName }) {
   const [sub, setSub] = useState(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -19,23 +20,28 @@ export default function UnfollowOffers({ slug, shopName }) {
 
   async function stop() {
     setBusy(true);
-    await fetch("/api/offers/follow", {
+    setFailed(false);
+    const res = await fetch("/api/offers/follow", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slug, endpoint: sub.endpoint }),
-    }).catch(() => {});
+    }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) return setFailed(true); // still following: don't pretend otherwise
     try {
       localStorage.removeItem(`rb_follow_${slug}`);
     } catch {}
-    setBusy(false);
     setDone(true);
   }
 
   if (done) return <p className="mt-4 text-center text-sm text-emerald-700">✓ You won’t get offers from {shopName} any more.</p>;
   if (!sub) return null;
   return (
-    <button type="button" onClick={stop} disabled={busy} className="mt-4 text-center text-sm text-stone-500 underline">
-      {busy ? "Stopping…" : `Stop offers from ${shopName}`}
-    </button>
+    <>
+      <button type="button" onClick={stop} disabled={busy} className="mt-4 text-center text-sm text-stone-500 underline">
+        {busy ? "Stopping…" : `Stop offers from ${shopName}`}
+      </button>
+      {failed && <p className="mt-2 text-center text-sm text-red-700">Couldn’t stop the offers. Please check your internet and try again.</p>}
+    </>
   );
 }

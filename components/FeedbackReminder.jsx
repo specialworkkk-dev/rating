@@ -15,10 +15,17 @@ export default function FeedbackReminder({ count }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(null);
   const firstButton = useRef(null);
+  const busyNow = useRef({ done: null, busy: "" });
+  busyNow.current = { done, busy };
 
   useEffect(() => {
     firstButton.current?.focus();
-    const onKey = (e) => e.key === "Escape" && answer("later");
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (busyNow.current.busy) return; // a request is running
+      if (busyNow.current.done != null) return setOpen(false); // already answered: just close
+      answer("later");
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps

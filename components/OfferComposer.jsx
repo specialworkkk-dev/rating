@@ -13,6 +13,7 @@ import { SAMPLE_PRIZES, WHEEL } from "@/lib/wheelCore";
 import OfferCard from "./OfferCard";
 import ShopHeader from "./ShopHeader";
 import { btnPrimary, btnSecondary, card } from "./ui";
+import { cleanSocialUrl } from "@/lib/socialLinks";
 
 // The banner editor is big, so it is only fetched when the owner opens it (and warmed up as they reach for the button).
 const loadBannerEditor = () => import("./BannerEditor");
@@ -494,7 +495,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
                 endsAt={endsOn ? `${endsOn}T23:59:59+05:30` : null}
                 imageUrl={imageUrl}
                 code={activeCode || null}
-                linkUrl={linkUrl.trim() || null}
+                linkUrl={cleanSocialUrl(linkUrl).value || null}
                 instagramUrl={instagramUrl}
                 facebookUrl={facebookUrl}
               />

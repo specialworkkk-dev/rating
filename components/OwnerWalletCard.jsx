@@ -37,8 +37,9 @@ export default function OwnerWalletCard({ initial, symbol = "RBT" }) {
     setBusy(true);
     setMsg(null);
     try {
-      await fn();
-      if (okText) setMsg({ type: "ok", text: okText });
+      const override = await fn(); // a step may return its own message (e.g. a warning) instead of the plain "done"
+      if (override) setMsg(override);
+      else if (okText) setMsg({ type: "ok", text: okText });
       router.refresh();
     } catch (err) {
       // 4001 = the owner closed the wallet pop-up: not an error worth shouting about.
@@ -57,7 +58,7 @@ export default function OwnerWalletCard({ initial, symbol = "RBT" }) {
       const signature = await eth.request({ method: "personal_sign", params: [message, address] });
       const next = await call("/api/dashboard/wallet", "POST", { address, signature });
       setState(next);
-      if (next.warning) setMsg({ type: "error", text: next.warning });
+      return next.warning ? { type: "error", text: next.warning } : undefined;
     }, "✓ Wallet linked.");
 
   const check = () => run(async () => setState(await call("/api/dashboard/wallet", "PATCH")), "✓ Balance checked.");

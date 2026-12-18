@@ -21,6 +21,10 @@ export async function POST(req) {
   if (endsOn) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return bad("Invalid end date");
     endsAt = new Date(`${endsOn}T23:59:59+05:30`);
+    // JavaScript rolls "31 February" over to 3 March instead of failing, so check it is a real calendar date.
+    const [y, m, d] = endsOn.split("-").map(Number);
+    const real = new Date(Date.UTC(y, m - 1, d));
+    if (Number.isNaN(endsAt.getTime()) || real.getUTCFullYear() !== y || real.getUTCMonth() !== m - 1 || real.getUTCDate() !== d) return bad("Invalid end date");
     if (endsAt < new Date()) return bad("The end date has already passed");
   }
   const shop = await Shop.findById(user.shopId).lean();

@@ -23,6 +23,24 @@ const AppSettingSchema = new mongoose.Schema(
     coinChangedBy: String,
     // The last celebration the admin played on the coin page. `seq` goes up by one each time.
     celebration: { seq: Number, kind: String, title: String, message: String, at: Date },
+    // _id "token": public token settings typed in Admin → Token. A value set here wins over the
+    // Vercel setting of the same name. Never a private key.
+    cfg: {
+      network: String,
+      rpc: String,
+      token: String,
+      vesting: String,
+      liquidity: String,
+      pair: String,
+      reserve: String,
+      startDay: String,
+      perRating: Number,
+      maxPerDay: Number,
+      tiers: [{ _id: false, min: Number, pct: Number }],
+      at: Date,
+      by: String,
+    },
+    cfgHistory: [{ _id: false, at: Date, by: String, changes: [String] }],
     history: [{ _id: false, key: String, on: Boolean, at: Date, by: String }],
   },
   { versionKey: false }

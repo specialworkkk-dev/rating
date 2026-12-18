@@ -7,7 +7,7 @@ const PRESETS = { "1m": { months: 1 }, "2m": { months: 2 }, "3m": { months: 3 },
 /** Messages received before this date are "older than" the chosen period. */
 function cutoffFor(body) {
   let months;
-  if (PRESETS[body.olderThan]) months = PRESETS[body.olderThan].months;
+  if (typeof body.olderThan === "string" && Object.hasOwn(PRESETS, body.olderThan)) months = PRESETS[body.olderThan].months;
   else if (body.olderThan === "years") {
     const years = Number(body.years);
     if (!Number.isInteger(years) || years < 1 || years > 10) return null;

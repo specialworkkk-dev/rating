@@ -113,16 +113,19 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
     try {
       const sub = await currentSubscription();
       if (sub) {
-        await fetch("/api/offers/follow", {
+        const res = await fetch("/api/offers/follow", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ slug, endpoint: sub.endpoint }),
         });
+        if (!res.ok) throw new Error("Couldn’t stop the offers. Please try again.");
       }
       try {
         localStorage.removeItem(key);
       } catch {}
       setFollowing(false);
+    } catch (err) {
+      setMsg(err?.message || "Couldn’t stop the offers. Please check your internet and try again.");
     } finally {
       setBusy(false);
     }

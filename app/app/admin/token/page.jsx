@@ -1,14 +1,19 @@
 import BurnNowButton from "@/components/BurnNowButton";
+import MissedBurnDays from "@/components/MissedBurnDays";
+import { AUTO_WINDOW_DAYS } from "@/lib/burnWindow";
+import TokenSetupForm from "@/components/TokenSetupForm";
 import TokenSwitches from "@/components/TokenSwitches";
 import TokenWallet from "@/components/TokenWallet";
 import { getTokenSettings } from "@/lib/tokenSettings";
 import { holdDiscountStatus, TOKEN_SYMBOL } from "@/lib/holdDiscount";
+import { DEFAULT_TIERS } from "@/lib/holdDiscountCore";
+import { MAX_HOLD_DISCOUNT_PCT } from "@/lib/pricing";
 import { connectDB } from "@/lib/db";
 import Shop from "@/models/Shop";
 import { card } from "@/components/ui";
 import { fmtNum } from "@/lib/format";
 import { requirePageRole } from "@/lib/session";
-import { explorerAddress, explorerTx, getTokenStatus, INITIAL_SUPPLY } from "@/lib/token";
+import { explorerAddress, explorerTx, getTokenStatus, INITIAL_SUPPLY, NETWORKS } from "@/lib/token";
 
 export const metadata = { title: "Token · Admin" };
 export const dynamic = "force-dynamic";
@@ -53,7 +58,7 @@ function Figure({ label, value, hint }) {
 export default async function TokenPage() {
   await requirePageRole("admin");
   await connectDB();
-  const [{ config: c, chain, burns, error }, settings, hold, linked, discounted] = await Promise.all([
+  const [{ config: c, chain, burns, error, missed }, settings, hold, linked, discounted] = await Promise.all([
     getTokenStatus(),
     getTokenSettings(),
     holdDiscountStatus(),
@@ -94,8 +99,7 @@ export default async function TokenPage() {
           </span>
         </div>
         <p className="text-muted">
-          {hold.tiers.map((t) => `Hold ${fmtNum(t.min)} ${TOKEN_SYMBOL} → ${t.pct}% off`).join(" · ")}. Applies to the base plan only (not Offers). Change the levels with
-          <code className="mx-1 rounded bg-stone-100 px-1">TOKEN_DISCOUNT_TIERS</code> (for example <code className="rounded bg-stone-100 px-1">10000:10,50000:25</code>).
+          {hold.tiers.map((t) => `Hold ${fmtNum(t.min)} ${TOKEN_SYMBOL} → ${t.pct}% off`).join(" · ")}. Applies to the base plan only (not Offers). Change the levels in <b>Token settings</b> below.
         </p>
         <p>
           <b>{linked}</b> {linked === 1 ? "shop has" : "shops have"} a linked wallet · <b>{discounted}</b> {discounted === 1 ? "gets" : "get"} a discount now.
@@ -114,11 +118,37 @@ export default async function TokenPage() {
         <section className={`${card} space-y-2 text-sm`}>
           <h2 className="font-semibold">Not set up yet</h2>
           <p className="text-muted">
-            The token isn’t connected to this app. Follow <b>token/LAUNCH.md</b> in the code: deploy on the BNB test network first,
-            then add the settings it prints to the app’s environment variables.
+            The token isn’t connected to this app. Deploy it on the BNB test network first (see <b>token/LAUNCH.md</b>), then type the
+            network and the addresses it prints into <b>Token settings</b> below. No redeploy is needed.
           </p>
         </section>
       ) : null}
+
+      <TokenSetupForm
+        open={!c.configured}
+        cfg={settings.cfg}
+        sources={c.sources}
+        effective={{
+          network: c.networkKey,
+          rpc: c.rpc,
+          token: c.token,
+          vesting: c.vesting,
+          liquidity: c.liquidity,
+          pair: c.pair,
+          reserve: c.reserve,
+          startDay: c.startDay,
+          perRating: c.perRating,
+          maxPerDay: c.maxPerDay,
+          tiers: hold.tiers,
+        }}
+        defaultTiers={DEFAULT_TIERS}
+        maxPct={MAX_HOLD_DISCOUNT_PCT}
+        networks={Object.entries(NETWORKS).map(([id, n]) => ({ id, label: n.label, real: n.real }))}
+        hasBurnKey={c.hasBurnKey}
+        history={settings.cfgHistory}
+        savedAt={settings.cfgAt}
+        savedBy={settings.cfgBy}
+      />
 
       {c.problems.length > 0 && c.configured && (
         <section className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200">
@@ -159,7 +189,7 @@ export default async function TokenPage() {
                   )
                 }
               />
-              <Figure label="Burn reserve (cold)" value={c.reserve ? tok(chain.reserve) : "—"} hint={c.reserve ? <Short c={c} a={c.reserve} /> : "set TOKEN_BURN_RESERVE_WALLET"} />
+              <Figure label="Burn reserve (cold)" value={c.reserve ? tok(chain.reserve) : "—"} hint={c.reserve ? <Short c={c} a={c.reserve} /> : "set it in Token settings"} />
               <Figure label="Liquidity wallet" value={tok(chain.liquidity)} hint={<Short c={c} a={c.liquidity} />} />
               <Figure label="PancakeSwap pool" value={c.pair ? tok(chain.pair) : "—"} hint={c.pair ? <Short c={c} a={c.pair} /> : "added at launch"} />
               <Figure
@@ -198,12 +228,16 @@ export default async function TokenPage() {
       )}
 
       {c.configured && (
+        <MissedBurnDays days={missed?.days} truncated={missed?.truncated} windowDays={AUTO_WINDOW_DAYS} canBurn={c.canBurn} real={c.network?.real} perRating={c.perRating} />
+      )}
+
+      {c.configured && (
         <section className={`${card} space-y-3`}>
           <div className="flex flex-wrap items-center gap-3">
             <div>
               <h2 className="font-semibold">Daily burns</h2>
               <p className="text-xs text-muted">
-                Runs every night at about 3 AM for the day before{c.startDay ? `, starting ${fmtDay(c.startDay)}` : ""}. A day is never burned twice.
+                Runs every night at about 3 AM for the day before{c.startDay ? `, starting ${fmtDay(c.startDay)}` : ""}. A day is never burned twice. Up to 7 days are burned per night, going back at most {AUTO_WINDOW_DAYS} days; older days wait here for you to burn or skip them.
               </p>
             </div>
             <span className="ml-auto">

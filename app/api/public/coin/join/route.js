@@ -12,6 +12,10 @@ export async function POST(req) {
   const settings = await getCoinSettings();
   const cors = { ...corsHeaders(req, settings, METHODS), "Cache-Control": "no-store" };
   if (!settings.enabled) return json({ error: "Not found" }, 404, cors);
+  // A JSON content type makes browsers ask permission first (CORS), so other websites can't post for visitors.
+  if (!(req.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) return json({ error: "Bad request" }, 415, cors);
+  const from = req.headers.get("origin");
+  if (from && from !== settings.origin) return json({ error: "Not allowed" }, 403, cors);
 
   const ip = hashIp(getClientIp(req));
   const rl = await rateLimit(`coin-join:${ip}`, { limit: 10, windowMs: HOUR });
