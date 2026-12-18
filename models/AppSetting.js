@@ -15,6 +15,12 @@ const AppSettingSchema = new mongoose.Schema(
     rawKeepMonths: Number,
     rawKeepChangedAt: Date,
     rawKeepChangedBy: String,
+    // _id "coin": the public RBT coin page (off by default).
+    enabled: Boolean,
+    telegramUrl: String,
+    origin: String,
+    coinChangedAt: Date,
+    coinChangedBy: String,
     history: [{ _id: false, key: String, on: Boolean, at: Date, by: String }],
   },
   { versionKey: false }

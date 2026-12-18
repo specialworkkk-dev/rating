@@ -15,6 +15,7 @@ export default async function AdminLayout({ children }) {
           { href: "/app/admin", label: "Shops", activeFor: ["/app/admin/shops"], exact: true },
           { href: "/app/admin/services", label: "Services" },
           { href: "/app/admin/token", label: "Token" },
+          { href: "/app/admin/coin", label: "Coin" },
         ]} />
       <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
     </>
