@@ -149,6 +149,28 @@ How payment works is unchanged: you still mark a shop paid by hand, and the amou
 2. Go to Liquidity → Add liquidity. Choose **BNB** and paste the **RBT token address**. Don't pick RBT by name: fake copies with the same name exist.
 3. Enter how much RBT and how much BNB to add.
    - **Starting price = BNB added ÷ RBT added.** Example: 30 crore RBT with 10 BNB gives about 0.000000033 BNB per RBT.
+
+   **How much of the 30% should go in? (worked examples)**
+
+   The 30% (30 crore RBT) does **not** enter the pool by itself. It sits in the Liquidity wallet until *you* add it. You choose two numbers: RBT and BNB. Everything else follows from them.
+   The BNB amounts below are made up, to show the idea. They are not advice and not a promise of any price.
+
+   | | RBT added | BNB added | Starting price (BNB per RBT) | Value of all 100 crore RBT at that price | A 1 BNB buy moves the price by about |
+   |---|---|---|---|---|---|
+   | A | 30 crore (all) | 10 BNB | 0.0000000333 | 33 BNB | +21% |
+   | B | 30 crore (all) | 50 BNB | 0.000000167 | 167 BNB | +4% |
+   | C | 10 crore (a third) | 10 BNB | 0.000000100 | 100 BNB | +21% |
+   | D | 15 crore (half) | 5 BNB | 0.0000000333 | 33 BNB | +44% |
+
+   How to read it:
+   - **Price = BNB added ÷ RBT added.** A and D start at the same price, but D has half the depth, so one buyer moves the price twice as much.
+   - **More BNB next to the RBT = a steadier price.** B is the steadiest: a 1 BNB buy moves it about 4%. A and C move about 21%.
+   - **The "value of all 100 crore RBT" column** (price × total supply) is what the coin would be worth on paper at that price. Don't quote it as a promise; it is only arithmetic.
+   - **Whatever you don't add stays in the Liquidity wallet** (C keeps 20 crore back). Tell the community plainly what it is for and when it may be added. Unexplained unsold tokens look like a future sell-off.
+   - **Money at risk:** the BNB you add is yours. If you take liquidity out later the price can fall sharply, which is why the LP tokens must be locked (step 5).
+   - The pool charges buyers a small fee (about 0.25% on PancakeSwap); that goes to liquidity providers, which is you, until you withdraw.
+   - Ask your CA how adding liquidity (and later removing it) is treated for tax before you do it.
+
 4. Confirm. You receive "LP tokens", which are your share of the pool.
 5. **Lock the LP tokens** with a well-known, public liquidity-locker service. Check its reputation first. Publish the lock link, so buyers can see you can't pull the pool out.
 6. Find the pool (pair) address on BscScan and type it into **Admin → Token → Token settings → PancakeSwap pool address**. The Token page then shows the pool.
