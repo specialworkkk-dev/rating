@@ -1,4 +1,6 @@
 import CoinCelebrations from "@/components/CoinCelebrations";
+import CoinMilestones from "@/components/CoinMilestones";
+import { appScanTotal } from "@/lib/coinMilestones";
 import CoinPostsManager from "@/components/CoinPostsManager";
 import CoinSettingsForm from "@/components/CoinSettingsForm";
 import { card, fmtDateTime } from "@/components/ui";
@@ -37,7 +39,7 @@ export default async function CoinAdminPage() {
   await requirePageRole("admin");
   await connectDB();
   const days = lastSevenDays();
-  const [settings, apiBase, totals, perDay, latest, postRows] = await Promise.all([
+  const [settings, apiBase, totals, perDay, latest, postRows, scanTotal] = await Promise.all([
     readCoinSettings(),
     siteUrl(),
     CoinInterest.aggregate([
@@ -62,6 +64,7 @@ export default async function CoinAdminPage() {
     ]),
     CoinInterest.find({ name: { $type: "string", $ne: "" } }).sort({ updatedAt: -1 }).limit(20).select("name choice updatedAt").lean(),
     CoinPost.find().sort({ createdAt: -1 }).limit(30).lean(),
+    appScanTotal().catch(() => 0),
   ]);
   const posts = postRows.map((p) => ({
     id: String(p._id),
@@ -154,6 +157,14 @@ export default async function CoinAdminPage() {
           <p className="text-sm text-muted">Pick one and it plays full screen on the coin page for everyone who has it open: a big moment for a new burn, a listing or a milestone.</p>
         </div>
         <CoinCelebrations enabled={settings.enabled} origin={settings.origin} last={settings.celebration} />
+      </section>
+
+      <section className={`${card} space-y-3`}>
+        <div>
+          <h2 className="font-semibold">Milestones (all shops’ scans)</h2>
+          <p className="text-sm text-muted">When the whole app passes a number of scans, the coin page plays a celebration and announces a fixed bonus burn. Off until you switch it on.</p>
+        </div>
+        <CoinMilestones on={settings.milestonesOn} milestones={settings.milestones} total={scanTotal} coinOn={settings.enabled} />
       </section>
 
       <section className={`${card} space-y-3`}>

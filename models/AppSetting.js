@@ -21,6 +21,21 @@ const AppSettingSchema = new mongoose.Schema(
     origin: String,
     coinChangedAt: Date,
     coinChangedBy: String,
+    // Whole-app milestones (all shops' scans together): celebrate and announce a fixed bonus burn. Off by default.
+    milestonesOn: Boolean,
+    milestones: [
+      {
+        _id: String,
+        scans: Number,
+        title: String,
+        message: String,
+        kind: String,
+        bonusRbt: Number,
+        txUrl: String,
+        reachedAt: Date,
+        reachedScans: Number,
+      },
+    ],
     // The last celebration the admin played on the coin page. `seq` goes up by one each time.
     celebration: { seq: Number, kind: String, title: String, message: String, at: Date },
     // _id "token": public token settings typed in Admin → Token. A value set here wins over the

@@ -189,6 +189,7 @@ The logo files are in `coin/assets/` (256 and 512 PNG). A logo is **not** stored
 - [ ] If gas shows "Low", add a little BNB to the burn wallet.
 - [ ] A day marked **"Check BscScan"** means a crash happened mid-burn. Open the burn wallet on BscScan and confirm the burn happened once.
 - [ ] **Missed days:** if Admin → Token shows “Day X was missed and is outside the automatic window” (the nightly job goes back 60 days, 7 days per night), press **Burn this day now** or **Skip** for each. Nothing is dropped silently.
+- [ ] **Milestones (optional):** Admin → Coin → *Milestones*: set goals like “1,00,000 scans, all shops together”, a celebration and a FIXED bonus burn to announce. It only decides when the celebration plays; nothing is burned automatically. After the milestone, burn the bonus yourself from the burn wallet and paste the BscScan link as proof. Keep the wording plain: no price, profit or return promises (same lawyer/CA check as the rest of the coin page).
 - [ ] To stop burning at once: Admin → Token → **Pause daily burns**.
 - [ ] Download the database backup weekly (Admin → Services).
 - [ ] **Team tokens:** after the 6-month cliff, release unlocked tokens from the TeamVesting contract (BscScan → Write Contract → `release`). Sell **slowly**, in small amounts. Keep records for the CA.
