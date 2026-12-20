@@ -36,6 +36,9 @@ const AppSettingSchema = new mongoose.Schema(
         reachedScans: Number,
       },
     ],
+    // Where the admin posts cards: "@channelname" or a numeric id (public, not a secret). The bot token is only in Vercel.
+    tgChat: String,
+    cardLog: [{ _id: false, at: Date, by: String, chat: String, messageId: Number, kind: String, title: String }],
     // The last celebration the admin played on the coin page. `seq` goes up by one each time.
     celebration: { seq: Number, kind: String, title: String, message: String, at: Date },
     // _id "token": public token settings typed in Admin → Token. A value set here wins over the
