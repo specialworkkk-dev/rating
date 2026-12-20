@@ -12,6 +12,9 @@ const RatingSchema = new mongoose.Schema(
     // Keyed hash of the IP, never the raw IP. Used to spot bursts from one network.
     ipHash: String,
     userAgent: String,
+    // True when the rating came with a genuine, fresh, unused scan ticket (lib/scanTicket.js). Set once when
+    // the rating is first created. Only these ratings can count toward the RBT burn once the ticket rule is on.
+    verified: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now, index: true },
     updatedAt: { type: Date, default: Date.now },
   },

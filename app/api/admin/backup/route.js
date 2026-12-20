@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { collectionsFor } from "@/lib/backup";
 import { connectDB } from "@/lib/db";
 import { SERVICES_TAG } from "@/lib/services";
+import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { requireApiRole } from "@/lib/session";
 import ServiceSetting from "@/models/ServiceSetting";
 
@@ -18,8 +19,10 @@ export const dynamic = "force-dynamic";
 const { EJSON } = mongoose.mongo.BSON;
 
 export async function GET(req) {
-  const { error } = await requireApiRole("admin");
+  const { user, error } = await requireApiRole("admin");
   if (error) return error;
+  const rl = await rateLimit(`backup:${user.email}`, { limit: 6, windowMs: HOUR, failClosed: true });
+  if (!rl.ok) return tooMany(rl.retryAfter);
   await connectDB();
   const db = mongoose.connection.db;
   const type = new URL(req.url).searchParams.get("type") === "full" ? "full" : "essential";

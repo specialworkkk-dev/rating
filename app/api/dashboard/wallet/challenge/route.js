@@ -5,6 +5,7 @@ import { holdDiscountStatus } from "@/lib/holdDiscount";
 import { hasAgreedToTerms } from "@/lib/legal";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { requireApiRole } from "@/lib/session";
+import { siteDomain } from "@/lib/site";
 import { getTermsVersion } from "@/lib/tokenSettings";
 import Shop from "@/models/Shop";
 
@@ -30,5 +31,5 @@ export async function POST(req) {
   const issuedAt = new Date();
   const checksummed = getAddress(address);
   await Shop.updateOne({ _id: shop._id }, { $set: { walletChallenge: { nonce, address: checksummed, issuedAt } } });
-  return Response.json({ message: walletMessage({ shopId: String(shop._id), address: checksummed, nonce, issuedAt }), expiresInMs: CHALLENGE_MS });
+  return Response.json({ message: walletMessage({ shopId: String(shop._id), address: checksummed, nonce, issuedAt, domain: await siteDomain() }), expiresInMs: CHALLENGE_MS });
 }

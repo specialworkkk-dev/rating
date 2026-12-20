@@ -1,7 +1,7 @@
 import { connectDB } from "@/lib/db";
 import { corsHeaders, DEVICE_RE, deviceKey, json, preflight } from "@/lib/coinPublic";
 import { getCoinSettings } from "@/lib/coinSettings";
-import { getClientIp, hashIp, HOUR, rateLimit } from "@/lib/rateLimit";
+import { getClientIp, hashIp, ipGroup, HOUR, rateLimit } from "@/lib/rateLimit";
 import CoinInterest from "@/models/CoinInterest";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function POST(req) {
   const from = req.headers.get("origin");
   if (from && from !== settings.origin) return json({ error: "Not allowed" }, 403, cors);
 
-  const ip = hashIp(getClientIp(req));
+  const ip = hashIp(ipGroup(getClientIp(req)));
   const rl = await rateLimit(`coin-click:${ip}`, { limit: 120, windowMs: HOUR });
   if (!rl.ok) return json({ error: "Too many tries. Please wait a bit." }, 429, { ...cors, "Retry-After": String(rl.retryAfter) });
 

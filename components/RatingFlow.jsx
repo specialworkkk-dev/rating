@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getStoredDeviceId, storeDeviceId } from "@/lib/clientDevice";
 import FeedbackForm from "./FeedbackForm";
 import GoogleReviewLink from "./GoogleReviewLink";
@@ -14,6 +14,7 @@ const sourceFromUrl = () => (new URLSearchParams(window.location.search).get("sr
 // own logged-in owner. The page itself is cached for everyone, so this has to
 // be asked with this phone's cookies.
 function useVisit(slug, onOwnShop) {
+  const ticket = useRef(null); // this visit's scan ticket; the rating brings it back (see lib/scanTicket.js)
   useEffect(() => {
     // The source is read here, from the address, so NFC taps are never logged as QR.
     const source = sourceFromUrl();
@@ -30,10 +31,14 @@ function useVisit(slug, onOwnShop) {
       keepalive: true,
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => j?.ownShop && onOwnShop())
+      .then((j) => {
+        if (typeof j?.ticket === "string") ticket.current = j.ticket;
+        if (j?.ownShop) onOwnShop();
+      })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
+  return ticket;
 }
 
 function GoogleG() {
@@ -68,7 +73,7 @@ export default function RatingFlow({ shop }) {
   const [openedGoogle, setOpenedGoogle] = useState(false);
   const [ownShop, setOwnShop] = useState(false);
 
-  useVisit(shop.slug, () => setOwnShop(true));
+  const ticket = useVisit(shop.slug, () => setOwnShop(true));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -80,7 +85,7 @@ export default function RatingFlow({ shop }) {
       const res = await fetch("/api/rating", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: shop.slug, stars: n, source, deviceId: getStoredDeviceId() }),
+        body: JSON.stringify({ slug: shop.slug, stars: n, source, deviceId: getStoredDeviceId(), ticket: ticket.current }),
       });
       const json = await res.json().catch(() => ({}));
       // The page may be cached for up to an hour; the server always knows the

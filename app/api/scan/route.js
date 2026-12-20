@@ -6,6 +6,8 @@ import { bumpPeriods, bumpTotals } from "@/lib/totals";
 import Scan from "@/models/Scan";
 import Shop from "@/models/Shop";
 import { isOwnerOfShop } from "@/lib/viewer";
+import { issueTicket } from "@/lib/scanTicket";
+import { ticketSecret } from "@/lib/ticketSecret";
 
 // One call per rating-page visit. It does two jobs at once:
 //  1. counts the scan (only when `count` is true: the first open in this
@@ -31,5 +33,10 @@ export async function POST(req) {
     await bumpTotals(shop._id, { scans: 1 });
     await bumpPeriods(shop._id, new Date(), { scans: 1 });
   }
-  return Response.json({ ok: true, ownShop: false });
+  // A ticket for this visit (reloads get a fresh one too). The rating brings it back; see lib/scanTicket.js.
+  let ticket = null;
+  try {
+    ticket = issueTicket(ticketSecret(), String(shop._id));
+  } catch {}
+  return Response.json({ ok: true, ownShop: false, ticket });
 }

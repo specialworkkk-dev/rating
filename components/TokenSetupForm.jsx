@@ -31,6 +31,9 @@ export default function TokenSetupForm({ cfg, sources, effective, defaultTiers, 
     startDay: str(cfg.startDay),
     perRating: str(cfg.perRating),
     maxPerDay: str(cfg.maxPerDay),
+    perShopDaily: str(cfg.perShopDaily),
+    holdMin: str(cfg.holdMin),
+    holdRatio: str(cfg.holdRatio),
   });
   const [tiers, setTiers] = useState((cfg.tiers || []).map((t) => ({ min: str(t.min), pct: str(t.pct) })));
   const [busy, setBusy] = useState(false);
@@ -71,7 +74,7 @@ export default function TokenSetupForm({ cfg, sources, effective, defaultTiers, 
     const [label, cls] = SOURCE[sources?.[k] || "none"];
     return <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{label}</span>;
   };
-  const hint = (k, example) => (sources?.[k] === "env" ? `Vercel: ${k === "network" || k === "rpc" || k === "startDay" || k === "perRating" || k === "maxPerDay" ? str(effective[k]) : short(effective[k])}` : example);
+  const hint = (k, example) => (sources?.[k] === "env" ? `Vercel: ${k === "network" || k === "rpc" || k === "startDay" || k === "perRating" || k === "maxPerDay" || k === "perShopDaily" || k === "holdMin" || k === "holdRatio" ? str(effective[k]) : short(effective[k])}` : example);
 
   const box = ({ k, label, example, type = "text", mono = true, note }) => (
     <div key={k}>
@@ -149,7 +152,19 @@ export default function TokenSetupForm({ cfg, sources, effective, defaultTiers, 
           <div className="grid gap-3 sm:grid-cols-3">
             {box({ k: "startDay", label: "First burn day", type: "date", mono: false, note: "After your last test burn" })}
             {box({ k: "perRating", label: "RBT burned per rating", type: "number", example: "10", mono: false })}
-            {box({ k: "maxPerDay", label: "Most RBT burned in a day", type: "number", example: "500000", mono: false })}
+            {box({ k: "maxPerDay", label: "Most RBT burned in a day", type: "number", example: "100000", mono: false })}
+          </div>
+        </fieldset>
+
+        <fieldset className="space-y-3">
+          <legend className="mb-1 text-sm font-semibold">Protection against fake ratings</legend>
+          <p className="text-xs text-muted">
+            A script can fake ratings, so these limits keep the burn honest. Nothing here changes what owners or customers see.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {box({ k: "perShopDaily", label: "Ratings one shop earns burn for per day", type: "number", example: "300", mono: false, note: "Extra ratings are still saved" })}
+            {box({ k: "holdMin", label: "Check a day first when it has at least", type: "number", example: "1000", mono: false, note: "ratings. 0 = never check" })}
+            {box({ k: "holdRatio", label: "…and it is this many times the usual day", type: "number", example: "3", mono: false, note: "Such a day waits for your OK" })}
           </div>
         </fieldset>
 

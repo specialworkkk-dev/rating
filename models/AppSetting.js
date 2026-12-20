@@ -11,6 +11,7 @@ const AppSettingSchema = new mongoose.Schema(
     legalOk: Switch, // lawyer and CA approved: real network allowed
     burnsPaused: Switch, // stop the daily burn
     holdDiscount: Switch, // owners who hold RBT get a discount on the base plan
+    ticketsRequired: Switch, // only ratings with a scan ticket count toward the burn (from the day after it is switched on)
     // _id "burnlock": only one burn at a time (a short lease, so a crashed run can't block burning for long).
     leaseUntil: Date,
     leaseId: String,
@@ -26,6 +27,8 @@ const AppSettingSchema = new mongoose.Schema(
     coinChangedBy: String,
     // Whole-app milestones (all shops' scans together): celebrate and announce a fixed bonus burn. Off by default.
     milestonesOn: Boolean,
+    // false/missing = a reached milestone waits for the admin's approval before it is announced (the safe default).
+    milestonesAutoPublish: Boolean,
     milestones: [
       {
         _id: String,
@@ -37,6 +40,8 @@ const AppSettingSchema = new mongoose.Schema(
         txUrl: String,
         reachedAt: Date,
         reachedScans: Number,
+        pendingAt: Date, // the scan total passed this goal and it is waiting for the admin to approve the announcement
+        pendingScans: Number,
       },
     ],
     // Where the admin posts cards: "@channelname" or a numeric id (public, not a secret). The bot token is only in Vercel.
@@ -57,6 +62,9 @@ const AppSettingSchema = new mongoose.Schema(
       startDay: String,
       perRating: Number,
       maxPerDay: Number,
+      perShopDaily: Number,
+      holdMin: Number,
+      holdRatio: Number,
       tiers: [{ _id: false, min: Number, pct: Number }],
       at: Date,
       by: String,

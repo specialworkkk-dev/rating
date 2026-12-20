@@ -7,7 +7,7 @@ const ADDR = "0x52908400098527886E0F7030069857D2E4169EE7"; // a valid, checksumm
 
 test("empty form means 'nothing set here'", () => {
   const { value } = cleanTokenCfg({});
-  assert.deepEqual(value, { network: null, rpc: null, token: null, vesting: null, liquidity: null, pair: null, reserve: null, startDay: null, perRating: null, maxPerDay: null, tiers: null });
+  assert.deepEqual(value, { network: null, rpc: null, token: null, vesting: null, liquidity: null, pair: null, reserve: null, startDay: null, perRating: null, maxPerDay: null, perShopDaily: null, holdMin: null, holdRatio: null, tiers: null });
 });
 
 test("a good form is cleaned (address checksummed, numbers parsed)", () => {
@@ -59,4 +59,14 @@ test("change log", () => {
   assert.deepEqual(changedFields(before, after), ["network", "token"]);
   assert.deepEqual(describeChanges(before, after), ["Network: bsc-testnet → bsc", "Token contract: not set → 0x5290…9EE7"]);
   assert.deepEqual(changedFields(after, after), []);
+});
+
+test("fake-rating protection settings: whole numbers in range, empty means default", () => {
+  const ok = cleanTokenCfg({ perShopDaily: "300", holdMin: "0", holdRatio: "2.5" });
+  assert.equal(ok.error, undefined);
+  assert.deepEqual([ok.value.perShopDaily, ok.value.holdMin, ok.value.holdRatio], [300, 0, 2.5]);
+  for (const bad of [{ perShopDaily: "0" }, { perShopDaily: "1.5" }, { perShopDaily: "-3" }, { perShopDaily: "abc" }, { holdMin: "-1" }, { holdMin: "2.5" }, { holdRatio: "1" }, { holdRatio: "101" }, { holdRatio: "x" }]) {
+    assert.ok(cleanTokenCfg(bad).error, JSON.stringify(bad));
+  }
+  assert.ok(describeChanges({ perShopDaily: null }, { perShopDaily: 200 })[0].includes("Ratings one shop can earn burn for in a day"));
 });

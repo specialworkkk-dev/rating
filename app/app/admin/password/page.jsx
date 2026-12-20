@@ -11,7 +11,7 @@ export default async function AdminPasswordPage() {
         <h1 className="text-xl font-bold">Change password</h1>
         <p className="mt-1 text-sm text-muted">For {user.email}</p>
       </div>
-      <PasswordForm />
+      <PasswordForm minLength={12} />
     </div>
   );
 }

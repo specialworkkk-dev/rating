@@ -6,21 +6,24 @@ import { firstExceeded, getClientIp, hashIp, HOUR, MINUTE, tooMany } from "@/lib
 import { googleReviewUrl, HAPPY_MIN_STARS, isShopActive } from "@/lib/shop";
 import { bumpPeriods, bumpTotals, moodOf } from "@/lib/totals";
 import { isOwnerOfShop } from "@/lib/viewer";
+import { checkTicket } from "@/lib/scanTicket";
+import { ticketSecret } from "@/lib/ticketSecret";
 import Rating from "@/models/Rating";
+import TicketUse from "@/models/TicketUse";
 import Shop from "@/models/Shop";
 
 /**
  * One rating per device per shop. Rating again updates that same rating
  * (like editing a Google review) instead of adding a second one.
  */
-async function upsertRating({ shop, deviceId, stars, source, ipHash, userAgent }) {
+async function upsertRating({ shop, deviceId, stars, source, ipHash, userAgent, verified }) {
   const now = new Date();
   const run = () =>
     Rating.findOneAndUpdate(
       { shopId: shop._id, deviceId },
       {
         $set: { stars, ipHash, userAgent, updatedAt: now },
-        $setOnInsert: { source, createdAt: now, clickedGoogle: false },
+        $setOnInsert: { source, createdAt: now, clickedGoogle: false, verified },
       },
       { upsert: true, returnDocument: "before", includeResultMetadata: true, lean: true }
     );
@@ -40,6 +43,23 @@ async function upsertRating({ shop, deviceId, stars, source, ipHash, userAgent }
     previousStars: before ? before.stars : null,
     createdAt: before ? before.createdAt : now,
   };
+}
+
+/**
+ * Does this rating come with a genuine, fresh, unused scan ticket? A ticket is used up the moment it is
+ * checked. This NEVER blocks a rating: any problem simply means "not verified" (it is saved and shown to the
+ * owner as always; it just can't count toward the RBT burn once the ticket rule is on).
+ */
+async function ticketVerified(ticket, shopId) {
+  try {
+    const chk = checkTicket(ticketSecret(), ticket, String(shopId));
+    if (!chk.ok) return false;
+    await TicketUse.create({ _id: chk.id, expiresAt: new Date(Date.now() + 7 * 60 * 60 * 1000) });
+    return true;
+  } catch (err) {
+    if (err?.code !== 11000) console.error("[ticket] check failed", String(err?.message || err).slice(0, 120)); // 11000 = already used
+    return false;
+  }
 }
 
 export async function POST(req) {
@@ -73,8 +93,10 @@ export async function POST(req) {
   ]);
   if (blocked) return tooMany(blocked.retryAfter);
 
+  const verified = await ticketVerified(body.ticket, shop._id);
   const { ratingId, previousStars, createdAt } = await upsertRating({
     shop,
+    verified,
     deviceId,
     stars: n,
     source: body.source === "nfc" ? "nfc" : "qr",

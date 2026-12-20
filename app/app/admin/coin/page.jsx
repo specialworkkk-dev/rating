@@ -1,6 +1,8 @@
 import CoinCardMaker from "@/components/CoinCardMaker";
 import CoinCelebrations from "@/components/CoinCelebrations";
 import CoinMilestones from "@/components/CoinMilestones";
+import MilestoneApprovals from "@/components/MilestoneApprovals";
+import { scanContext } from "@/lib/scanContext";
 import { appScanTotal } from "@/lib/coinMilestones";
 import CoinPostsManager from "@/components/CoinPostsManager";
 import CoinSettingsForm from "@/components/CoinSettingsForm";
@@ -42,7 +44,7 @@ export default async function CoinAdminPage() {
   await requirePageRole("admin");
   await connectDB();
   const days = lastSevenDays();
-  const [settings, apiBase, totals, perDay, latest, postRows, scanTotal, cardLog] = await Promise.all([
+  const [settings, apiBase, totals, perDay, latest, postRows, scanTotal, cardLog, scanCtx] = await Promise.all([
     readCoinSettings(),
     siteUrl(),
     CoinInterest.aggregate([
@@ -69,6 +71,7 @@ export default async function CoinAdminPage() {
     CoinPost.find().sort({ createdAt: -1 }).limit(30).lean(),
     appScanTotal().catch(() => 0),
     readCardLog().catch(() => []),
+    scanContext().catch(() => ({ today: 0, yesterday: 0, usual: 0, top: null })),
   ]);
   const posts = postRows.map((p) => ({
     id: String(p._id),
@@ -182,7 +185,8 @@ export default async function CoinAdminPage() {
           <h2 className="font-semibold">Milestones (all shops’ scans)</h2>
           <p className="text-sm text-muted">When the whole app passes a number of scans, the coin page plays a celebration and announces a fixed bonus burn. Off until you switch it on.</p>
         </div>
-        <CoinMilestones on={settings.milestonesOn} milestones={settings.milestones} total={scanTotal} coinOn={settings.enabled} />
+        <MilestoneApprovals pending={settings.milestones.filter((m) => m.pendingAt && !m.reachedAt)} context={scanCtx} autoPublish={settings.milestonesAutoPublish} />
+        <CoinMilestones key={settings.milestones.map((m) => `${m._id}:${m.reachedAt ? 1 : 0}${m.pendingAt ? 1 : 0}`).join(",")} on={settings.milestonesOn} milestones={settings.milestones} total={scanTotal} coinOn={settings.enabled} />
       </section>
 
       <section className={`${card} space-y-3`}>

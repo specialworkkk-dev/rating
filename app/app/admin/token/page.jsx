@@ -1,4 +1,5 @@
 import BurnNowButton from "@/components/BurnNowButton";
+import HeldBurnDays from "@/components/HeldBurnDays";
 import MissedBurnDays from "@/components/MissedBurnDays";
 import { AUTO_WINDOW_DAYS } from "@/lib/burnWindow";
 import TokenSetupForm from "@/components/TokenSetupForm";
@@ -13,7 +14,8 @@ import Shop from "@/models/Shop";
 import { card } from "@/components/ui";
 import { fmtNum } from "@/lib/format";
 import { requirePageRole } from "@/lib/session";
-import { explorerAddress, explorerTx, getTokenStatus, INITIAL_SUPPLY, NETWORKS } from "@/lib/token";
+import { explorerAddress, explorerTx, getTokenStatus, heldDays, INITIAL_SUPPLY, NETWORKS } from "@/lib/token";
+import Rating from "@/models/Rating";
 
 export const metadata = { title: "Token · Admin" };
 export const dynamic = "force-dynamic";
@@ -26,7 +28,8 @@ const pctOf = (n) => (n == null ? "" : `${((n / INITIAL_SUPPLY) * 100).toFixed(n
 
 const STATUS = {
   confirmed: ["✓ Burned", "bg-emerald-100 text-emerald-800"],
-  skipped: ["No ratings", "bg-stone-100 text-stone-600"],
+  skipped: ["No ratings / skipped", "bg-stone-100 text-stone-600"],
+  held: ["Waiting for your OK", "bg-red-100 text-red-800"],
   pending: ["Waiting", "bg-amber-100 text-amber-900"],
   sent: ["Check BscScan", "bg-amber-100 text-amber-900"],
   failed: ["Failed, will retry", "bg-red-100 text-red-800"],
@@ -58,13 +61,17 @@ function Figure({ label, value, hint }) {
 export default async function TokenPage() {
   await requirePageRole("admin");
   await connectDB();
-  const [{ config: c, chain, burns, error, missed }, settings, hold, linked, discounted] = await Promise.all([
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [{ config: c, chain, burns, error, missed }, settings, hold, linked, discounted, held, ticketStats] = await Promise.all([
     getTokenStatus(),
     getTokenSettings(),
     holdDiscountStatus(),
     Shop.countDocuments({ tokenWallet: { $type: "string" } }),
     Shop.countDocuments({ tokenDiscountPct: { $gt: 0 } }),
+    heldDays(),
+    Rating.aggregate([{ $match: { createdAt: { $gte: dayAgo } } }, { $group: { _id: null, all: { $sum: 1 }, ticketed: { $sum: { $cond: ["$verified", 1, 0] } } } }]),
   ]);
+  const tk = ticketStats[0] || { all: 0, ticketed: 0 };
   const confirmed = burns.filter((b) => b.status === "confirmed");
   const recentDaily = confirmed.slice(0, 7).reduce((a, b) => a + (b.tokens || 0), 0) / Math.max(1, Math.min(7, confirmed.length));
   const poolDaysLeft = chain?.burnPool && recentDaily ? Math.round(chain.burnPool / recentDaily) : null;
@@ -75,7 +82,7 @@ export default async function TokenPage() {
         <div>
           <h1 className="text-xl font-bold">Review Booster Token (RBT)</h1>
           <p className="text-sm text-muted">
-            {c.perRating} RBT burned for every real rating, once a day, from the 20% burn pool.
+            {c.perRating} RBT burned for every real rating, once a day, from the 20% burn pool. A shop earns burn for at most {fmtNum(c.perShopDaily)} ratings a day.
           </p>
         </div>
         {c.network && (
@@ -90,6 +97,25 @@ export default async function TokenPage() {
         settings={settings}
         vesting={chain?.vesting ? { cliff: fmtUnix(chain.vesting.cliff), end: fmtUnix(chain.vesting.end) } : null}
       />
+
+      <HeldBurnDays days={held} canBurn={c.canBurn} real={c.network?.real} perRating={c.perRating} maxPerDay={c.maxPerDay} />
+
+      <section className={`${card} space-y-1 text-sm`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold">Scan tickets (protection against fake ratings)</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${c.ticketsFrom ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-600"}`}>
+            {c.ticketsFrom ? `Counting starts ${fmtDay(c.ticketsFrom)}` : "Not required yet"}
+          </span>
+        </div>
+        <p>
+          Last 24 hours: <b>{fmtNum(tk.ticketed)}</b> of <b>{fmtNum(tk.all)}</b> new ratings came with a valid ticket
+          {tk.all > 0 ? ` (${Math.round((tk.ticketed / tk.all) * 100)}%)` : ""}.
+        </p>
+        <p className="text-muted">
+          Each customer’s rating page gets a one-time ticket. Ratings without one are still saved and shown to the owner, but once you switch the rule on (Switches, above) they don’t count toward the burn.
+          Switch it on when this shows close to 100%. Each shop can earn burn for at most {fmtNum(c.perShopDaily)} ratings a day, and the burn is capped at {fmtNum(c.maxPerDay)} RBT a day.
+        </p>
+      </section>
 
       <section className={`${card} space-y-2 text-sm`}>
         <div className="flex flex-wrap items-center gap-2">
@@ -139,6 +165,9 @@ export default async function TokenPage() {
           startDay: c.startDay,
           perRating: c.perRating,
           maxPerDay: c.maxPerDay,
+          perShopDaily: c.perShopDaily,
+          holdMin: c.holdMin,
+          holdRatio: c.holdRatio,
           tiers: hold.tiers,
         }}
         defaultTiers={DEFAULT_TIERS}
@@ -265,7 +294,10 @@ export default async function TokenPage() {
                     return (
                       <tr key={b._id} className="border-b border-stone-100 last:border-0">
                         <td className="py-2 pr-3 whitespace-nowrap">{fmtDay(b._id)}</td>
-                        <td className="py-2 pr-3 text-right">{fmtNum(b.ratings)}</td>
+                        <td className="py-2 pr-3 text-right" title={b.rawRatings != null && b.rawRatings !== b.ratings ? `${fmtNum(b.rawRatings)} ratings in total; ${fmtNum(b.ratings)} counted` : undefined}>
+                          {fmtNum(b.ratings)}
+                          {b.rawRatings != null && b.rawRatings > b.ratings ? <span className="text-xs text-muted"> / {fmtNum(b.rawRatings)}</span> : null}
+                        </td>
                         <td className="py-2 pr-3 text-right">{fmtNum(b.status === "confirmed" ? b.tokens : 0)}</td>
                         <td className="py-2 pr-3">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${cls}`} title={b.error || b.note || ""}>

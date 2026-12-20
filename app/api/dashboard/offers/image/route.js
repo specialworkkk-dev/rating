@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { bad } from "@/lib/http";
+import { imageMatches } from "@/lib/imageSniff";
 import { deleteImage, imageStore, isShopOfferImage, putImage } from "@/lib/imageStore";
 import { readJson } from "@/lib/http";
 import Offer from "@/models/Offer";
@@ -28,6 +29,7 @@ export async function POST(req) {
   if (!ext) return bad("Use a JPG, PNG or WebP photo");
   if (file.size > MAX_BYTES) return bad("That photo is too big. Try a smaller one.");
   const bytes = Buffer.from(await file.arrayBuffer());
+  if (!imageMatches(bytes, file.type)) return bad("That file isn’t a real JPG, PNG or WebP photo");
   const key = `offers/${shop._id}/${Date.now()}-${randomBytes(4).toString("hex")}.${ext}`;
   try {
     const url = await putImage(key, bytes, file.type);

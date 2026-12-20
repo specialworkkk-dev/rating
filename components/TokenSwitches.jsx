@@ -32,6 +32,14 @@ const SWITCHES = [
     confirmOff: "Turn off? Every owner's RBT discount ends right away, and their plan price goes back to the list price.",
   },
   {
+    key: "ticketsRequired",
+    title: "Count only ratings with a scan ticket toward the burn",
+    on: "From the day after you turned this on, only ratings that came with a genuine scan ticket (given when the rating page opens) count toward the daily burn. Every rating is still saved and shown to the shop owner as always.",
+    off: "All ratings count toward the burn (each shop up to its daily limit). Turn this on once the “Scan tickets” box below shows nearly all ratings have a ticket.",
+    confirmOn: "Turn on? From tomorrow, ratings without a valid scan ticket stop counting toward the burn. Check the “Scan tickets” numbers first: if few ratings have a ticket, fewer RBT would be burned.",
+    confirmOff: "Turn off? Every rating counts toward the burn again (each shop up to its daily limit).",
+  },
+  {
     key: "burnsPaused",
     title: "Pause daily burns",
     on: "Burns are paused: nothing is burned until you switch this off. Paused days are burned afterwards (up to 7 per night).",

@@ -90,3 +90,14 @@ test("public view: null when off or empty, no ids, ✓ link only once reached", 
   assert.equal(out.goals[1].txUrl, null); // not shown before it happened
   assert.ok(!JSON.stringify(out).includes('"_id"'));
 });
+
+test("a goal waiting for approval keeps its mark when the list is saved, unless the number changes", () => {
+  const existing = [{ _id: "a1", scans: 1000, title: "T", kind: "fireworks", bonusRbt: 0, txUrl: "", pendingAt: new Date("2027-01-01"), pendingScans: 1200 }];
+  const row = { id: "a1", scans: 1000, title: "T", message: "", kind: "fireworks", bonusRbt: 0, txUrl: "" };
+  const kept = cleanMilestones([row], existing).value[0];
+  assert.equal(String(kept.pendingAt), String(existing[0].pendingAt));
+  assert.equal(kept.pendingScans, 1200);
+  const moved = cleanMilestones([{ ...row, scans: 5000 }], existing).value[0];
+  assert.equal(moved.pendingAt, undefined); // a different target is a new question
+  assert.equal(moved._id, "a1");
+});

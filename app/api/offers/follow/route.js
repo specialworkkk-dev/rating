@@ -2,6 +2,7 @@ import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
 import { bumpLink } from "@/lib/linkStats";
 import { offersLive } from "@/lib/offers";
+import { isPushServiceUrl } from "@/lib/pushHosts";
 import { getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
 import Follower from "@/models/Follower";
 import Shop from "@/models/Shop";
@@ -14,7 +15,7 @@ function validSubscription(sub) {
     sub &&
     typeof sub.endpoint === "string" &&
     sub.endpoint.length <= 1000 &&
-    /^https:\/\//.test(sub.endpoint) &&
+    isPushServiceUrl(sub.endpoint) &&
     typeof sub.keys?.p256dh === "string" &&
     sub.keys.p256dh.length <= 200 &&
     typeof sub.keys?.auth === "string" &&
