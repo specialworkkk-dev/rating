@@ -11,6 +11,7 @@ const TokenBurnSchema = new mongoose.Schema(
     status: { type: String, enum: ["pending", "sent", "confirmed", "failed", "skipped"], default: "pending" },
     nonce: Number, // the burn wallet's transaction number reserved for this day
     txHash: String,
+    prevTxHashes: [String], // earlier hashes of this day (replaced by a re-send); one of them may still be mined
     sentAt: Date, // when txHash was sent (a transaction nobody has seen for 30 min is sent again, same number)
     blockNumber: Number,
     note: String,

@@ -54,6 +54,17 @@ test("a milestone that already happened keeps its scan number and date", () => {
   assert.notEqual(cleanMilestones([row({ id: "zzz" })], existing).value[0]._id, "zzz");
 });
 
+test("saving a goal twice (second time without its id) never makes a new goal", () => {
+  const at = new Date("2027-01-01T00:00:00Z");
+  const existing = [{ _id: "abc", scans: 1000, reachedAt: at, reachedScans: 1010 }];
+  const { value } = cleanMilestones([row({ scans: 1000, title: "Edited" })], existing); // no id sent
+  assert.equal(value[0]._id, "abc");
+  assert.equal(value[0].reachedAt, at);
+  // a goal that has NOT happened is not adopted
+  const waiting = [{ _id: "w", scans: 1000 }];
+  assert.notEqual(cleanMilestones([row({ scans: 1000 })], waiting).value[0]._id, "w");
+});
+
 test("crossed: only unreached goals at or below the total, smallest first", () => {
   const ms = [
     { _id: "a", scans: 1000 }, { _id: "b", scans: 100 }, { _id: "c", scans: 50, reachedAt: new Date() }, { _id: "d", scans: 5000 },

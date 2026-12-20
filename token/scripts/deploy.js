@@ -72,9 +72,16 @@ async function main() {
     deployedAt: new Date().toISOString(),
     tx: { token: token.deploymentTransaction()?.hash, teamVesting: vesting.deploymentTransaction()?.hash },
   };
+  // Print the addresses FIRST: they are what matters, and they must reach the screen even if saving the record fails.
+  console.log(`\nToken:        ${out.token}\nTeam vesting: ${out.teamVesting}`);
   const file = path.join(__dirname, "..", "deployments", `${network.name}.json`);
-  fs.writeFileSync(file, JSON.stringify(out, null, 2));
-  console.log(`\nToken:        ${out.token}\nTeam vesting: ${out.teamVesting}\nSaved to ${path.relative(process.cwd(), file)}`);
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true }); // a fresh copy of the project has no deployments folder yet
+    fs.writeFileSync(file, JSON.stringify(out, null, 2));
+    console.log(`Saved to ${path.relative(process.cwd(), file)}`);
+  } catch (err) {
+    console.log(`Could not save the record file (${err.message}). Copy the two addresses above; the deployment itself succeeded.`);
+  }
   if (!local) {
     console.log(`\nPublish the code on BscScan (needs ETHERSCAN_API_KEY in token/.env):`);
     console.log(`npx hardhat verify --network ${network.name} ${out.teamVesting} ${team} ${start} ${months * MONTH} ${cliffMonths * MONTH}`);

@@ -1,5 +1,5 @@
 import { connectDB } from "@/lib/db";
-import { corsHeaders, DEVICE_RE, json, preflight } from "@/lib/coinPublic";
+import { corsHeaders, DEVICE_RE, deviceKey, json, preflight } from "@/lib/coinPublic";
 import { getCoinSettings } from "@/lib/coinSettings";
 import { getClientIp, hashIp, HOUR, rateLimit } from "@/lib/rateLimit";
 import CoinInterest from "@/models/CoinInterest";
@@ -18,7 +18,7 @@ export async function POST(req) {
   if (from && from !== settings.origin) return json({ error: "Not allowed" }, 403, cors);
 
   const ip = hashIp(getClientIp(req));
-  const rl = await rateLimit(`coin-join:${ip}`, { limit: 10, windowMs: HOUR });
+  const rl = await rateLimit(`coin-join:${ip}`, { limit: 60, windowMs: HOUR });
   if (!rl.ok) return json({ error: "Too many tries. Please wait a bit." }, 429, { ...cors, "Retry-After": String(rl.retryAfter) });
 
   let body;
@@ -39,7 +39,7 @@ export async function POST(req) {
     if (name.length > 40 || /[<>\u0000-\u001f\u007f]/.test(name)) return json({ error: "Bad name" }, 400, cors);
   }
 
-  const who = hashIp(`${ip}|${device}`);
+  const who = deviceKey(device);
   const update = name ? { $set: { choice, name } } : { $set: { choice }, $unset: { name: 1 } };
   await connectDB();
   try {

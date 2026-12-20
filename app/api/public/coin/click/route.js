@@ -1,5 +1,5 @@
 import { connectDB } from "@/lib/db";
-import { corsHeaders, DEVICE_RE, json, preflight } from "@/lib/coinPublic";
+import { corsHeaders, DEVICE_RE, deviceKey, json, preflight } from "@/lib/coinPublic";
 import { getCoinSettings } from "@/lib/coinSettings";
 import { getClientIp, hashIp, HOUR, rateLimit } from "@/lib/rateLimit";
 import CoinInterest from "@/models/CoinInterest";
@@ -18,7 +18,7 @@ export async function POST(req) {
   if (from && from !== settings.origin) return json({ error: "Not allowed" }, 403, cors);
 
   const ip = hashIp(getClientIp(req));
-  const rl = await rateLimit(`coin-click:${ip}`, { limit: 30, windowMs: HOUR });
+  const rl = await rateLimit(`coin-click:${ip}`, { limit: 120, windowMs: HOUR });
   if (!rl.ok) return json({ error: "Too many tries. Please wait a bit." }, 429, { ...cors, "Retry-After": String(rl.retryAfter) });
 
   let body;
@@ -31,7 +31,7 @@ export async function POST(req) {
   if (typeof device !== "string" || !DEVICE_RE.test(device)) return json({ error: "Bad device" }, 400, cors);
 
   await connectDB();
-  await CoinInterest.updateOne({ who: hashIp(`${ip}|${device}`), choice: "join" }, { $inc: { telegramClicks: 1 } });
+  await CoinInterest.updateOne({ who: deviceKey(device), choice: "join" }, { $inc: { telegramClicks: 1 } });
   return json({ ok: true }, 200, cors);
 }
 

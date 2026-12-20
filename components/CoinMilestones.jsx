@@ -17,9 +17,9 @@ const blank = () => ({ key: `n${Math.random().toString(36).slice(2, 8)}`, id: nu
 export default function CoinMilestones({ on: initialOn, milestones, total, coinOn }) {
   const router = useRouter();
   const [on, setOn] = useState(initialOn);
-  const [rows, setRows] = useState(() =>
-    milestones.map((m) => ({ key: m._id, id: m._id, scans: String(m.scans), title: m.title, message: m.message, kind: m.kind, bonusRbt: m.bonusRbt ? String(m.bonusRbt) : "", txUrl: stripScheme(m.txUrl), reachedAt: m.reachedAt }))
-  );
+  const toRows = (list) =>
+    list.map((m) => ({ key: m._id, id: m._id, scans: String(m.scans), title: m.title, message: m.message, kind: m.kind, bonusRbt: m.bonusRbt ? String(m.bonusRbt) : "", txUrl: stripScheme(m.txUrl), reachedAt: m.reachedAt }));
+  const [rows, setRows] = useState(() => toRows(milestones));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -46,6 +46,9 @@ export default function CoinMilestones({ on: initialOn, milestones, total, coinO
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
     if (!res?.ok) return setError(json?.error || "Couldn’t save");
+    // Take the saved list back (with the ids and "reached" marks the server gave it), so a second save is never treated as a new goal.
+    if (Array.isArray(json.milestones)) setRows(toRows(json.milestones));
+    setOn(Boolean(json.milestonesOn));
     setSaved(true);
     router.refresh();
   }

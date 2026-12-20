@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadBannerFont, loadImage } from "@/lib/bannerAssets";
 import { drawCard } from "@/lib/coinCardCanvas";
-import { CARD_EMOJIS, CARD_SIZES, CARD_THEMES, CARD_TYPES, DEFAULT_CARD, LIMITS, cardTexts, cleanCardFields, findHypeWords, typeOf } from "@/lib/coinCards";
+import { CARD_BACKGROUNDS, CARD_EMOJIS, CARD_LAYOUTS, CARD_SIZES, CARD_THEMES, CARD_TYPES, DEFAULT_CARD, LIMITS, cardTexts, cleanCardFields, findHypeWords, sizeOf, typeOf } from "@/lib/coinCards";
 import { fmtFull } from "@/lib/format";
 import { btnPrimary, btnSecondary, smallInputClass } from "./ui";
 
@@ -34,6 +34,11 @@ export default function CoinCardMaker({ botReady, botSetButBad, chat: savedChat,
   const clean = useMemo(() => cleanCardFields(f), [f]);
   const hype = useMemo(() => findHypeWords(`${cardTexts(clean)}\n${caption}`), [clean, caption]);
   const empty = !clean.title && !clean.message;
+  const setStat = (i, key, value) => {
+    const rows = [0, 1, 2].map((n) => ({ value: "", label: "", ...(f.stats?.[n] || {}) }));
+    rows[i] = { ...rows[i], [key]: value };
+    set({ stats: rows });
+  };
   const set = (patch) => {
     setNote("");
     setError("");
@@ -168,6 +173,43 @@ export default function CoinCardMaker({ botReady, botSetButBad, chat: savedChat,
           </div>
 
           <div>
+            <p className={lbl}>Layout</p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {CARD_LAYOUTS.map((l) => (
+                <button key={l.id} type="button" title={l.hint} onClick={() => set({ layout: l.id })} aria-pressed={f.layout === l.id} className={`rounded-full border px-3 py-1.5 text-sm ${f.layout === l.id ? "border-ink bg-ink text-white" : "border-stone-300 bg-white"}`}>
+                  {l.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-muted">{CARD_LAYOUTS.find((l) => l.id === f.layout)?.hint}</p>
+          </div>
+
+          {f.layout === "stats" && (
+            <div>
+              <p className={lbl}>Numbers in the row (up to 3)</p>
+              <div className="mt-1 grid gap-2 sm:grid-cols-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="space-y-1">
+                    <input className={smallInputClass} aria-label={`Number ${i + 1}`} value={f.stats?.[i]?.value || ""} maxLength={LIMITS.statValue} onChange={(e) => setStat(i, "value", e.target.value)} placeholder={["1,200", "50,000", "300"][i]} />
+                    <input className={smallInputClass} aria-label={`Caption ${i + 1}`} value={f.stats?.[i]?.label || ""} maxLength={LIMITS.statLabel} onChange={(e) => setStat(i, "label", e.target.value)} placeholder={["scans today", "RBT burned", "shops"][i]} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <p className={lbl}>Background</p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {CARD_BACKGROUNDS.map((b) => (
+                <button key={b.id} type="button" onClick={() => set({ bg: b.id })} aria-pressed={f.bg === b.id} className={`rounded-full border px-3 py-1.5 text-sm ${f.bg === b.id ? "border-ink bg-ink text-white" : "border-stone-300 bg-white"}`}>
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
             <p className={lbl}>Picture next to the title</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {CARD_EMOJIS.map((e) => (
@@ -212,7 +254,7 @@ export default function CoinCardMaker({ botReady, botSetButBad, chat: savedChat,
         </div>
 
         <div className="space-y-3 lg:sticky lg:top-4 lg:self-start">
-          <canvas ref={canvasRef} className="w-full rounded-xl bg-stone-200 shadow ring-1 ring-black/10" style={{ aspectRatio: clean.size === "wide" ? "16 / 9" : "1 / 1" }} aria-label="Preview of the card" />
+          <canvas ref={canvasRef} className="w-full rounded-xl bg-stone-200 shadow ring-1 ring-black/10" style={{ aspectRatio: `${sizeOf(clean.size).w} / ${sizeOf(clean.size).h}`, width: clean.size === "story" ? "min(100%, 42vh)" : undefined, marginInline: "auto", display: "block" }} aria-label="Preview of the card" />
           {!ready && <p className="text-xs text-muted">Loading fonts…</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btnSecondary} onClick={download} disabled={empty || !ready}>

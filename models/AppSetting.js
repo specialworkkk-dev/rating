@@ -11,6 +11,9 @@ const AppSettingSchema = new mongoose.Schema(
     legalOk: Switch, // lawyer and CA approved: real network allowed
     burnsPaused: Switch, // stop the daily burn
     holdDiscount: Switch, // owners who hold RBT get a discount on the base plan
+    // _id "burnlock": only one burn at a time (a short lease, so a crashed run can't block burning for long).
+    leaseUntil: Date,
+    leaseId: String,
     // _id "data": how many months of raw records (each rating, scan, Google tap) to keep.
     rawKeepMonths: Number,
     rawKeepChangedAt: Date,

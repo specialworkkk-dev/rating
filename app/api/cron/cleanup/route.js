@@ -26,9 +26,9 @@ function authorized(req) {
 export async function GET(req) {
   if (!authorized(req)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   await connectDB();
-  const result = await cleanupAll({ months: await getRawKeepMonths(), budgetMs: 35_000 });
-  console.log("[cleanup]", JSON.stringify(result));
-  // Then the RBT burn for the days that just ended (does nothing until set up).
+  const started = Date.now();
+  // The RBT burn comes FIRST: it is the part that must not be cut off by the time limit (the clean-up
+  // below is best effort and simply carries on the next night). Does nothing until the token is set up.
   let tokenBurn;
   try {
     tokenBurn = await runDailyBurns();
@@ -36,6 +36,8 @@ export async function GET(req) {
     tokenBurn = { status: "error", error: String(err?.message || err).slice(0, 300) };
   }
   console.log("[token-burn]", JSON.stringify(tokenBurn));
+  const result = await cleanupAll({ months: await getRawKeepMonths(), budgetMs: Math.max(0, Math.min(35_000, 48_000 - (Date.now() - started))) });
+  console.log("[cleanup]", JSON.stringify(result));
   // Re-check every linked wallet's RBT balance for the owners' hold discount.
   let holdDiscount;
   try {

@@ -20,10 +20,14 @@ export default function BurnNowButton({ disabled }) {
     const r = json.results || [];
     setMsg(
       json.status === "blocked"
-        ? "Not set up yet (see the list above)."
-        : r.length === 0
-          ? "Nothing to burn: every finished day is done."
-          : r.map((x) => `${x.day}: ${x.status}${x.tokens ? ` (${x.tokens.toLocaleString("en-IN")} RBT)` : ""}`).join(" · ")
+        ? (json.problems?.length ? json.problems.join(" · ") : "Not set up yet (see the list above).")
+        : json.status === "off"
+          ? "Daily burns are not set up yet (Token settings, below)."
+          : json.status === "error"
+            ? `Couldn’t run the burn: ${json.error || "unknown error"}`
+            : r.length === 0
+              ? "Nothing to burn: every finished day is done."
+              : r.map((x) => `${x.day}: ${x.status}${x.tokens ? ` (${x.tokens.toLocaleString("en-IN")} RBT)` : ""}${x.error ? ` – ${x.error}` : ""}`).join(" · ")
     );
     router.refresh();
   }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  CARD_SIZES, LIMITS, cardTexts, chatFromTelegramUrl, cleanCaption, cleanCardFields, cleanChatTarget,
+  CARD_BACKGROUNDS, CARD_LAYOUTS, CARD_SIZES, CARD_THEMES, DEFAULT_CARD, LIMITS, cardTexts, chatFromTelegramUrl, cleanCaption, cleanCardFields, cleanChatTarget,
   findHypeWords, isCardSize, pngSize, postUrl,
 } from "../lib/coinCards.js";
 
@@ -36,6 +36,14 @@ test("price and profit promises are found, plain news is not", () => {
   assert.ok(findHypeWords("get   rich fast").includes("get rich"));
   assert.deepEqual(findHypeWords("the lunar module"), []);
   assert.deepEqual(findHypeWords(null), []);
+});
+
+test("a disclaimer that denies a promise is allowed, a promise is not", () => {
+  for (const ok of ["No guarantee of any price.", "Nothing is guaranteed.", "We do not guarantee any returns.", "This is not guaranteed", "Never guarantees anything"])
+    assert.deepEqual(findHypeWords(ok), [], ok);
+  assert.ok(findHypeWords("Returns are guaranteed!").includes("guaranteed"));
+  assert.ok(findHypeWords("No risk. Guaranteed 10x").includes("10x"));
+  assert.ok(findHypeWords("not only that, it is guaranteed to rise").includes("guaranteed"));
 });
 
 test("the text of a card is gathered for the check", () => {
@@ -86,4 +94,38 @@ test("PNG size is read from the header; only card sizes are accepted", () => {
   assert.equal(pngSize(new Uint8Array(40)), null); // not a PNG
   assert.equal(pngSize(new Uint8Array(3)), null);
   assert.equal(isCardSize(null), false);
+});
+
+test("layouts, backgrounds, themes and sizes: a bad value falls back to the original look", () => {
+  const c = cleanCardFields({ layout: "evil", bg: "<script>", theme: "x", size: "huge" });
+  assert.equal(c.layout, "classic");
+  assert.equal(c.bg, "rings");
+  assert.equal(c.theme, "gold");
+  assert.equal(c.size, "square");
+  assert.deepEqual(cleanCardFields({}).stats, []); // old cards (no new fields) look exactly as before
+  for (const l of CARD_LAYOUTS) assert.equal(cleanCardFields({ layout: l.id }).layout, l.id);
+  for (const b of CARD_BACKGROUNDS) assert.equal(cleanCardFields({ bg: b.id }).bg, b.id);
+  assert.ok(CARD_THEMES.length >= 10 && CARD_LAYOUTS.length >= 5 && CARD_SIZES.length >= 4 && CARD_BACKGROUNDS.length >= 5);
+  assert.equal(new Set(CARD_THEMES.map((t) => t.id)).size, CARD_THEMES.length);
+  for (const t of CARD_THEMES) for (const k of ["bg1", "bg2", "accent", "text", "onAccent"]) assert.match(t[k], /^#[0-9a-f]{6}$/i, `${t.id}.${k}`);
+  assert.equal(DEFAULT_CARD.layout, "classic");
+});
+
+test("stats row: at most 3, needs a number, plain text only, and is checked for promises", () => {
+  const c = cleanCardFields({
+    stats: [{ value: "1,200", label: "scans" }, { value: "", label: "no number" }, null, "x", { value: "<b>5</b>", label: "a".repeat(80) }, { value: "3" }, { value: "4" }],
+  });
+  assert.equal(c.stats.length, 3);
+  assert.equal(c.stats[0].value, "1,200");
+  assert.ok(c.stats.every((x) => x.value.length <= LIMITS.statValue && x.label.length <= LIMITS.statLabel));
+  assert.equal(c.stats[1].value, "<b>5</b>".slice(0, LIMITS.statValue)); // kept as literal text: the card is drawn on a canvas, never as HTML
+  assert.deepEqual(cleanCardFields({ stats: "nope" }).stats, []);
+  assert.deepEqual(findHypeWords(cardTexts(cleanCardFields({ title: "Hi", stats: [{ value: "100x", label: "guaranteed" }] }))).sort(), ["100x", "guaranteed"]);
+});
+
+test("every card size has its own distinct pixel size, and story / banner are included", () => {
+  const ids = CARD_SIZES.map((s) => s.id);
+  assert.ok(ids.includes("story") && ids.includes("banner"));
+  assert.equal(new Set(CARD_SIZES.map((s) => `${s.w}x${s.h}`)).size, CARD_SIZES.length);
+  assert.equal(cleanCardFields({ size: "story" }).size, "story");
 });

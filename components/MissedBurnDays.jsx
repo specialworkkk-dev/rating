@@ -27,7 +27,7 @@ export default function MissedBurnDays({ days, truncated, windowDays, canBurn, r
     setBusy("");
     if (!res?.ok) setMsg((m) => ({ ...m, [day]: json?.error || "Couldn’t do that" }));
     else if (json.status === "confirmed" || json.status === "skipped") router.refresh();
-    else setMsg((m) => ({ ...m, [day]: `${json.status}${json.error ? `: ${json.error}` : ""}` }));
+    else setMsg((m) => ({ ...m, [day]: json.problems?.length ? json.problems.join(" · ") : `${json.status}${json.error ? `: ${json.error}` : ""}` }));
   }
 
   if (!days?.length) return null;
