@@ -171,7 +171,7 @@ function Poster({ shop, url, qr, logo, width, design = null, art = null }) {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "space-around",
-          padding: `${(design ? 12 : 5) * u}px ${8 * u}px ${3 * u}px`,
+          padding: `${(design ? (name.lines.length >= 3 ? 7 : name.lines.length === 2 ? 9.5 : 12) : 5) * u}px ${8 * u}px ${3 * u}px`,
         }}
       >
         {/* Shop identity */}

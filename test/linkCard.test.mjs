@@ -65,3 +65,16 @@ test("the Shop model stores every card field (a strict schema drops unknown ones
   const block = src.slice(src.indexOf("linkCard:"), src.indexOf("status:"));
   for (const f of ["on:", "target:", "style:", "line:"]) assert.ok(block.includes(f), f);
 });
+
+test("the card version changes with anything the picture shows, and is the same on every call", async () => {
+  const { linkCardVersion } = await import("../lib/linkCardCore.js");
+  const base = { name: "Sharma Sweets", style: "sunset", target: "offers", line: "Fresh daily" };
+  assert.equal(linkCardVersion(base), linkCardVersion({ ...base }));
+  for (const change of [{ name: "Sharma Sweet" }, { style: "night" }, { target: "shop" }, { line: "Fresh daily!" }]) {
+    assert.notEqual(linkCardVersion(base), linkCardVersion({ ...base, ...change }), JSON.stringify(change));
+  }
+});
+
+test("a name with a combining accent still counts as drawable", () => {
+  assert.equal(drawable("Cafe\u0301 Bakery"), true);
+});

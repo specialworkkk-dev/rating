@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import LinkSource from "@/components/LinkSource";
 import { INLINE_ICON } from "@/lib/inlineIcon";
 import { getLinkCard } from "@/lib/linkCard";
 import { cardDestination, defaultLine, LINK_CARD_STYLES, linkCardVersion } from "@/lib/linkCardCore";
@@ -7,7 +6,7 @@ import { SHOP_CACHE_SECONDS } from "@/lib/shopCache";
 import { siteUrl } from "@/lib/site";
 
 // The owner's optional link card. Pasted into WhatsApp / Telegram / Facebook this link shows as a
-// picture card; whoever taps it lands on the shop's offers page or shop page (counted as "Link card").
+// picture card; whoever taps it lands on the shop's offers page or shop page, which counts the visit as "Link card" (?from=card).
 // Never the rating page, and nothing here touches ratings or feedback.
 export const revalidate = 3600; // = SHOP_CACHE_SECONDS (must be a literal)
 export const dynamicParams = true;
@@ -43,7 +42,6 @@ export default async function LinkCardPage({ params }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-5">
       <meta httpEquiv="refresh" content={`0;url=${to}`} />
-      <LinkSource slug={c.slug} />
       <a
         href={to}
         className="block w-full rounded-3xl p-8 text-center shadow-lg active:scale-[0.99]"
