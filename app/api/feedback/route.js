@@ -5,7 +5,8 @@ import { notifyBadRating } from "@/lib/alerts";
 import { connectDB } from "@/lib/db";
 import { rememberDevice, resolveDeviceId } from "@/lib/deviceId";
 import { bad, clean, readJson } from "@/lib/http";
-import { firstExceeded, getClientIp, hashIp, HOUR, tooMany } from "@/lib/rateLimit";
+import { cleanPhone } from "@/lib/phone";
+import { firstExceeded, getClientIp, hashIp, ipGroup, HOUR, tooMany } from "@/lib/rateLimit";
 import { HAPPY_MIN_STARS, isShopActive } from "@/lib/shop";
 import Feedback from "@/models/Feedback";
 import Rating from "@/models/Rating";
@@ -23,15 +24,18 @@ export async function POST(req) {
   const body = await readJson(req);
   const message = clean(body.message, 2000);
   const name = clean(body.name, 80);
-  const phone = clean(body.phone, 20);
+  const phoneTyped = clean(body.phone, 30);
+  // The same rules as everywhere else in the app (spaces, brackets, dots and dashes are fine).
+  const phoneChecked = cleanPhone(phoneTyped.replace(/^[\s(]+/, "")); // "(0120) 456 7890" starts with a bracket
+  const phone = phoneChecked.value || "";
 
   if (!mongoose.isValidObjectId(body.ratingId)) return bad("Invalid rating id");
   if (message.length < 3) return bad("Please tell us a little about what went wrong");
-  if (phone && !/^[+\d][\d\s-]{5,19}$/.test(phone)) return bad("Please enter a valid phone number");
+  if (phoneTyped && phoneChecked.error) return bad("Please enter a valid phone number");
 
   const jar = await cookies();
   const deviceId = resolveDeviceId(jar, body.deviceId);
-  const ipHash = hashIp(getClientIp(req));
+  const ipHash = hashIp(ipGroup(getClientIp(req)));
 
   const blocked = await firstExceeded([
     [`feedback:net:${ipHash}`, { limit: 20, windowMs: HOUR }],

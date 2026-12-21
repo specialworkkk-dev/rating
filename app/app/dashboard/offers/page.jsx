@@ -78,13 +78,15 @@ export default async function OffersPage({ searchParams }) {
     );
   }
 
+  // Only what this tab shows is loaded (the page used to run every query for every tab).
+  const tab = ["send", "sent", "people", ...(shop.wheelEnabled ? ["prizes"] : []), "links"].includes(tabParam) ? tabParam : "send";
   const [devices, waTotal, waPeople, used, offers, links] = await Promise.all([
-    Follower.aggregate([{ $match: { shopId: shop._id } }, { $group: { _id: "$device", n: { $sum: 1 } } }]),
-    WhatsAppOptIn.countDocuments({ shopId: shop._id }),
-    WhatsAppOptIn.find({ shopId: shop._id }).sort({ createdAt: -1 }).limit(50).lean(),
-    offersUsedThisMonth(shop._id),
-    Offer.find({ shopId: shop._id }).sort({ sentAt: -1 }).limit(120).lean(),
-    linkTotals(shop._id, 30).catch(() => []),
+    tab === "send" || tab === "people" ? Follower.aggregate([{ $match: { shopId: shop._id } }, { $group: { _id: "$device", n: { $sum: 1 } } }]) : [],
+    tab === "people" ? WhatsAppOptIn.countDocuments({ shopId: shop._id }) : 0,
+    tab === "people" ? WhatsAppOptIn.find({ shopId: shop._id }).sort({ createdAt: -1 }).limit(50).lean() : [],
+    tab === "send" ? offersUsedThisMonth(shop._id) : 0,
+    tab === "sent" || tab === "prizes" ? Offer.find({ shopId: shop._id }).sort({ sentAt: -1 }).limit(120).lean() : [],
+    tab === "links" ? linkTotals(shop._id, 30).catch(() => []) : [],
   ]);
   // Spin & Win offers (premium): prizes left and how many were won and used.
   let wheels = [];
@@ -143,7 +145,6 @@ export default async function OffersPage({ searchParams }) {
     ...(shop.wheelEnabled ? [["prizes", "🎡", t.oPrizes]] : []),
     ["links", "🔗", t.oLinks],
   ];
-  const tab = TABS.some((x) => x[0] === tabParam) ? tabParam : "send";
 
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">

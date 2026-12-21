@@ -156,7 +156,10 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
   // The phone's Back button goes back a step, or closes the preview, instead of leaving the page.
   useBackLayers(step - 1 + (previewing ? 1 : 0), () => {
     if (previewing) setPreviewing(false);
-    else setStep((n) => Math.max(1, n - 1));
+    else {
+      setConfirming(false);
+      setStep((n) => Math.max(1, n - 1));
+    }
   });
   const canNext = text.trim().length >= 3;
   const stepBtn = (n, icon, label) => (

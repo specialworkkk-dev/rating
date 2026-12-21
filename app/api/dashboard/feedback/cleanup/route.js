@@ -1,3 +1,4 @@
+import { monthsAgo } from "@/lib/feedbackReminder";
 import { bad, readJson } from "@/lib/http";
 import { requireApiRole } from "@/lib/session";
 import Feedback from "@/models/Feedback";
@@ -13,9 +14,7 @@ function cutoffFor(body) {
     if (!Number.isInteger(years) || years < 1 || years > 10) return null;
     months = years * 12;
   } else return null;
-  const d = new Date();
-  d.setMonth(d.getMonth() - months);
-  return d;
+  return monthsAgo(months);
 }
 
 /**

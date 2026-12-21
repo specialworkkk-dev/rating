@@ -2,9 +2,11 @@ import { requireApiRole } from "@/lib/session";
 import WhatsAppOptIn from "@/models/WhatsAppOptIn";
 
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-const cell = (v) => {
+const cell = (v, trusted = false) => {
   let s = v == null ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  // Typed text that starts with = + - @ could run as a spreadsheet formula, so it gets a leading '.
+  // The phone column is checked digits ("+91 98765 43210"), so it is left as it is (the ' would break WhatsApp Business imports).
+  if (!trusted && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -16,7 +18,7 @@ export async function GET() {
   const csv =
     "﻿" +
     [["Name", "WhatsApp number", "Joined"], ...rows.map((r) => [r.name || "", r.phone, dateFmt.format(r.createdAt)])]
-      .map((r) => r.map(cell).join(","))
+      .map((r) => r.map((v, i) => cell(v, i === 1)).join(","))
       .join("\r\n") +
     "\r\n";
   return new Response(csv, {

@@ -24,7 +24,8 @@ export default function LinkCardSetup({ baseUrl, slug, initial, can, shopName })
   const [pic, setPic] = useState(null); // { file, href, kb }
   const [canShareFile, setCanShareFile] = useState(false);
   useEffect(() => {
-    if (!saved.on) return setPic(null);
+    setPic(null); // never offer the picture of an earlier style/shape while the new one is being drawn
+    if (!saved.on) return;
     let alive = true;
     let href = "";
     linkCardFile({ name: shopName, ...saved }, shape, `card-${slug}.jpg`).then((file) => {

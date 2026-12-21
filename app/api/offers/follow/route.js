@@ -3,7 +3,7 @@ import { bad, readJson } from "@/lib/http";
 import { bumpLink } from "@/lib/linkStats";
 import { offersLive } from "@/lib/offers";
 import { isPushServiceUrl } from "@/lib/pushHosts";
-import { getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
+import { getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
 import Follower from "@/models/Follower";
 import Shop from "@/models/Shop";
 
@@ -30,7 +30,7 @@ async function shopFor(slug) {
 }
 
 export async function POST(req) {
-  const rl = await rateLimit(`follow:${hashIp(getClientIp(req))}`, { limit: 30, windowMs: 10 * MINUTE });
+  const rl = await rateLimit(`follow:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 30, windowMs: 10 * MINUTE });
   if (!rl.ok) return tooMany(rl.retryAfter);
   const { slug, subscription, device, from } = await readJson(req);
   const sub = validSubscription(subscription);

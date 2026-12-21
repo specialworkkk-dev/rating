@@ -6,6 +6,7 @@ import { BRAND } from "@/lib/brand";
 import { offersLive } from "@/lib/offers";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { tr } from "@/lib/ownerLang";
+import LangSwitch from "@/components/LangSwitch";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 
 export const metadata = { title: `Poster maker · ${BRAND.name}` };
@@ -27,7 +28,8 @@ export default async function PostersPage() {
       </main>
     );
   }
-  const t = tr(await getOwnerLang());
+  const lang = await getOwnerLang();
+  const t = tr(lang);
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
       <div className="flex flex-wrap items-center gap-3">
@@ -49,7 +51,9 @@ export default async function PostersPage() {
         followQr={offersLive(shop)}
         title={t.tPoster}
         openLabel={t.makePoster}
+        words={{ intro: t.pmIntro, what: t.pmWhat, whatEx: t.pmWhatEx, till: t.pmTill, code: t.pmCode, note: t.pmNote }}
       />
+      <LangSwitch lang={lang} label={t.language} />
     </main>
   );
 }

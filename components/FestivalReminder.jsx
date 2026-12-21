@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 /** Owner dashboard: "🪔 Diwali is in 5 days. Send your customers an offer?" (hide per festival). */
-export default function FestivalReminder({ festival, offersOn }) {
+export default function FestivalReminder({ festival, offersOn, dismissed = false }) {
   const key = `rb_fest_${festival.date}`;
-  const [hidden, setHidden] = useState(true);
+  // The page already knows (from a cookie) whether this was dismissed, so the banner is drawn, or not, from the first paint.
+  const [hidden, setHidden] = useState(dismissed);
 
+  // Dismissed before this cookie existed (saved in the phone's storage): hide it once and move the mark to the cookie.
   useEffect(() => {
     try {
-      setHidden(Boolean(localStorage.getItem(key)));
-    } catch {
-      setHidden(false);
-    }
+      if (localStorage.getItem(key)) {
+        document.cookie = `${key}=1; max-age=${60 * 60 * 24 * 60}; path=/app; samesite=lax`;
+        setHidden(true);
+      }
+    } catch {}
   }, [key]);
 
   if (hidden) return null;
@@ -43,9 +46,7 @@ export default function FestivalReminder({ festival, offersOn }) {
         <button
           type="button"
           onClick={() => {
-            try {
-              localStorage.setItem(key, "1");
-            } catch {}
+            document.cookie = `${key}=1; max-age=${60 * 60 * 24 * 60}; path=/app; samesite=lax`;
             setHidden(true);
           }}
           className="rounded-xl px-4 py-2.5 text-sm font-medium text-stone-600 ring-1 ring-amber-200 hover:bg-white/70"

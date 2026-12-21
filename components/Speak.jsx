@@ -8,7 +8,7 @@ import { speechLang } from "@/lib/ownerLang";
  * anywhere). Hidden when the phone has no voice for that language.
  */
 export default function Speak({ text, lang = "en", label = "Listen", className = "" }) {
-  const [ok, setOk] = useState(false);
+  const [ok, setOk] = useState(null); // null = not checked yet: the button holds its place, invisible, so nothing jumps
   const [on, setOn] = useState(false);
   const code = speechLang(lang);
 
@@ -27,7 +27,15 @@ export default function Speak({ text, lang = "en", label = "Listen", className =
     };
   }, [code]);
 
-  if (!ok) return null;
+  if (ok === false) return null;
+  if (ok === null) {
+    return (
+      <span aria-hidden="true" className={`invisible inline-flex items-center gap-2 rounded-full px-4 py-2 text-base font-semibold ring-1 ring-transparent ${className}`}>
+        <span>🔊</span>
+        {label}
+      </span>
+    );
+  }
 
   function toggle() {
     const s = window.speechSynthesis;

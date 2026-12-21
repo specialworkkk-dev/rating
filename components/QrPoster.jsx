@@ -19,11 +19,13 @@ const SIZES = [
 export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
   const [size, setSize] = useState("a5");
   const [design, setDesign] = useState(""); // "" = the classic poster, else an Indian design id
+  const [ready, setReady] = useState(false); // the saved design is known: only then is the preview picture asked for
   useEffect(() => {
     try {
       const saved = localStorage.getItem("rb_poster_design");
       if (saved && INDIAN_DESIGNS.some((d) => d.id === saved)) setDesign(saved);
     } catch {}
+    setReady(true);
   }, []);
   function pickDesign(id) {
     setDesign(id);
@@ -47,7 +49,7 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
       if (img.naturalWidth > 0) setLoaded(true);
       else setFailed(true);
     }
-  }, [previewSrc]);
+  }, [previewSrc, ready]);
   const nfcUrl = `${ratingUrl}?src=nfc`;
   const v = encodeURIComponent(version);
   const [busy, setBusy] = useState(null); // which download is being prepared
@@ -121,7 +123,7 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
   );
 
   return (
-    <section id="poster" className={`${card} scroll-mt-20`}>
+    <section id="poster" className={`${card} scroll-mt-32`}>
       <h2 className="font-semibold">QR poster</h2>
       <p className="mt-1 text-sm text-muted">
         Print it and put it where customers pay. Scanning opens your rating page.
@@ -129,7 +131,7 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
 
       <div className="mt-4 flex flex-col gap-5 sm:flex-row">
         <div className="relative mx-auto aspect-[1/1.414] w-48 shrink-0 overflow-hidden rounded-lg bg-stone-100 ring-1 ring-stone-200 sm:mx-0 sm:w-56">
-          {!failed && (
+          {ready && !failed && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               ref={imgRef}

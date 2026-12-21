@@ -76,8 +76,9 @@ export default function InstallBanner() {
   if (!mode) return null;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-3 pr-4 shadow-sm ring-1 ring-stone-200 sm:flex-nowrap">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-auto mx-auto max-w-5xl">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-3 pr-4 shadow-xl ring-1 ring-stone-300 sm:flex-nowrap">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icons/icon-192.png" alt="" className="size-11 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1 basis-48">
@@ -101,6 +102,7 @@ export default function InstallBanner() {
             Not now
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { connectDB } from "@/lib/db";
 import { rememberDevice, resolveDeviceId } from "@/lib/deviceId";
 import { readJson } from "@/lib/http";
-import { firstExceeded, getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
+import { firstExceeded, getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
 import { isShopActive } from "@/lib/shop";
 import { bumpPeriods, bumpTotals } from "@/lib/totals";
 import { isOwnerOfShop } from "@/lib/viewer";
@@ -19,7 +19,7 @@ export async function POST(req) {
   const body = await readJson(req);
   if (typeof body.slug !== "string" || !body.slug) return Response.json({ ok: false }, { status: 400 });
 
-  const ipHash = hashIp(getClientIp(req));
+  const ipHash = hashIp(ipGroup(getClientIp(req)));
   const blocked = await firstExceeded([[`direct:net:${ipHash}`, { limit: 60, windowMs: 10 * MINUTE }]]);
   if (blocked) return tooMany(blocked.retryAfter);
 

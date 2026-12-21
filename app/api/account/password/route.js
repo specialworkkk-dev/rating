@@ -24,6 +24,8 @@ export async function POST(req) {
   const min = me.role === "admin" ? MIN_ADMIN_PASSWORD : MIN_PASSWORD;
   if (typeof next !== "string" || next.length < min) return bad(`The new password must be at least ${min} characters`);
   if (next.length > 200) return bad("That password is too long");
+  // bcrypt only reads the first 72 bytes, so a longer one would be silently cut (a Hindi or Gujarati letter is 3 bytes).
+  if (Buffer.byteLength(next) > 72) return bad("That password is too long. Please use 72 bytes or fewer (about 24 letters if you type in Hindi or Gujarati).");
   if (next === current) return bad("The new password must be different from the current one");
   if (next.toLowerCase().includes(me.email.split("@")[0].toLowerCase()) && me.email.split("@")[0].length >= 4) {
     return bad("Don’t use your email name in the password");

@@ -1,12 +1,12 @@
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
 import { bumpLink, cleanSource } from "@/lib/linkStats";
-import { getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
+import { getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
 import Shop from "@/models/Shop";
 
 /** Someone opened a shop's offers page from an Instagram / Facebook / WhatsApp link: count it (once per visit). */
 export async function POST(req) {
-  const rl = await rateLimit(`linkvisit:${hashIp(getClientIp(req))}`, { limit: 60, windowMs: 10 * MINUTE });
+  const rl = await rateLimit(`linkvisit:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 60, windowMs: 10 * MINUTE });
   if (!rl.ok) return tooMany(rl.retryAfter);
   const { slug, from } = await readJson(req);
   const source = cleanSource(from);

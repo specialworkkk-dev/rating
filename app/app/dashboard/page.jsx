@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import DashboardHero from "@/components/DashboardHero";
 import OwnerActions from "@/components/OwnerActions";
@@ -82,6 +83,7 @@ export default async function DashboardPage({ searchParams }) {
   // Every 2 months: suggest deleting feedback older than 2 months (never automatic).
   const oldFeedback = hasAgreedToTerms(shop, termsVersion) ? oldFeedbackCount : 0;
   const festival = paused ? null : upcomingFestival(istDayKey(new Date()));
+  const festivalDismissed = festival ? Boolean((await cookies()).get(`rb_fest_${festival.date}`)) : false;
   const ratingUrl = `${base}/r/${shop.slug}`;
   const until = shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil;
   const daysLeft = until ? Math.max(0, Math.ceil((new Date(until) - Date.now()) / 86400000)) : null;
@@ -105,7 +107,7 @@ export default async function DashboardPage({ searchParams }) {
       <main className="mx-auto max-w-5xl space-y-5 px-4 py-6">
         {oldFeedback > 0 && <FeedbackReminder count={oldFeedback} />}
         <SpikeWarning spike={spike} />
-        {festival && <FestivalReminder festival={festival} offersOn={Boolean(shop.offersEnabled)} />}
+        {festival && <FestivalReminder festival={festival} offersOn={Boolean(shop.offersEnabled)} dismissed={festivalDismissed} />}
 
         <OwnerActions
           lang={lang}
@@ -141,7 +143,7 @@ export default async function DashboardPage({ searchParams }) {
 
 
         {hold.active && hasAgreedToTerms(shop, termsVersion) && <OwnerWalletCard initial={walletState(shop, hold)} symbol={TOKEN_SYMBOL} />}
-        <div id="qr" className="scroll-mt-20" />
+        <div id="qr" className="scroll-mt-32" />
         <QrPoster
           endpoint="/api/dashboard/qr"
           ratingUrl={ratingUrl}

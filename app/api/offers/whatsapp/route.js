@@ -3,13 +3,13 @@ import { bad, readJson } from "@/lib/http";
 import { bumpLink } from "@/lib/linkStats";
 import { consentText, offersLive } from "@/lib/offers";
 import { cleanPhone, isIndianMobile } from "@/lib/phone";
-import { getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
+import { getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
 import Shop from "@/models/Shop";
 import WhatsAppOptIn from "@/models/WhatsAppOptIn";
 
 /** A customer asks to get a shop's offers on WhatsApp (sent by the shop itself). */
 export async function POST(req) {
-  const rl = await rateLimit(`waopt:${hashIp(getClientIp(req))}`, { limit: 10, windowMs: 10 * MINUTE });
+  const rl = await rateLimit(`waopt:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 10, windowMs: 10 * MINUTE });
   if (!rl.ok) return tooMany(rl.retryAfter);
   const { slug, phone, name, consent, from } = await readJson(req);
   if (consent !== true) return bad("Please tick the box to agree");

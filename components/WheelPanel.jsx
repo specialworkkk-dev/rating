@@ -35,8 +35,10 @@ export default function WheelPanel({ wheels, shopName = "Your shop", wheelUrl = 
 
   async function toggle(id, enabled) {
     setBusy(true);
-    await fetch(`/api/dashboard/wheel/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }).catch(() => null);
+    setError("");
+    const res = await fetch(`/api/dashboard/wheel/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }).catch(() => null);
     setBusy(false);
+    if (!res?.ok) return setError("Couldn’t change the wheel. Please check your internet and try again.");
     router.refresh();
   }
 

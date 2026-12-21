@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { connectDB } from "@/lib/db";
 import { rememberDevice, resolveDeviceId } from "@/lib/deviceId";
 import { bad, readJson } from "@/lib/http";
-import { firstExceeded, getClientIp, hashIp, HOUR, MINUTE, tooMany } from "@/lib/rateLimit";
+import { firstExceeded, getClientIp, hashIp, ipGroup, HOUR, MINUTE, tooMany } from "@/lib/rateLimit";
 import { googleReviewUrl, HAPPY_MIN_STARS, isShopActive } from "@/lib/shop";
 import { bumpPeriods, bumpTotals, moodOf } from "@/lib/totals";
 import { isOwnerOfShop } from "@/lib/viewer";
@@ -84,7 +84,7 @@ export async function POST(req) {
 
   const jar = await cookies();
   const deviceId = resolveDeviceId(jar, body.deviceId);
-  const ipHash = hashIp(getClientIp(req));
+  const ipHash = hashIp(ipGroup(getClientIp(req)));
 
   // Limits are generous per network because a whole café can share one WiFi.
   const blocked = await firstExceeded([

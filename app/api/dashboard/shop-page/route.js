@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
 import { requireApiRole } from "@/lib/session";
+import { clearShopCache } from "@/lib/shopCache";
 import { cleanShopPage, refreshShopPage } from "@/lib/shopPage";
 import Shop from "@/models/Shop";
 import ShopPage from "@/models/ShopPage";
@@ -16,5 +17,6 @@ export async function PUT(req) {
   const data = cleanShopPage(await readJson(req));
   await ShopPage.updateOne({ shopId: shop._id }, { $set: data }, { upsert: true });
   refreshShopPage(shop.slug);
+  clearShopCache(shop.slug); // the link card checks whether the page is published
   return Response.json({ ok: true, page: data });
 }

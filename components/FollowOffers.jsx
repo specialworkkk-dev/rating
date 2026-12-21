@@ -64,9 +64,26 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
     setEnv(d);
     setShowWhatsApp(d.iosNeedsHomeScreen || !d.push);
     if (d.blocked) setHelp("blocked");
+    // "Following" only while this phone really still has its subscription (it can be removed after an unsubscribe or a clean-up).
+    let alive = true;
     try {
-      if (localStorage.getItem(key) && d.push && Notification.permission === "granted") setFollowing(true);
+      if (localStorage.getItem(key) && d.push && Notification.permission === "granted") {
+        setFollowing(true);
+        currentSubscription()
+          .then((sub) => {
+            if (alive && !sub) {
+              setFollowing(false);
+              try {
+                localStorage.removeItem(key);
+              } catch {}
+            }
+          })
+          .catch(() => {});
+      }
     } catch {}
+    return () => {
+      alive = false;
+    };
   }, [key]);
 
   async function follow() {

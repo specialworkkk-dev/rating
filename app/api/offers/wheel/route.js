@@ -1,6 +1,6 @@
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
-import { getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
+import { getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
 import { activeWheelOffer, identify, spinView, spinWheel, wheelLive } from "@/lib/wheel";
 import Shop from "@/models/Shop";
 import WheelSpin from "@/models/WheelSpin";
@@ -31,7 +31,7 @@ export async function GET(req) {
 
 /** Body: { slug, endpoint?, phone?, spin: boolean }. Without spin it only returns an earlier result. */
 export async function POST(req) {
-  const rl = await rateLimit(`wheel:${hashIp(getClientIp(req))}`, { limit: 30, windowMs: 10 * MINUTE });
+  const rl = await rateLimit(`wheel:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 30, windowMs: 10 * MINUTE });
   if (!rl.ok) return tooMany(rl.retryAfter);
   const { slug, endpoint, phone, spin } = await readJson(req);
   const shop = await liveShop(slug);
