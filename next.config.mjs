@@ -54,9 +54,23 @@ const nextConfig = {
           { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
         ],
       },
+      // The last matching rule wins for a header, so these come after the site-wide one. Only the pages that ask for the phone's
+      // location may use it: finding nearby shops, and a shop setting its own location.
       {
-        // Phones must always fetch the latest service workers (owner app and customer offers).
-        source: "/:file(sw|offers-sw).js",
+        source: "/nearby",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
+      },
+      {
+        source: "/deals/:slug",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
+      },
+      {
+        source: "/app/dashboard/deals",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
+      },
+      {
+        // Phones must always fetch the latest service workers (owner app, customer offers and the Nearby Deals app).
+        source: "/:file(sw|offers-sw|nearby-sw|deals-sw).js",
         headers: [
           { key: "Content-Type", value: "application/javascript; charset=utf-8" },
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
@@ -64,7 +78,7 @@ const nextConfig = {
         ],
       },
       {
-        source: "/manifest.webmanifest",
+        source: "/:file(manifest|nearby).webmanifest",
         headers: [{ key: "Content-Type", value: "application/manifest+json" }],
       },
     ];

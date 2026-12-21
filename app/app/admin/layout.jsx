@@ -13,6 +13,7 @@ export default async function AdminLayout({ children }) {
       <PwaRegister />
       <AppHeader title="Admin" user={user} links={[
           { href: "/app/admin", label: "Shops", activeFor: ["/app/admin/shops"], exact: true },
+          { href: "/app/admin/deals", label: "Deals" },
           { href: "/app/admin/services", label: "Services" },
           { href: "/app/admin/token", label: "Token" },
           { href: "/app/admin/coin", label: "Coin" },

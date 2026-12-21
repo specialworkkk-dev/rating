@@ -49,6 +49,10 @@ const ShopSchema = new mongoose.Schema(
     wheelPrice: { type: Number, default: 99, min: 0, max: 1_000_000 },
     packs: { type: [String], default: [] }, // template packs the shop has
     packsPrice: { type: Number, min: 0, max: 1_000_000 }, // the admin's own monthly figure for the packs (else list prices)
+    // "Nearby Deals": how many products on discount this shop may list (the admin decides; 0 = not allowed),
+    // and where the shop is, so customers can find the nearest ones.
+    dealsLimit: { type: Number, default: 0, min: 0, max: 50 },
+    dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 } },
     // Admin switch: banners made in the offer editor leave out the small "Made with Review Booster" line.
     hideBannerBrand: { type: Boolean, default: false },
     offersPrice: { type: Number, default: 199, min: 0, max: 1_000_000 },

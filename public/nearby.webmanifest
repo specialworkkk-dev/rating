@@ -1,0 +1,19 @@
+{
+  "id": "/nearby",
+  "name": "Nearby Deals",
+  "short_name": "Nearby Deals",
+  "description": "See which shops near you have products on discount today.",
+  "start_url": "/nearby?source=app",
+  "scope": "/nearby",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "en-IN",
+  "categories": ["shopping"],
+  "background_color": "#f5f5f4",
+  "theme_color": "#0369a1",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

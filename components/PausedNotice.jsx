@@ -17,8 +17,8 @@ const COPY = {
 };
 
 /** Owner dashboard state when the shop is paused, its trial ended, or payment is due. */
-export default function PausedNotice({ reason, shopName, endedAt }) {
-  const copy = COPY[reason] || COPY.paused;
+export default function PausedNotice({ reason, shopName, endedAt, deals = false }) {
+  const copy = deals ? { ...(COPY[reason] || COPY.paused), body: "Your products aren’t shown to customers right now." } : COPY[reason] || COPY.paused;
   return (
     <section className="mx-auto flex max-w-lg flex-col items-center rounded-3xl bg-white px-6 py-12 text-center shadow-sm ring-1 ring-stone-200">
       <UnavailableIcon tone="red" />
@@ -30,11 +30,13 @@ export default function PausedNotice({ reason, shopName, endedAt }) {
       </p>
       <ul className="mt-6 w-full space-y-2 rounded-2xl bg-stone-50 p-4 text-left text-sm">
         <li className="flex gap-2">
-          <span className="text-emerald-600">✓</span> Your ratings, complaints and settings are safe. Nothing is deleted.
+          <span className="text-emerald-600">✓</span> {deals ? "Your products and settings are safe. Nothing is deleted." : "Your ratings, complaints and settings are safe. Nothing is deleted."}
         </li>
-        <li className="flex gap-2">
-          <span className="text-emerald-600">✓</span> Your QR posters keep working as soon as the account is active again.
-        </li>
+        {!deals && (
+          <li className="flex gap-2">
+            <span className="text-emerald-600">✓</span> Your QR posters keep working as soon as the account is active again.
+          </li>
+        )}
       </ul>
       <p className="mt-6 text-sm text-muted">To continue, please contact your account manager.</p>
     </section>

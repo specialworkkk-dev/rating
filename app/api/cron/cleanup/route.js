@@ -7,6 +7,7 @@ import { refreshAllDiscounts } from "@/lib/holdDiscount";
 import { deleteUnusedOfferPhotos } from "@/lib/imageStore";
 import { istDay } from "@/lib/linkStats";
 import LinkStat from "@/models/LinkStat";
+import Deal from "@/models/Deal";
 import Offer from "@/models/Offer";
 
 // Runs once a day from Vercel Cron (see vercel.json). Deletes raw records
@@ -55,6 +56,15 @@ export async function GET(req) {
     photos = { error: String(err?.message || err).slice(0, 200) };
   }
   console.log("[offer-photos]", JSON.stringify(photos));
+  // Nearby Deals product photos whose product is gone (removed, or deleted a month after it ended).
+  let dealPhotos;
+  try {
+    const used = await Deal.distinct("imageUrl", { imageUrl: { $exists: true } });
+    dealPhotos = await deleteUnusedOfferPhotos(new Set(used), 24 * 3_600_000, "deals/");
+  } catch (err) {
+    dealPhotos = { error: String(err?.message || err).slice(0, 200) };
+  }
+  console.log("[deal-photos]", JSON.stringify(dealPhotos));
   // Instagram / Facebook link counters older than about 13 months.
   let linkStats;
   try {
@@ -63,5 +73,5 @@ export async function GET(req) {
     linkStats = { error: String(err?.message || err).slice(0, 200) };
   }
   console.log("[link-stats]", JSON.stringify(linkStats));
-  return Response.json({ ...result, tokenBurn, holdDiscount, photos, linkStats });
+  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, linkStats });
 }

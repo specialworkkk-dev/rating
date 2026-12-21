@@ -1,0 +1,20 @@
+import { getNearby } from "@/lib/deals";
+import { bad } from "@/lib/http";
+import { getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
+
+/**
+ * Shops with discounted products. The app calls it with no position, so one shared answer serves everyone
+ * and the customer's position stays on their phone. (lat, lng and q are still accepted for other callers.)
+ */
+export async function GET(req) {
+  const rl = await rateLimit(`nearby:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 90, windowMs: MINUTE });
+  if (!rl.ok) return tooMany(rl.retryAfter);
+  const sp = new URL(req.url).searchParams;
+  const has = sp.get("lat") != null && sp.get("lng") != null && sp.get("lat") !== "" && sp.get("lng") !== "";
+  const lat = has ? Number(sp.get("lat")) : null;
+  const lng = has ? Number(sp.get("lng")) : null;
+  if (has && (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)) return bad("That position isn’t valid");
+  const q = (sp.get("q") || "").slice(0, 60);
+  const shops = await getNearby({ lat, lng, q });
+  return Response.json({ shops }, { headers: { "Cache-Control": "public, max-age=20, s-maxage=30, stale-while-revalidate=30" } });
+}

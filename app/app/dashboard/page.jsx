@@ -114,6 +114,7 @@ export default async function DashboardPage({ searchParams }) {
           offers={Boolean(shop.offersEnabled)}
           shopPage={Boolean(shop.shopPageEnabled)}
           wheel={Boolean(shop.offersEnabled && shop.wheelEnabled)}
+          deals={shop.dealsLimit > 0}
           unread={stats.unreadFeedback}
           nextStep={!everRated ? "qr" : !sentAny ? "offer" : null}
         />

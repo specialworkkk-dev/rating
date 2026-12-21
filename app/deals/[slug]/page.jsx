@@ -1,0 +1,55 @@
+import { notFound, redirect } from "next/navigation";
+import DealsLogin from "@/components/DealsLogin";
+import DealsScreen from "@/components/DealsScreen";
+import DealsSignOut from "@/components/DealsSignOut";
+import LangSwitch from "@/components/LangSwitch";
+import PausedNotice from "@/components/PausedNotice";
+import { connectDB } from "@/lib/db";
+import { shopFromAccessCookie, validSlug } from "@/lib/dealsAccess";
+import { tr } from "@/lib/ownerLang";
+import { getOwnerLang } from "@/lib/ownerLangServer";
+import { pauseReason } from "@/lib/shop";
+import DealsAccess from "@/models/DealsAccess";
+import Shop from "@/models/Shop";
+
+export const dynamic = "force-dynamic";
+
+/** A shop's password link: one text box, then only the products page. Nothing else of the app is reachable from here. */
+export default async function DealsLinkPage({ params }) {
+  const { slug } = await params;
+  if (slug !== slug.toLowerCase() && validSlug(slug.toLowerCase())) redirect(`/deals/${slug.toLowerCase()}`); // a link typed in capitals
+  if (!validSlug(slug)) notFound();
+  await connectDB();
+  const lang = await getOwnerLang();
+  const t = tr(lang);
+  const words = Object.fromEntries(Object.entries(t).filter(([k]) => k.startsWith("dl")));
+
+  const shop = await shopFromAccessCookie(slug);
+  if (!shop) {
+    const found = await Shop.findOne({ slug }).select("_id name").lean();
+    const access = found ? await DealsAccess.findById(found._id).select("on").lean() : null;
+    if (!access?.on) notFound(); // a shop without this link looks like any other missing page
+    return (
+      <main className="grid min-h-dvh place-items-center px-4 py-10">
+        <div className="w-full space-y-5">
+          <DealsLogin slug={slug} shopName={found.name} w={words} />
+          <div className="mx-auto max-w-sm">
+            <LangSwitch lang={lang} label={t.language} />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const paused = pauseReason(shop);
+  return (
+    <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
+      <div className="flex items-center gap-3">
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">🏷️ {shop.name}</h1>
+        <DealsSignOut slug={slug} label={t.dlSignOut} />
+      </div>
+      {paused ? <PausedNotice reason={paused} shopName={shop.name} endedAt={shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil} deals /> : <DealsScreen shop={shop} lang={lang} slug={slug} />}
+      <LangSwitch lang={lang} label={t.language} />
+    </main>
+  );
+}

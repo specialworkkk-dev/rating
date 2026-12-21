@@ -1,0 +1,314 @@
+"use client";
+
+import { useState } from "react";
+import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
+
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error("That file isn’t a photo we can read"));
+      i.src = url;
+    });
+    const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+const fill = (text, vars) => Object.entries(vars).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, v), text);
+const mapUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
+const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
+const endFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+
+function Msg({ m }) {
+  if (!m) return null;
+  return (
+    <p role={m.type === "error" ? "alert" : "status"} className={`rounded-xl px-3 py-2 text-sm ${m.type === "error" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>
+      {m.text}
+    </p>
+  );
+}
+
+/** Location setup, "x of N used", the add-a-product form and the list. */
+export default function DealsManager({ limit, initialDeals, initialLocation, canUploadPhoto, defaultEnds, minEnds, maxEnds, w, slug = null }) {
+  // Through a shop's password link the calls carry the shop's link name instead of an owner login.
+  const hx = slug ? { "x-deals-slug": slug } : {};
+  const jsonH = { "Content-Type": "application/json", ...hx };
+  // A password changed or switched off by the admin while the page is open: start from the password box again.
+  const api = async (url, opts = {}) => {
+    const res = await fetch(url, opts);
+    if (res.status === 401 && slug) location.reload();
+    return res;
+  };
+  const [deals, setDeals] = useState(initialDeals);
+  const [loc, setLoc] = useState(initialLocation);
+  const [editingLoc, setEditingLoc] = useState(!initialLocation);
+  const [locDraft, setLocDraft] = useState(initialLocation || { lat: "", lng: "", area: "", address: "" });
+  const [locMsg, setLocMsg] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [rough, setRough] = useState(false); // the phone could only place the shop roughly
+  const [savingLoc, setSavingLoc] = useState(false);
+
+  const blank = { name: "", oldPrice: "", newPrice: "", percent: "", endsOn: defaultEnds };
+  const [f, setF] = useState(blank);
+  const [photo, setPhoto] = useState(null); // { url, preview }
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [removing, setRemoving] = useState(null);
+
+  const used = deals.length;
+  const full = used >= limit;
+
+  function useMyLocation() {
+    setLocMsg(null);
+    if (!navigator.geolocation) return setLocMsg({ type: "error", text: w.dlNoGeo });
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocDraft((d) => ({ ...d, lat: Math.round(p.coords.latitude * 1e5) / 1e5, lng: Math.round(p.coords.longitude * 1e5) / 1e5 }));
+        setLocating(false);
+        setRough(p.coords.accuracy > 300);
+        // A phone indoors, or a computer, can be a kilometre off: say so, so the shop isn't put in the wrong street.
+        setLocMsg(p.coords.accuracy > 300 ? { type: "error", text: fill(w.dlRough, { m: Math.round(p.coords.accuracy / 50) * 50 }) } : { type: "ok", text: w.dlGot });
+      },
+      (err) => {
+        setLocating(false);
+        setLocMsg({ type: "error", text: err.code === 1 ? w.dlBlocked : w.dlFail });
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
+  async function saveLocation(e) {
+    e.preventDefault();
+    setSavingLoc(true);
+    setLocMsg(null);
+    try {
+      const res = await api("/api/dashboard/deals/location", { method: "PUT", headers: jsonH, body: JSON.stringify(locDraft) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      setLoc(json.location);
+      setLocDraft(json.location);
+      setEditingLoc(false);
+      setLocMsg({ type: "ok", text: w.dlSavedLoc });
+    } catch (err) {
+      setLocMsg({ type: "error", text: err.message });
+    } finally {
+      setSavingLoc(false);
+    }
+  }
+
+  async function discardPhoto(p) {
+    if (!p?.url) return;
+    api("/api/dashboard/deals/image", { method: "DELETE", headers: jsonH, body: JSON.stringify({ url: p.url }) }).catch(() => {});
+  }
+
+  async function pickPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setMsg(null);
+    setUploading(true);
+    try {
+      const small = await shrinkPhoto(file);
+      const body = new FormData();
+      body.append("file", new File([small], "product.jpg", { type: "image/jpeg" }));
+      const res = await api("/api/dashboard/deals/image", { method: "POST", headers: hx, body });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t upload the photo");
+      discardPhoto(photo);
+      setPhoto({ url: json.url });
+    } catch (err) {
+      setMsg({ type: "error", text: err.message });
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function add(e) {
+    e.preventDefault();
+    setSaving(true);
+    setMsg(null);
+    try {
+      const res = await api("/api/dashboard/deals", { method: "POST", headers: jsonH, body: JSON.stringify({ ...f, imageUrl: photo?.url || null }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t add the product");
+      setDeals((d) => [json.deal, ...d]);
+      setF(blank);
+      setPhoto(null);
+      setMsg({ type: "ok", text: w.dlAdded });
+    } catch (err) {
+      setMsg({ type: "error", text: err.message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove(d) {
+    if (!window.confirm(fill(w.dlConfirmRm, { name: d.name }))) return;
+    setRemoving(d.id);
+    setMsg(null);
+    try {
+      const res = await api(`/api/dashboard/deals/${d.id}`, { method: "DELETE", headers: hx });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t remove it");
+      setDeals((all) => all.filter((x) => x.id !== d.id));
+    } catch (err) {
+      setMsg({ type: "error", text: err.message });
+    } finally {
+      setRemoving(null);
+    }
+  }
+
+  const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
+
+  return (
+    <div className="space-y-5">
+      <section className={`${card} space-y-3`}>
+        <h2 className="text-lg font-bold">{w.dlWhere}</h2>
+        {loc && !editingLoc ? (
+          <>
+            <p className="text-sm text-stone-700">
+              📍 <b>{loc.area}</b>
+              {loc.address ? <span className="text-muted"> · {loc.address}</span> : null}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setEditingLoc(true)} className={btnSecondary}>
+                {w.dlChangeLoc}
+              </button>
+              <a href={mapUrl(loc)} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+                🗺 {w.dlCheckMap}
+              </a>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={saveLocation} className="space-y-3">
+            <p className="text-sm text-muted">{w.dlStand}</p>
+            <button type="button" onClick={useMyLocation} disabled={locating} className="w-full rounded-2xl bg-sky-600 py-3.5 text-base font-bold text-white disabled:opacity-60">
+              {locating ? w.dlFinding : w.dlUseLoc}
+            </button>
+            {Number.isFinite(Number(locDraft.lat)) && locDraft.lat !== "" && !rough && <p className="text-xs text-emerald-700">{w.dlFound}</p>}
+            <label className="block text-sm font-medium">
+              {w.dlArea}
+              <input className={`${inputClass} mt-1`} value={locDraft.area} onChange={(e) => setLocDraft((d) => ({ ...d, area: e.target.value }))} maxLength={60} placeholder={w.dlAreaEx} />
+            </label>
+            <label className="block text-sm font-medium">
+              {w.dlAddress}
+              <input className={`${inputClass} mt-1`} value={locDraft.address} onChange={(e) => setLocDraft((d) => ({ ...d, address: e.target.value }))} maxLength={160} placeholder={w.dlAddressEx} />
+            </label>
+            <div className="flex gap-2">
+              <button disabled={savingLoc || locDraft.lat === ""} className={btnPrimary}>
+                {savingLoc ? w.dlSaving : w.dlSaveLoc}
+              </button>
+              {loc && (
+                <button type="button" onClick={() => { setEditingLoc(false); setLocDraft(loc); setLocMsg(null); }} className={btnSecondary}>
+                  {w.cancel}
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+        <Msg m={locMsg} />
+      </section>
+
+      <section className={`${card} space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">{w.dlAdd}</h2>
+          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${full ? "bg-amber-100 text-amber-900" : "bg-emerald-50 text-emerald-800"}`}>
+            {fill(w.dlUsed, { a: used, b: limit })}
+          </span>
+        </div>
+        {!loc ? (
+          <p className="text-sm text-muted">{w.dlLocFirst}</p>
+        ) : full ? (
+          <p className="text-sm text-amber-800">{fill(w.dlFull, { n: limit })}</p>
+        ) : (
+          <form onSubmit={add} className="space-y-3">
+            <div className="flex items-center gap-3">
+              {photo?.url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo.url} alt="Product" className="size-24 rounded-2xl object-cover ring-1 ring-stone-200" />
+              ) : (
+                <div className="grid size-24 place-items-center rounded-2xl bg-stone-100 text-3xl text-stone-400" aria-hidden="true">📷</div>
+              )}
+              {canUploadPhoto ? (
+                <label className={`${btnSecondary} cursor-pointer focus-within:ring-2 focus-within:ring-brand-500`}>
+                  {uploading ? w.dlUploading : photo ? w.dlChangePhoto : w.dlAddPhoto}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickPhoto} disabled={uploading} className="sr-only" aria-label="Product photo" />
+                </label>
+              ) : (
+                <p className="text-sm text-muted">{w.dlNoPhotos}</p>
+              )}
+            </div>
+            <label className="block text-sm font-medium">
+              {w.dlName}
+              <input className={`${inputClass} mt-1`} value={f.name} onChange={set("name")} maxLength={60} placeholder={w.dlNameEx} required />
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <label className="block text-sm font-medium">
+                {w.dlOld}
+                <input className={`${inputClass} mt-1`} inputMode="decimal" value={f.oldPrice} onChange={set("oldPrice")} placeholder="1000" />
+              </label>
+              <label className="block text-sm font-medium">
+                {w.dlNew}
+                <input className={`${inputClass} mt-1`} inputMode="decimal" value={f.newPrice} onChange={set("newPrice")} placeholder="700" />
+              </label>
+              <label className="block text-sm font-medium">
+                {w.dlPct}
+                <input className={`${inputClass} mt-1`} inputMode="numeric" value={f.percent} onChange={set("percent")} placeholder="30" />
+              </label>
+            </div>
+            <p className="text-xs text-muted">{w.dlPriceHint}</p>
+            <label className="block text-sm font-medium">
+              {w.dlUntil}
+              <input type="date" className={`${inputClass} mt-1`} value={f.endsOn} min={minEnds} max={maxEnds} onChange={set("endsOn")} required />
+            </label>
+            <button disabled={saving || uploading} className="w-full rounded-2xl bg-ink py-3.5 text-base font-bold text-white disabled:opacity-60">
+              {saving ? w.dlAdding : w.dlAddBtn}
+            </button>
+          </form>
+        )}
+        <Msg m={msg} />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold">{w.dlYours}</h2>
+        {deals.length === 0 ? (
+          <p className="rounded-2xl bg-stone-100 px-4 py-6 text-center text-sm text-muted">{w.dlNone}</p>
+        ) : (
+          <ul className="space-y-3">
+            {deals.map((d) => (
+              <li key={d.id} className={`${card} flex gap-3 !p-3`}>
+                {d.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={d.imageUrl} alt="" className="size-20 shrink-0 rounded-xl object-cover" />
+                ) : (
+                  <div className="grid size-20 shrink-0 place-items-center rounded-xl bg-stone-100 text-2xl" aria-hidden="true">🏷️</div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{d.name}</p>
+                  <p className="text-sm">
+                    {d.newPrice != null && <b>{inr(d.newPrice)}</b>} {d.oldPrice != null && <s className="text-muted">{inr(d.oldPrice)}</s>} {d.percent != null && <span className="font-semibold text-emerald-700">{fill(w.dlOff, { n: d.percent })}</span>}
+                  </p>
+                  <p className="text-xs text-muted">{fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })}</p>
+                  {d.hidden && <p className="mt-1 text-xs font-medium text-amber-800">{w.dlHidden}</p>}
+                </div>
+                <button type="button" onClick={() => remove(d)} disabled={removing === d.id} className="self-start rounded-lg px-2 py-1 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60" aria-label={`${w.dlRemove} ${d.name}`}>
+                  {w.dlRemove}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

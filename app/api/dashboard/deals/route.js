@@ -1,0 +1,44 @@
+import { connectDB } from "@/lib/db";
+import { ownerDeal } from "@/lib/deals";
+import { cleanDeal } from "@/lib/dealsCore";
+import { bad, readJson } from "@/lib/http";
+import { isShopOfferImage } from "@/lib/imageStore";
+import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
+import { requireShopOwner } from "@/lib/dealsAccess";
+import Deal from "@/models/Deal";
+import Shop from "@/models/Shop";
+
+const HARD_CAP = 200; // old (ended) products are cleaned up automatically; this only stops runaway scripts
+
+/** The owner adds a product on discount. Body: { name, oldPrice?, newPrice?, percent?, endsOn, imageUrl }. */
+export async function POST(req) {
+  const { user, error } = await requireShopOwner();
+  if (error) return error;
+  await connectDB();
+  const shop = await Shop.findById(user.shopId).select("_id dealsLimit dealsLocation").lean();
+  if (!shop) return bad("Shop not found", 404);
+  if (!(shop.dealsLimit > 0)) return bad("Products on discount aren’t switched on for your shop", 403);
+  if (!Number.isFinite(shop.dealsLocation?.lat)) return bad("Set your shop location first, so customers nearby can find you");
+  const rl = await rateLimit(`dealadd:${shop._id}`, { limit: 60, windowMs: HOUR });
+  if (!rl.ok) return tooMany(rl.retryAfter);
+
+  const body = await readJson(req);
+  const c = cleanDeal(body);
+  if (c.error) return bad(c.error);
+  const imageUrl = typeof body.imageUrl === "string" && body.imageUrl ? body.imageUrl : null;
+  if (imageUrl && !isShopOfferImage(imageUrl, shop._id, "deals")) return bad("Please upload the photo again");
+
+  const now = new Date();
+  const [live, all] = await Promise.all([Deal.countDocuments({ shopId: shop._id, endsAt: { $gte: now } }), Deal.countDocuments({ shopId: shop._id })]);
+  if (live >= shop.dealsLimit) return bad(`You can show ${shop.dealsLimit} product${shop.dealsLimit === 1 ? "" : "s"} at a time. Remove one to add another.`, 409);
+  if (all >= HARD_CAP) return bad("Too many products. Remove the old ones first.", 409);
+
+  const deal = await Deal.create({ shopId: shop._id, ...c.data, imageUrl, purgeAt: new Date(c.data.endsAt.getTime() + 30 * 86400e3) });
+  // Two taps at the same instant could both pass the check above. Each product counts the live ones created before it:
+  // if that already fills the limit, it steps back, so the shop can never end up over its limit (and one of them always stays).
+  if ((await Deal.countDocuments({ shopId: shop._id, endsAt: { $gte: now }, _id: { $lt: deal._id } })) >= shop.dealsLimit) {
+    await Deal.deleteOne({ _id: deal._id });
+    return bad(`You can show ${shop.dealsLimit} product${shop.dealsLimit === 1 ? "" : "s"} at a time. Remove one to add another.`, 409);
+  }
+  return Response.json({ deal: ownerDeal(deal) }, { status: 201 });
+}
