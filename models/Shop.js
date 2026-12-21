@@ -52,6 +52,9 @@ const ShopSchema = new mongoose.Schema(
     // "Nearby Deals": how many products on discount this shop may list (the admin decides; 0 = not allowed),
     // and where the shop is, so customers can find the nearest ones.
     dealsLimit: { type: Number, default: 0, min: 0, max: 50 },
+    // Nearby Deals: this shop's own rules. Missing = use the shared ones (Admin → Deals).
+    dealsMaxDays: { type: Number, min: 1, max: 60 }, // a product stays listed for at most this many days
+    dealsPrice: { type: Number, min: 0, max: 1000 }, // rupees per product per day
     dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 } },
     // Admin switch: banners made in the offer editor leave out the small "Made with Review Booster" line.
     hideBannerBrand: { type: Boolean, default: false },

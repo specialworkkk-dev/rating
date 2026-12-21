@@ -307,8 +307,10 @@ export default function FeedbackList({ initial }) {
   const [reloadKey, setReloadKey] = useState(0);
   const first = useRef(true);
   const top = useRef(null);
+  const seq = useRef(0); // only the newest request may change the list (a slow older answer must not overwrite it)
 
   const load = useCallback(async (opts) => {
+    const mine = ++seq.current;
     setLoading(true);
     setError("");
     const params = new URLSearchParams({ status: opts.status, page: String(opts.page), per: String(opts.per) });
@@ -316,6 +318,7 @@ export default function FeedbackList({ initial }) {
     if (opts.q.trim()) params.set("q", opts.q.trim());
     const res = await fetch(`/api/dashboard/feedback?${params}`).catch(() => null);
     const json = res?.ok ? await res.json().catch(() => null) : null;
+    if (mine !== seq.current) return;
     setLoading(false);
     if (!json) return setError("Couldn’t load messages. Check your connection and try again.");
     setData(json);

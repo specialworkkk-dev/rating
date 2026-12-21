@@ -18,7 +18,7 @@ export default function DealsLogin({ slug, shopName, w }) {
     try {
       const res = await fetch("/api/deals-access/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, password: pw }) });
       if (res.ok) return router.refresh();
-      setErr(res.status === 429 ? w.dlTooMany : w.dlWrongPw);
+      setErr(res.status === 429 ? w.dlTooMany : res.status >= 500 ? w.dlNoNet : w.dlWrongPw);
     } catch {
       setErr(w.dlNoNet);
     } finally {

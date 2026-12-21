@@ -1,0 +1,96 @@
+import Link from "next/link";
+import { card } from "@/components/ui";
+import { addMonths, describe, fmtRs, isMonthKey } from "@/lib/dealsBillingCore";
+import { monthReport } from "@/lib/dealsBillingReport";
+import { istToday } from "@/lib/dealsCore";
+import { requirePageRole } from "@/lib/session";
+
+export const metadata = { title: "Deals billing · Admin · Review Booster" };
+export const dynamic = "force-dynamic";
+
+const monthName = (m) => new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T00:00:00Z`));
+const dayName = (k) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${k}T00:00:00Z`));
+const pill = "rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200";
+
+/** What each shop owes for Nearby Deals: products × days × price, for any month. Payment is collected outside the app. */
+export default async function DealsBillingPage({ searchParams }) {
+  await requirePageRole("admin");
+  const q = await searchParams;
+  const thisMonth = istToday().slice(0, 7);
+  const month = isMonthKey(q?.month) && q.month <= thisMonth ? q.month : thisMonth;
+  const r = await monthReport(month);
+  const prev = addMonths(month, -1);
+  const next = addMonths(month, 1);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/app/admin/deals" className={pill}>‹ Deals</Link>
+        <h1 className="text-xl font-bold">Deals billing</h1>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`/app/admin/deals/billing?month=${prev}`} className={pill}>‹ {monthName(prev)}</Link>
+        <p className="px-2 text-lg font-bold">{monthName(month)}</p>
+        {next <= thisMonth && <Link href={`/app/admin/deals/billing?month=${next}`} className={pill}>{monthName(next)} ›</Link>}
+        <span className="ml-auto flex gap-2">
+          <a href={`/api/admin/deals/billing?month=${month}`} className={pill}>⬇ CSV: per shop</a>
+          <a href={`/api/admin/deals/billing?month=${month}&detail=1`} className={pill}>⬇ CSV: per product</a>
+        </span>
+      </div>
+
+      <section className={`${card} space-y-1`}>
+        <p className="text-3xl font-bold">{fmtRs(r.total.paise)}</p>
+        <p className="text-sm text-muted">
+          {r.total.products} product{r.total.products === 1 ? "" : "s"} · {r.total.days} product-day{r.total.days === 1 ? "" : "s"} · {r.rows.length} shop{r.rows.length === 1 ? "" : "s"}
+        </p>
+        {r.open && <p className="text-xs text-amber-800">This month is not over. Days are counted up to today ({dayName(r.end)}), so the amount grows each day.</p>}
+      </section>
+
+      {r.rows.length === 0 ? (
+        <p className="rounded-2xl bg-stone-100 px-4 py-8 text-center text-sm text-muted">No products were listed this month.</p>
+      ) : (
+        <ul className="space-y-3">
+          {r.rows.map((row) => (
+            <li key={row.shopId} className={`${card} !p-4`}>
+              <details>
+                <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="min-w-0 flex-1 font-semibold">{row.name}</span>
+                  <span className="text-xl font-bold">{fmtRs(row.paise)}</span>
+                  <span className="w-full text-sm text-muted">{describe(row)}</span>
+                </summary>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[30rem] text-left text-sm">
+                    <thead className="text-xs text-stone-600 uppercase">
+                      <tr>
+                        <th className="py-1 pr-3">Product</th>
+                        <th className="py-1 pr-3">Listed</th>
+                        <th className="py-1 pr-3">Last day</th>
+                        <th className="py-1 pr-3 text-right">Days</th>
+                        <th className="py-1 pr-3 text-right">₹/day</th>
+                        <th className="py-1 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {row.items.map((i, n) => (
+                        <tr key={n}>
+                          <td className="py-1 pr-3">{i.name || "—"}</td>
+                          <td className="py-1 pr-3">{dayName(i.from)}</td>
+                          <td className="py-1 pr-3">{dayName(i.to)}</td>
+                          <td className="py-1 pr-3 text-right">{i.days}</td>
+                          <td className="py-1 pr-3 text-right">{fmtRs(Math.round(i.price * 100))}</td>
+                          <td className="py-1 text-right font-medium">{fmtRs(Math.round(i.price * 100) * i.days)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-muted">A day is charged for each India calendar day a product is on the app, including the day it was added. A product removed early stops being charged from the next day. Days the product was hidden by you are not charged. Payment is collected outside the app.</p>
+    </div>
+  );
+}

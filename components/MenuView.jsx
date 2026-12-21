@@ -29,7 +29,7 @@ export default function MenuView({ sections, accent }) {
     return sections
       .map((s) => ({
         ...s,
-        items: s.items.filter((i) => i.soldOutOn !== today && (!vegOnly || i.veg === "veg") && (!needle || `${i.name} ${i.desc}`.toLowerCase().includes(needle))),
+        items: s.items.filter((i) => (!i.soldOutOn || i.soldOutOn !== today) && (!vegOnly || i.veg === "veg") && (!needle || `${i.name} ${i.desc}`.toLowerCase().includes(needle))),
       }))
       .filter((s) => s.items.length);
   }, [sections, q, vegOnly, today]);

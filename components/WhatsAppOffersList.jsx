@@ -11,8 +11,9 @@ export default function WhatsAppOffersList({ people, total }) {
 
   async function remove(id) {
     setBusyId(id);
-    await fetch(`/api/dashboard/offers/whatsapp/${id}`, { method: "DELETE" }).catch(() => {});
+    const res = await fetch(`/api/dashboard/offers/whatsapp/${id}`, { method: "DELETE" }).catch(() => null);
     setBusyId(null);
+    if (!res?.ok) return window.alert("Couldn’t remove this customer. Please check your internet and try again."); // never look removed when it isn't
     router.refresh();
   }
 

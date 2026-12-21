@@ -90,7 +90,7 @@ export default function WheelPanel({ wheels, shopName = "Your shop", wheelUrl = 
         {found && (
           <div className="rounded-xl bg-stone-50 p-4 ring-1 ring-stone-200">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${badge[found.status][1]}`}>{badge[found.status][0]}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${found.marked ? badge.valid[1] : badge[found.status][1]}`}>{found.marked ? "✓ Marked as used now" : badge[found.status][0]}</span>
               <span className="font-mono text-sm font-semibold">{found.code}</span>
             </div>
             <p className="mt-2 text-lg font-bold">{found.prize}</p>

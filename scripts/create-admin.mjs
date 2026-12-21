@@ -18,7 +18,7 @@ await mongoose.connect(process.env.MONGODB_URI);
 const passwordHash = await bcrypt.hash(password, 10);
 const user = await User.findOneAndUpdate(
   { email: email.toLowerCase() },
-  { $set: { name, passwordHash, role: "admin" }, $unset: { shopId: 1 } },
+  { $set: { name, passwordHash, role: "admin", passwordChangedAt: new Date() }, $inc: { pwv: 1 }, $unset: { shopId: 1 } }, // $inc: logins from before the reset stop working
   { upsert: true, returnDocument: "after" }
 );
 console.log(`Admin ready: ${user.email}`);

@@ -55,17 +55,18 @@ const nextConfig = {
         ],
       },
       // The last matching rule wins for a header, so these come after the site-wide one. Only the pages that ask for the phone's
-      // location may use it: finding nearby shops, and a shop setting its own location.
+      // location may use it: finding nearby shops, and a shop setting its own location (a permission belongs to the page the visit
+      // started on, so the whole owner app and the whole Nearby app allow it, not just the one screen). Rating pages never do.
       {
-        source: "/nearby",
+        source: "/nearby/:path*",
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
       },
       {
-        source: "/deals/:slug",
+        source: "/deals/:path*",
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
       },
       {
-        source: "/app/dashboard/deals",
+        source: "/app/:path*",
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
       },
       {

@@ -11,6 +11,7 @@
     "seed": "node --env-file=.env.local scripts/seed.mjs",
     "create-admin": "node --env-file=.env.local scripts/create-admin.mjs",
     "migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "migrate:recount": "node --env-file=.env.local scripts/migrate.mjs --recount",
     "cleanup": "node --env-file=.env.local scripts/cleanup.mjs",
     "test": "node --test test/*.test.mjs"
   },

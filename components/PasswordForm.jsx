@@ -28,6 +28,11 @@ export default function PasswordForm({ minLength = 8 }) {
       setBusy(false);
       return setError(json?.error || "Couldn’t change the password. Please try again.");
     }
+    // Forget the saved app pages on this phone first (public/sw.js), as logging out does.
+    try {
+      caches?.delete("rb-pages-v1");
+      navigator.serviceWorker?.controller?.postMessage({ type: "rb-clear" });
+    } catch {}
     await logoutAfterPasswordChange();
   }
 

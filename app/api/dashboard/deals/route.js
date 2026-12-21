@@ -1,11 +1,14 @@
 import { connectDB } from "@/lib/db";
 import { ownerDeal } from "@/lib/deals";
-import { cleanDeal } from "@/lib/dealsCore";
+import { rulesFor } from "@/lib/dealsBillingCore";
+import { cleanDeal, istToday } from "@/lib/dealsCore";
+import { getDealsSettings } from "@/lib/dealsSettings";
 import { bad, readJson } from "@/lib/http";
 import { isShopOfferImage } from "@/lib/imageStore";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import Deal from "@/models/Deal";
+import DealListing from "@/models/DealListing";
 import Shop from "@/models/Shop";
 
 const HARD_CAP = 200; // old (ended) products are cleaned up automatically; this only stops runaway scripts
@@ -15,7 +18,7 @@ export async function POST(req) {
   const { user, error } = await requireShopOwner();
   if (error) return error;
   await connectDB();
-  const shop = await Shop.findById(user.shopId).select("_id dealsLimit dealsLocation").lean();
+  const shop = await Shop.findById(user.shopId).select("_id dealsLimit dealsMaxDays dealsPrice dealsLocation name").lean();
   if (!shop) return bad("Shop not found", 404);
   if (!(shop.dealsLimit > 0)) return bad("Products on discount aren’t switched on for your shop", 403);
   if (!Number.isFinite(shop.dealsLocation?.lat)) return bad("Set your shop location first, so customers nearby can find you");
@@ -23,7 +26,8 @@ export async function POST(req) {
   if (!rl.ok) return tooMany(rl.retryAfter);
 
   const body = await readJson(req);
-  const c = cleanDeal(body);
+  const rules = rulesFor(shop, await getDealsSettings());
+  const c = cleanDeal(body, new Date(), rules.maxDays);
   if (c.error) return bad(c.error);
   const imageUrl = typeof body.imageUrl === "string" && body.imageUrl ? body.imageUrl : null;
   if (imageUrl && !isShopOfferImage(imageUrl, shop._id, "deals")) return bad("Please upload the photo again");
@@ -39,6 +43,13 @@ export async function POST(req) {
   if ((await Deal.countDocuments({ shopId: shop._id, endsAt: { $gte: now }, _id: { $lt: deal._id } })) >= shop.dealsLimit) {
     await Deal.deleteOne({ _id: deal._id });
     return bad(`You can show ${shop.dealsLimit} product${shop.dealsLimit === 1 ? "" : "s"} at a time. Remove one to add another.`, 409);
+  }
+  // The record the bill is worked out from: it stays after the product is removed. The price is the one at this moment.
+  try {
+    await DealListing.create({ _id: deal._id, shopId: shop._id, name: c.data.name, price: rules.price, from: istToday(now), to: istToday(c.data.endsAt) });
+  } catch (e) {
+    await Deal.deleteOne({ _id: deal._id }); // never show a product that isn't on the bill
+    throw e;
   }
   return Response.json({ deal: ownerDeal(deal) }, { status: 201 });
 }

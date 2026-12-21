@@ -53,5 +53,7 @@ for await (const line of lines) {
 for (const c of Object.keys(batches)) await flush(c);
 console.log("Restored:", counts);
 if (!complete) console.warn("⚠ The file ended early (the download may have been cut off). Some records may be missing.");
-console.log(`Now run: MONGODB_URI="<same address>" npm run migrate   (rebuilds indexes)`);
+console.log(`Now run: MONGODB_URI="<same address>" npm run migrate   (rebuilds indexes only; it does not touch the figures).`);
+if (meta?.type === "full") console.log(`A FULL backup also holds the raw ratings, so the figures can be rebuilt exactly with: npm run migrate:recount`);
+else console.log(`This is an ESSENTIAL backup (no raw ratings), so do NOT run migrate:recount: it would reset the figures to zero.`);
 await mongoose.disconnect();

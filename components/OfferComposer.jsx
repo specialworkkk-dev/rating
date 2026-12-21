@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmtNum } from "@/lib/format";
+import { withPhotoImage } from "@/lib/readPhoto";
 import { tr } from "@/lib/ownerLang";
 import Speak from "./Speak";
 import { WheelPreview } from "./WheelCard";
@@ -33,23 +34,14 @@ const initials = (name) => {
 /** Write an offer, see how the notification will look, and send it to all followers. */
 /** Shrink a phone photo in the browser (max 1280 px, JPEG) so it uploads fast even on mobile data. */
 async function shrinkPhoto(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = () => reject(new Error("That file isn’t a photo we can read"));
-      i.src = url;
-    });
+  return withPhotoImage(file, (img) => {
     const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+  });
 }
 
 export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false, wheelEnabled = false, lang = "en" }) {

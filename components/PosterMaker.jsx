@@ -17,7 +17,6 @@ const BannerEditor = dynamic(loadBannerEditor, {
 });
 
 // Today in India (the date box does not offer earlier days).
-const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const IDEAS = ["🎉 Festival offer: 20% off", "Grand opening this Sunday!", "Buy 1 Get 1 free", "Open all 7 days"];
 
 /**
@@ -25,6 +24,7 @@ const IDEAS = ["🎉 Festival offer: 20% off", "Grand opening this Sunday!", "Bu
  * then the same editor as in the offer composer. Nothing is sent to anyone; the poster stays on the owner's phone.
  */
 export default function PosterMaker({ shopSlug, shopName, logoUrl, showBrand, phone, instagramUrl, facebookUrl, packs, followQr, title, openLabel, words }) {
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); // read at each visit, not once when the server started
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [endsOn, setEndsOn] = useState("");

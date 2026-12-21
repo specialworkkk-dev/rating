@@ -41,7 +41,8 @@ Add `?src=nfc` to a rating link to count the scan as an NFC tap.
   used for burst limits and to flag "many ratings from one network within an hour" in admin.
 - **Rate limits live in MongoDB** (`ratelimits`, auto-expiring), so they hold across serverless instances.
 - After changing indexes in `models/`, run `npm run migrate` (and against production with
-  `MONGODB_URI=... npm run migrate`) **before** deploying.
+  `MONGODB_URI=... npm run migrate`) **before** deploying. It only syncs indexes. To rebuild every shop's figures
+  from the raw ratings and scans, run `npm run migrate:recount` (never after restoring an *essential* backup: it has no raw ratings).
 
 ## Build progress (MASTER.md §13)
 

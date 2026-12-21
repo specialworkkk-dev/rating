@@ -45,6 +45,9 @@ export async function POST(req) {
     const mine = await WheelSpin.findOne({ offerId: offer._id, who: me.who }).lean();
     return Response.json({ result: mine ? spinView(mine, offer.wheel) : null }, { headers: noStore });
   }
+  // New spins from one network are capped per offer (a café's Wi-Fi can still serve many people, but a script can't farm prizes).
+  const day = await rateLimit(`wheelspin:${hashIp(ipGroup(getClientIp(req)))}:${offer._id}`, { limit: 40, windowMs: 24 * 60 * MINUTE });
+  if (!day.ok) return tooMany(day.retryAfter, "Too many spins from this network today. Please try again tomorrow.");
   const r = await spinWheel(offer, me.who);
   if (r.soldOut) return Response.json({ soldOut: true }, { headers: noStore });
   return Response.json({ result: spinView(r.spin, offer.wheel), already: r.already }, { headers: noStore });

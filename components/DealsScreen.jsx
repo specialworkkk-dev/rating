@@ -2,7 +2,10 @@ import DealsManager from "@/components/DealsManager";
 import { card } from "@/components/ui";
 import { connectDB } from "@/lib/db";
 import { ownerDeal } from "@/lib/deals";
-import { DEAL_DEFAULT_DAYS, DEAL_MAX_DAYS, istToday } from "@/lib/dealsCore";
+import { shopMonthBill } from "@/lib/dealsBilling";
+import { rulesFor } from "@/lib/dealsBillingCore";
+import { DEAL_DEFAULT_DAYS, istToday } from "@/lib/dealsCore";
+import { getDealsSettings } from "@/lib/dealsSettings";
 import { imageStore } from "@/lib/imageStore";
 import { tr } from "@/lib/ownerLang";
 import Deal from "@/models/Deal";
@@ -21,22 +24,27 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
     );
   }
   await connectDB();
-  const deals = (await Deal.find({ shopId: shop._id, endsAt: { $gte: new Date() } }).sort({ createdAt: -1 }).limit(100).lean()).map(ownerDeal);
+  const [found, settings, bill] = await Promise.all([Deal.find({ shopId: shop._id, endsAt: { $gte: new Date() } }).sort({ createdAt: -1 }).limit(100).lean(), getDealsSettings(), shopMonthBill(shop._id)]);
+  const deals = found.map(ownerDeal);
+  const rules = rulesFor(shop, settings); // how long a product may stay, and the price per product per day
   const loc = shop.dealsLocation;
   const now = new Date();
   const words = Object.fromEntries(Object.entries(t).filter(([k]) => k.startsWith("dl") || k === "cancel"));
   return (
     <DealsManager
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
-      key={`${shop.dealsLimit}|${loc?.lat},${loc?.lng},${loc?.area}|${deals.map((d) => d.id + d.hidden).join()}`}
+      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${loc?.lat},${loc?.lng},${loc?.area}|${deals.map((d) => d.id + d.hidden).join()}`}
       slug={slug}
       limit={shop.dealsLimit}
       initialDeals={deals}
       initialLocation={Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null}
       canUploadPhoto={Boolean(imageStore())}
-      defaultEnds={istToday(new Date(now.getTime() + DEAL_DEFAULT_DAYS * 86400e3))}
+      defaultEnds={istToday(new Date(now.getTime() + (Math.min(DEAL_DEFAULT_DAYS, rules.maxDays) - 1) * 86400e3))}
       minEnds={istToday(now)}
-      maxEnds={istToday(new Date(now.getTime() + DEAL_MAX_DAYS * 86400e3))}
+      maxEnds={istToday(new Date(now.getTime() + (rules.maxDays - 1) * 86400e3))}
+      maxDays={rules.maxDays}
+      price={rules.price}
+      bill={{ products: bill.products, days: bill.days, paise: bill.paise }}
       w={words}
     />
   );

@@ -2,25 +2,19 @@
 
 import { useState } from "react";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
+import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
+import { istToday } from "@/lib/dealsCore";
+import { withPhotoImage } from "@/lib/readPhoto";
 
 async function shrinkPhoto(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = () => reject(new Error("That file isn’t a photo we can read"));
-      i.src = url;
-    });
+  return withPhotoImage(file, (img) => {
     const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+  });
 }
 
 const fill = (text, vars) => Object.entries(vars).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, v), text);
@@ -38,7 +32,7 @@ function Msg({ m }) {
 }
 
 /** Location setup, "x of N used", the add-a-product form and the list. */
-export default function DealsManager({ limit, initialDeals, initialLocation, canUploadPhoto, defaultEnds, minEnds, maxEnds, w, slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, w, slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -65,6 +59,14 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
   const [msg, setMsg] = useState(null);
   const [removing, setRemoving] = useState(null);
 
+  const rupees = (paise) => fmtRs(paise);
+  // What this product will cost: each day from today to the last day, at the shop's price.
+  const planDays = /^\d{4}-\d{2}-\d{2}$/.test(f.endsOn) ? dayDiff(minEnds, f.endsOn) + 1 : 0;
+  const planOk = price > 0 && planDays >= 1 && planDays <= maxDays;
+  const daysLeft = (d) => {
+    const n = dayDiff(istToday(), istToday(new Date(d.endsAt))) + 1;
+    return n <= 1 ? w.dlLastDay : n === 2 ? w.dlDayLeft1 : fill(w.dlDaysLeft, { n: n - 1 });
+  };
   const used = deals.length;
   const full = used >= limit;
 
@@ -271,6 +273,15 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
               {w.dlUntil}
               <input type="date" className={`${inputClass} mt-1`} value={f.endsOn} min={minEnds} max={maxEnds} onChange={set("endsOn")} required />
             </label>
+            <p className="text-xs text-muted">
+              {fill(w.dlMaxDays, { n: maxDays })}
+              {price > 0 && <> {fill(w.dlCostRate, { p: rupees(Math.round(price * 100)) })}</>}
+            </p>
+            {planOk && (
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900" data-testid="cost-preview">
+                {fill(w.dlCostPreview, { d: planDays, p: rupees(Math.round(price * 100)), a: rupees(Math.round(price * 100) * planDays) })}
+              </p>
+            )}
             <button disabled={saving || uploading} className="w-full rounded-2xl bg-ink py-3.5 text-base font-bold text-white disabled:opacity-60">
               {saving ? w.dlAdding : w.dlAddBtn}
             </button>
@@ -281,6 +292,11 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">{w.dlYours}</h2>
+        {(price > 0 || bill.paise > 0) && (
+          <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm" data-testid="bill-so-far">
+            {fill(w.dlBillSoFar, { a: rupees(bill.paise), days: bill.days })}
+          </p>
+        )}
         {deals.length === 0 ? (
           <p className="rounded-2xl bg-stone-100 px-4 py-6 text-center text-sm text-muted">{w.dlNone}</p>
         ) : (
@@ -298,7 +314,9 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
                   <p className="text-sm">
                     {d.newPrice != null && <b>{inr(d.newPrice)}</b>} {d.oldPrice != null && <s className="text-muted">{inr(d.oldPrice)}</s>} {d.percent != null && <span className="font-semibold text-emerald-700">{fill(w.dlOff, { n: d.percent })}</span>}
                   </p>
-                  <p className="text-xs text-muted">{fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })}</p>
+                  <p className="text-xs text-muted">
+                    {fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })} · <span suppressHydrationWarning>{daysLeft(d)}</span>
+                  </p>
                   {d.hidden && <p className="mt-1 text-xs font-medium text-amber-800">{w.dlHidden}</p>}
                 </div>
                 <button type="button" onClick={() => remove(d)} disabled={removing === d.id} className="self-start rounded-lg px-2 py-1 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60" aria-label={`${w.dlRemove} ${d.name}`}>

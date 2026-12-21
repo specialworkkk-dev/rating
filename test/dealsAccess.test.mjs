@@ -29,7 +29,8 @@ test("a note stops working after the period, and junk is refused", () => {
 
 test("password rules: at least 6 characters, at most 72 bytes", () => {
   assert.ok(checkPassword("12345"));
-  assert.equal(checkPassword("123456"), null);
+  assert.equal(checkPassword("mango99"), null);
+  for (const weak of ["123456", "111111", "password", "qwerty", "654321", "abcdef", "  123456  "]) assert.ok(checkPassword(weak), weak + " should be refused as too easy");
   assert.ok(checkPassword("a".repeat(73)));
   assert.ok(checkPassword(null));
   assert.equal(cookieName("lari-fruits"), "rb_dl_lari-fruits");

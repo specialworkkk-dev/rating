@@ -37,7 +37,13 @@ test("bad products are refused with a clear message", () => {
   no({ percent: 10, endsOn: day(61) }); // too long
   assert.ok(cleanDeal(null, now).error);
   assert.ok(!cleanDeal({ name: "Tea", percent: 10, endsOn: day(0) }, now).error); // today is allowed
-  assert.ok(!cleanDeal({ name: "Tea", percent: 10, endsOn: day(60) }, now).error);
+  assert.ok(!cleanDeal({ name: "Tea", percent: 10, endsOn: day(59) }, now).error); // 60 days counting today
+  assert.ok(cleanDeal({ name: "Tea", percent: 10, endsOn: day(60) }, now).error);
+  // the admin's days limit for the shop
+  assert.ok(!cleanDeal({ name: "Tea", percent: 10, endsOn: day(6) }, now, 7).error);
+  assert.match(cleanDeal({ name: "Tea", percent: 10, endsOn: day(7) }, now, 7).error, /at most 7 days/);
+  assert.ok(!cleanDeal({ name: "Tea", percent: 10, endsOn: day(0) }, now, 1).error);
+  assert.match(cleanDeal({ name: "Tea", percent: 10, endsOn: day(1) }, now, 1).error, /at most 1 day\./);
 });
 
 test("rupee signs and commas in prices are accepted", () => {

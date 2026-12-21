@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
+import { markHidden } from "@/lib/dealsBilling";
 import { bad, readJson } from "@/lib/http";
 import { requireApiRole } from "@/lib/session";
 import Deal from "@/models/Deal";
@@ -15,5 +16,6 @@ export async function PATCH(req, { params }) {
   await connectDB();
   const res = await Deal.updateOne({ _id: id }, { $set: { hidden } });
   if (!res.matchedCount) return bad("Product not found", 404);
+  await markHidden(id, hidden); // hidden days are not charged
   return Response.json({ ok: true, hidden });
 }

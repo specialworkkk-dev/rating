@@ -25,6 +25,11 @@ const AppSettingSchema = new mongoose.Schema(
     origin: String,
     coinChangedAt: Date,
     coinChangedBy: String,
+    // _id "deals": Nearby Deals rules shared by all shops (a shop can have its own).
+    dealsMaxDays: Number,
+    dealsPrice: Number,
+    dealsChangedAt: Date,
+    dealsChangedBy: String,
     // Whole-app milestones (all shops' scans together): celebrate and announce a fixed bonus burn. Off by default.
     milestonesOn: Boolean,
     // false/missing = a reached milestone waits for the admin's approval before it is announced (the safe default).

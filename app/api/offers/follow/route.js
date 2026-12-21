@@ -10,6 +10,14 @@ import Shop from "@/models/Shop";
 // A customer follows / unfollows a shop's offers from their browser.
 // Stores only the browser's push address and keys, for that shop.
 
+// A real browser's keys: p256dh is a 65-byte point starting 0x04, auth is 16 bytes (both base64url).
+const keyBytes = (v) => (typeof v === "string" && /^[A-Za-z0-9_-]+={0,2}$/.test(v) ? Buffer.from(v.replace(/=+$/, ""), "base64url") : null);
+const realKeys = (k) => {
+  const p = keyBytes(k?.p256dh);
+  const a = keyBytes(k?.auth);
+  return Boolean(p && a && p.length === 65 && p[0] === 4 && a.length === 16);
+};
+
 function validSubscription(sub) {
   const ok =
     sub &&
@@ -19,7 +27,8 @@ function validSubscription(sub) {
     typeof sub.keys?.p256dh === "string" &&
     sub.keys.p256dh.length <= 200 &&
     typeof sub.keys?.auth === "string" &&
-    sub.keys.auth.length <= 100;
+    sub.keys.auth.length <= 100 &&
+    realKeys(sub.keys); // made-up keys can never receive a notification, so they are not kept as followers
   return ok ? { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } } : null;
 }
 
