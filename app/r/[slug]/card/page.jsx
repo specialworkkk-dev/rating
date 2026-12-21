@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import LinkSource from "@/components/LinkSource";
 import { INLINE_ICON } from "@/lib/inlineIcon";
 import { getLinkCard } from "@/lib/linkCard";
-import { cardDestination, defaultLine, LINK_CARD_STYLES } from "@/lib/linkCardCore";
+import { cardDestination, defaultLine, LINK_CARD_STYLES, linkCardVersion } from "@/lib/linkCardCore";
 import { SHOP_CACHE_SECONDS } from "@/lib/shopCache";
 import { siteUrl } from "@/lib/site";
 
@@ -16,15 +16,13 @@ export async function generateStaticParams() {
   return [];
 }
 
-const version = (c) => `${c.style}-${c.target}-${[...`${c.name}|${c.line}`].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7).toString(36)}`;
-
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const c = await getLinkCard(slug);
   if (!c) return { title: "Not found", robots: { index: false, follow: false } };
   const base = await siteUrl();
   const text = c.line || defaultLine(c.target);
-  const image = { url: `${base}/r/${c.slug}/card/image?v=${version(c)}`, width: 1200, height: 630, alt: c.name };
+  const image = { url: `${base}/r/${c.slug}/card/image?v=${linkCardVersion(c)}`, width: 1200, height: 630, alt: c.name };
   return {
     title: c.name,
     robots: { index: false, follow: false },

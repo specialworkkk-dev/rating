@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { copyText } from "@/lib/bannerCaption";
-import { defaultLine, LINK_CARD_LINE_MAX, LINK_CARD_STYLES } from "@/lib/linkCardCore";
+import { defaultLine, LINK_CARD_LINE_MAX, LINK_CARD_STYLES, linkCardVersion } from "@/lib/linkCardCore";
 import { btnSecondary, card } from "./ui";
 
 const input = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
@@ -16,6 +16,8 @@ export default function LinkCardSetup({ baseUrl, slug, initial, can, shopName })
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [canShare, setCanShare] = useState(false); // the phone's own share sheet (WhatsApp, Telegram, Instagram…)
+  useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
   const url = `${baseUrl}/r/${slug}/card`;
   const s = LINK_CARD_STYLES[v.style] || LINK_CARD_STYLES.sunset;
   const dirty = JSON.stringify(v) !== JSON.stringify(saved);
@@ -41,6 +43,14 @@ export default function LinkCardSetup({ baseUrl, slug, initial, can, shopName })
     setSaved(json.linkCard);
     setMsg({ type: "ok", text: json.linkCard.on ? "✓ Saved. Your card link is ready to share." : "✓ Saved. The card is off." });
     router.refresh();
+  }
+
+  async function share() {
+    try {
+      await navigator.share({ title: shopName, text: saved.line || defaultLine(saved.target), url });
+    } catch {
+      // closed the sheet: nothing to do
+    }
   }
 
   async function copy() {
@@ -100,30 +110,62 @@ export default function LinkCardSetup({ baseUrl, slug, initial, can, shopName })
         <span className="mt-0.5 block text-xs text-muted">The card picture is drawn in English letters. Hindi or Gujarati words show in the link’s title but not on the picture.</span>
       </label>
 
-      <div className="rounded-2xl p-6 text-center shadow-sm" style={{ background: `linear-gradient(135deg, ${s.from}, ${s.to})`, color: s.text }} aria-label="Card preview">
-        <p className="text-xl font-bold">{shopName}</p>
-        <p className="mt-1 text-sm opacity-90">{v.line || defaultLine(v.target)}</p>
-        <span className="mt-3 inline-block rounded-full px-4 py-1.5 text-xs font-semibold" style={{ background: s.chip, color: s.chipText }}>
-          Tap to open →
-        </span>
-      </div>
+      {saved.on && !dirty ? (
+        <a href={url} target="_blank" rel="noopener noreferrer" className="block rounded-2xl p-6 text-center shadow-sm active:scale-[0.99]" style={{ background: `linear-gradient(135deg, ${s.from}, ${s.to})`, color: s.text }} aria-label="Open your link card">
+          <span className="block text-xl font-bold">{shopName}</span>
+          <span className="mt-1 block text-sm opacity-90">{v.line || defaultLine(v.target)}</span>
+          <span className="mt-3 inline-block rounded-full px-4 py-1.5 text-xs font-semibold" style={{ background: s.chip, color: s.chipText }}>
+            Tap to open →
+          </span>
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setMsg({ type: "error", text: v.on ? "Press Save first, then tap the card to try it." : "Tick “Use my link card” and press Save first, then tap the card to try it." })}
+          className="block w-full rounded-2xl p-6 text-center shadow-sm"
+          style={{ background: `linear-gradient(135deg, ${s.from}, ${s.to})`, color: s.text }}
+          aria-label="Card preview"
+        >
+          <span className="block text-xl font-bold">{shopName}</span>
+          <span className="mt-1 block text-sm opacity-90">{v.line || defaultLine(v.target)}</span>
+          <span className="mt-3 inline-block rounded-full px-4 py-1.5 text-xs font-semibold" style={{ background: s.chip, color: s.chipText }}>
+            Tap to open →
+          </span>
+        </button>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={busy || !dirty} className={btnSecondary}>
           {busy ? "Saving…" : "Save"}
         </button>
-        {saved.on && !dirty && (
-          <>
-            <button type="button" onClick={copy} className="inline-flex items-center rounded-lg bg-stone-900 px-3 py-2 text-sm font-semibold text-white">
-              {copied ? "✓ Copied" : "Copy card link"}
-            </button>
-            <a href={`https://wa.me/?text=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
-              Share on WhatsApp
-            </a>
-          </>
-        )}
       </div>
-      {saved.on && !dirty && <p className="break-all text-xs text-muted">{url}</p>}
+
+      {saved.on && (
+        <div className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
+          <p className="text-sm font-medium">Share your card</p>
+          <div className="flex flex-wrap gap-2">
+            {canShare && (
+              <button type="button" onClick={share} className="inline-flex items-center rounded-lg bg-stone-900 px-3 py-2 text-sm font-semibold text-white">
+                Share…
+              </button>
+            )}
+            <a href={`https://wa.me/?text=${encodeURIComponent(`${saved.line || defaultLine(saved.target)} ${url}`)}`} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+              WhatsApp
+            </a>
+            <a href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(saved.line || defaultLine(saved.target))}`} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+              Telegram
+            </a>
+            <button type="button" onClick={copy} className={btnSecondary}>
+              {copied ? "✓ Copied" : "Copy link"}
+            </button>
+            <a href={`${url}/image?download=1&v=${linkCardVersion({ name: shopName, ...saved })}`} className={btnSecondary} download>
+              Download picture
+            </a>
+          </div>
+          <p className="break-all text-xs text-muted">{url}</p>
+          {dirty && <p className="text-xs text-amber-700">You changed something. Press Save so the shared card shows your latest changes.</p>}
+        </div>
+      )}
       {msg && <p className={`text-sm ${msg.type === "error" ? "text-red-600" : "text-emerald-700"}`}>{msg.text}</p>}
       <p className="text-xs text-muted">Instagram doesn’t let a picture be tapped as a link. On Instagram, keep using your bio link; the card shows up wherever you paste this link in a message.</p>
     </form>
