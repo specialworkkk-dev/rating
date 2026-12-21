@@ -195,7 +195,6 @@ export default async function OffersPage({ searchParams }) {
         shopSlug={shop.slug}
         shopName={shop.name}
         logoUrl={shop.logoUrl || null}
-        showBrand={!shop.hideBannerBrand}
         mapsUrl={publicShop(shop).mapsUrl}
         phone={shop.publicPhone || null}
         instagramUrl={shop.instagramUrl || null}
@@ -207,7 +206,6 @@ export default async function OffersPage({ searchParams }) {
         initialText={templateById(template)?.text || ""}
         canUploadPhoto={Boolean(imageStore())}
         wheelEnabled={Boolean(shop.wheelEnabled)}
-        packs={shop.packs || []}
         lang={lang}
       />
       )}

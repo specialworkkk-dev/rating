@@ -4,7 +4,7 @@ import { appMetadata, appViewport } from "@/lib/appMeta";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { ownerLinks } from "@/lib/ownerNav";
-import Feedback from "@/models/Feedback";
+import { unreadFeedback } from "@/lib/unreadCount";
 
 export const metadata = appMetadata;
 export const viewport = appViewport;
@@ -17,7 +17,7 @@ export default async function OwnerLayout({ children }) {
   const { user, shop, paused } = await getOwnerContext();
   const live = shop && !paused;
   const lang = await getOwnerLang();
-  const unread = live ? await Feedback.countDocuments({ shopId: shop._id, isRead: false }) : 0;
+  const unread = live ? await unreadFeedback(String(shop._id)) : 0;
 
   return (
     <>

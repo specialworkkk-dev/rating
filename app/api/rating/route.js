@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { connectDB } from "@/lib/db";
 import { rememberDevice, resolveDeviceId } from "@/lib/deviceId";
 import { bad, readJson } from "@/lib/http";
@@ -107,17 +108,18 @@ export async function POST(req) {
 
   // Keep the shop's all-time totals in step: a new rating adds one; a changed
   // rating moves one count from the old star level to the new one.
+  // Done right after the answer is sent, all together, so the customer doesn't wait for it.
+  let bump = null;
   if (previousStars === null) {
-    await bumpTotals(shop._id, { ratings: 1, [`stars.${n}`]: 1 });
-    await bumpPeriods(shop._id, createdAt, { [moodOf(n)]: 1, stars: n });
+    bump = () => [bumpTotals(shop._id, { ratings: 1, [`stars.${n}`]: 1 }), bumpPeriods(shop._id, createdAt, { [moodOf(n)]: 1, stars: n })];
   } else if (previousStars !== n) {
-    await bumpTotals(shop._id, { [`stars.${previousStars}`]: -1, [`stars.${n}`]: 1 });
     // The rating stays in the day/month it was first given; its stars (and
     // maybe its mood) change there.
     const inc = { stars: n - previousStars };
     if (moodOf(previousStars) !== moodOf(n)) Object.assign(inc, { [moodOf(previousStars)]: -1, [moodOf(n)]: 1 });
-    await bumpPeriods(shop._id, createdAt, inc);
+    bump = () => [bumpTotals(shop._id, { [`stars.${previousStars}`]: -1, [`stars.${n}`]: 1 }), bumpPeriods(shop._id, createdAt, inc)];
   }
+  if (bump) after(() => Promise.all(bump()).catch((e) => console.error("[rating] totals failed", String(e?.message || e).slice(0, 120))));
 
   return Response.json({
     ratingId,

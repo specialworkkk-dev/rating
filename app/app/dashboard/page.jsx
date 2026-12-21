@@ -66,7 +66,7 @@ export default async function DashboardPage({ searchParams }) {
   const sparkDays = range === "7" ? 7 : 30;
   // Everything loads in parallel; the day-by-day series feeds the sparklines.
   const lang = await getOwnerLang();
-  const [stats, base, series, everRated, spike, termsVersion, hold, sentAny] = await Promise.all([
+  const [stats, base, series, everRated, spike, termsVersion, hold, sentAny, shopPageDoc, oldFeedbackCount] = await Promise.all([
     getShopStats(shop._id, sinceFor(range)),
     siteUrl(),
     getDailySeries(shop._id, sparkDays),
@@ -75,10 +75,12 @@ export default async function DashboardPage({ searchParams }) {
     getTermsVersion(),
     holdDiscountStatus(),
     shop.offersEnabled ? Offer.exists({ shopId: shop._id }) : true,
+    shop.shopPageEnabled ? ShopPage.findOne({ shopId: shop._id }).select("published").lean() : null,
+    feedbackReminderCount(shop), // read only; asked together with the rest instead of one more round trip afterwards
   ]);
-  const shopPageLive = shop.shopPageEnabled ? Boolean((await ShopPage.findOne({ shopId: shop._id }).select("published").lean())?.published) : false;
+  const shopPageLive = Boolean(shopPageDoc?.published);
   // Every 2 months: suggest deleting feedback older than 2 months (never automatic).
-  const oldFeedback = hasAgreedToTerms(shop, termsVersion) ? await feedbackReminderCount(shop) : 0;
+  const oldFeedback = hasAgreedToTerms(shop, termsVersion) ? oldFeedbackCount : 0;
   const festival = paused ? null : upcomingFestival(istDayKey(new Date()));
   const ratingUrl = `${base}/r/${shop.slug}`;
   const until = shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil;

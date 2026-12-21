@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
 import { getClientIp, hashIp, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
@@ -29,9 +30,13 @@ export async function POST(req) {
   if (await isOwnerOfShop(shop._id)) return Response.json({ ok: true, ownShop: true });
 
   if (count) {
-    await Scan.create({ shopId: shop._id, source: source === "nfc" ? "nfc" : "qr" });
-    await bumpTotals(shop._id, { scans: 1 });
-    await bumpPeriods(shop._id, new Date(), { scans: 1 });
+    // Counted right after the answer is sent (the customer's page doesn't wait for three database writes).
+    const scanSource = source === "nfc" ? "nfc" : "qr";
+    after(() =>
+      Promise.all([Scan.create({ shopId: shop._id, source: scanSource }), bumpTotals(shop._id, { scans: 1 }), bumpPeriods(shop._id, new Date(), { scans: 1 })]).catch((e) =>
+        console.error("[scan] count failed", String(e?.message || e).slice(0, 120))
+      )
+    );
   }
   // A ticket for this visit (reloads get a fresh one too). The rating brings it back; see lib/scanTicket.js.
   let ticket = null;

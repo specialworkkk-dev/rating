@@ -33,7 +33,7 @@ export async function POST(req) {
   if (!ch?.nonce || ch.address !== wallet) return bad("Start again: ask for a new signing request");
   if (Date.now() - new Date(ch.issuedAt).getTime() > CHALLENGE_MS) return bad("That request expired. Please try again.");
   const message = walletMessage({ shopId: String(shop._id), address: wallet, nonce: ch.nonce, issuedAt: ch.issuedAt, domain: await siteDomain() });
-  if (!verifyWalletSignature({ message, signature, address: wallet })) return bad("The signature does not match this wallet");
+  if (!(await verifyWalletSignature({ message, signature, address: wallet }))) return bad("The signature does not match this wallet");
 
   // Use the request exactly once (a stolen signature can't be replayed), and link the wallet.
   let linked;

@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmtNum } from "@/lib/format";
@@ -14,17 +13,6 @@ import OfferCard from "./OfferCard";
 import ShopHeader from "./ShopHeader";
 import { btnPrimary, btnSecondary, card } from "./ui";
 import { cleanSocialUrl } from "@/lib/socialLinks";
-
-// The banner editor is big, so it is only fetched when the owner opens it (and warmed up as they reach for the button).
-const loadBannerEditor = () => import("./BannerEditor");
-const BannerEditor = dynamic(loadBannerEditor, {
-  ssr: false,
-  loading: () => (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950 text-sm text-white" role="status">
-      Opening the banner editor…
-    </div>
-  ),
-});
 
 // Emoji tabs for offers, grouped so owners find the right one fast.
 const EMOJI_GROUPS = [
@@ -64,7 +52,7 @@ async function shrinkPhoto(file) {
   }
 }
 
-export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false, showBrand = true, wheelEnabled = false, packs = [], lang = "en" }) {
+export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, phone, instagramUrl, facebookUrl, followers, used, limit, disabled, initialText = "", canUploadPhoto = false, wheelEnabled = false, lang = "en" }) {
   const t = tr(lang);
   const [step, setStep] = useState(1);
   const [showEmoji, setShowEmoji] = useState(false);
@@ -83,7 +71,6 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
   const [linkUrl, setLinkUrl] = useState("");
   const [group, setGroup] = useState(0);
   const [previewing, setPreviewing] = useState(false);
-  const [posterOpen, setPosterOpen] = useState(false);
   // Spin & Win (premium): off unless the owner switches it on for this offer.
   const [wheelOn, setWheelOn] = useState(false);
   const [prizes, setPrizes] = useState(SAMPLE_PRIZES.map((p) => ({ ...p })));
@@ -166,10 +153,9 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
   }
 
   const big = "rounded-2xl py-4 text-lg font-bold";
-  // The phone's Back button goes back a step, or closes the preview / poster, instead of leaving the page.
-  useBackLayers(step - 1 + (previewing ? 1 : 0) + (posterOpen ? 1 : 0), () => {
+  // The phone's Back button goes back a step, or closes the preview, instead of leaving the page.
+  useBackLayers(step - 1 + (previewing ? 1 : 0), () => {
     if (previewing) setPreviewing(false);
-    else if (posterOpen) setPosterOpen(false);
     else setStep((n) => Math.max(1, n - 1));
   });
   const canNext = text.trim().length >= 3;
@@ -295,10 +281,6 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
               <input type="file" accept="image/*" onChange={pickPhoto} className="hidden" disabled={disabled || uploading} />
             </label>
           ) : null}
-          <button type="button" onClick={() => setPosterOpen(true)} onPointerEnter={loadBannerEditor} onTouchStart={loadBannerEditor} onFocus={loadBannerEditor} disabled={!canNext} className="flex w-full items-center justify-center gap-3 rounded-2xl bg-violet-50 py-5 text-lg font-bold text-violet-950 ring-1 ring-violet-200 disabled:opacity-40">
-            <span className="text-3xl" aria-hidden="true">🖼</span>
-            {t.makePoster}
-          </button>
           <div className="flex gap-3">
             <button type="button" onClick={() => setStep(1)} className={backBtn}>
               ‹ {t.back}
@@ -561,9 +543,6 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
         </div>
       )}
 
-      {posterOpen && (
-        <BannerEditor text={text.trim()} endsOn={endsOn} code={activeCode} shopSlug={shopSlug} shopName={shopName} logoUrl={logoUrl} offerPhotoUrl={imageUrl} showBrand={showBrand} phone={phone} instagramUrl={instagramUrl} facebookUrl={facebookUrl} packs={packs} onClose={() => setPosterOpen(false)} />
-      )}
     </section>
   );
 }

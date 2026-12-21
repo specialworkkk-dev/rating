@@ -72,9 +72,9 @@ test("wallet proof: the owner's own signature is accepted", async () => {
   const w = Wallet.createRandom();
   const message = walletMessage(base(w.address));
   const signature = await w.signMessage(message);
-  assert.equal(verifyWalletSignature({ message, signature, address: w.address }), true);
+  assert.equal(await verifyWalletSignature({ message, signature, address: w.address }), true);
   // lower-case address (how it is stored) works too
-  assert.equal(verifyWalletSignature({ message, signature, address: w.address.toLowerCase() }), true);
+  assert.equal(await verifyWalletSignature({ message, signature, address: w.address.toLowerCase() }), true);
 });
 
 test("wallet proof: someone else's signature is rejected", async () => {
@@ -82,7 +82,7 @@ test("wallet proof: someone else's signature is rejected", async () => {
   const thief = Wallet.createRandom();
   const message = walletMessage(base(owner.address));
   const signature = await thief.signMessage(message);
-  assert.equal(verifyWalletSignature({ message, signature, address: owner.address }), false);
+  assert.equal(await verifyWalletSignature({ message, signature, address: owner.address }), false);
 });
 
 test("wallet proof: a signature for a different message (other nonce / shop) is rejected", async () => {
@@ -90,15 +90,15 @@ test("wallet proof: a signature for a different message (other nonce / shop) is 
   const m1 = walletMessage(base(w.address));
   const m2 = walletMessage({ ...base(w.address), shopId: "507f1f77bcf86cd799439012" });
   const signature = await w.signMessage(m1);
-  assert.equal(verifyWalletSignature({ message: m2, signature, address: w.address }), false);
-  assert.equal(verifyWalletSignature({ message: m1 + " ", signature, address: w.address }), false);
+  assert.equal(await verifyWalletSignature({ message: m2, signature, address: w.address }), false);
+  assert.equal(await verifyWalletSignature({ message: m1 + " ", signature, address: w.address }), false);
 });
 
-test("wallet proof: garbage never throws, just fails", () => {
+test("wallet proof: garbage never throws, just fails", async () => {
   const w = Wallet.createRandom();
   const message = walletMessage(base(w.address));
-  for (const signature of ["", "0x", "nope", null, undefined, 123]) assert.equal(verifyWalletSignature({ message, signature, address: w.address }), false);
-  assert.equal(verifyWalletSignature({ message, signature: "0x00", address: "not-an-address" }), false);
+  for (const signature of ["", "0x", "nope", null, undefined, 123]) assert.equal(await verifyWalletSignature({ message, signature, address: w.address }), false);
+  assert.equal(await verifyWalletSignature({ message, signature: "0x00", address: "not-an-address" }), false);
 });
 
 test("nonces are unique and unguessable-looking", () => {
