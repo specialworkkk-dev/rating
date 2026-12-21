@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { ImageResponse } from "next/og";
 import { PDFDocument } from "pdf-lib";
 import QRCode from "qrcode";
+import { artFor, indianDesignById, primsToSvg } from "@/lib/indianArt";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
 import { shopTag } from "@/lib/shopCache";
 
@@ -82,11 +83,11 @@ async function logoDataUri(logoUrl) {
   }
 }
 
-function Star({ size }) {
+function Star({ size, color = COLORS.brand }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24">
       <path
-        fill={COLORS.brand}
+        fill={color}
         d="M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.52l-5.88 3.09 1.12-6.55L2.48 9.42l6.58-.96L12 2.5z"
       />
     </svg>
@@ -120,8 +121,22 @@ function nameLayout(name, u) {
   return { size: 5.2 * u, lines: wrapWords(name, 27) };
 }
 
-function Poster({ shop, url, qr, logo, width }) {
+// An Indian design: the same poster (same words, same QR) with its own colours and artwork behind and over it.
+// `art` is { bg, fg } as SVG data URIs sized to the poster; the footer band is 10u tall, so the art stops above it.
+const BAND_U = 10;
+function posterArt(design, width) {
+  const a = artFor(design.id, 1000, 1414, { b: BAND_U * 10 });
+  const uri = (prims) => `data:image/svg+xml;base64,${Buffer.from(primsToSvg(prims, 1000, 1414, width, Math.round(width * Math.SQRT2))).toString("base64")}`;
+  return { bg: uri(a.bg), fg: a.fg.length ? uri(a.fg) : null };
+}
+
+function Poster({ shop, url, qr, logo, width, design = null, art = null }) {
   const u = width / 100; // 1u = 1% of the poster width
+  const T = design
+    ? { bg: `linear-gradient(160deg, ${design.pal.bg1}, ${design.pal.bg2})`, ink: design.pal.text, accent: design.pal.accent, accentText: design.pal.accentText, muted: design.pal.text, mutedOp: 0.72, chipBg: design.pal.accent, chipText: design.pal.accentText }
+    : { bg: COLORS.cream, ink: COLORS.ink, accent: COLORS.brandDark, accentText: "#ffffff", muted: COLORS.muted, mutedOp: 1, chipBg: "#feeac7", chipText: COLORS.brandDark };
+  const height0 = Math.round(width * Math.SQRT2);
+  const layer = { position: "absolute", top: 0, left: 0, width, height: height0, display: "flex" };
   const height = Math.round(width * Math.SQRT2);
   const initials = shop.name
     .split(/\s+/)
@@ -138,11 +153,16 @@ function Poster({ shop, url, qr, logo, width }) {
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        background: COLORS.cream,
+        background: T.bg,
         fontFamily: "Geist",
-        color: COLORS.ink,
+        color: T.ink,
+        ...(design ? { position: "relative" } : {}),
       }}
     >
+      {art?.bg && (
+        // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+        <img src={art.bg} width={width} height={height0} style={layer} />
+      )}
       <div
         style={{
           flex: 1,
@@ -151,7 +171,7 @@ function Poster({ shop, url, qr, logo, width }) {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "space-around",
-          padding: `${5 * u}px ${8 * u}px ${3 * u}px`,
+          padding: `${(design ? 12 : 5) * u}px ${8 * u}px ${3 * u}px`,
         }}
       >
         {/* Shop identity */}
@@ -162,7 +182,7 @@ function Poster({ shop, url, qr, logo, width }) {
               src={logo}
               width={16 * u}
               height={16 * u}
-              style={{ borderRadius: 3.5 * u, objectFit: "cover", border: `${0.4 * u}px solid #e7e5e4` }}
+              style={{ borderRadius: 3.5 * u, objectFit: "cover", border: `${0.4 * u}px solid ${design ? T.accent : "#e7e5e4"}` }}
             />
           ) : (
             <div
@@ -170,8 +190,8 @@ function Poster({ shop, url, qr, logo, width }) {
                 width: 16 * u,
                 height: 16 * u,
                 borderRadius: 3.5 * u,
-                background: "#feeac7",
-                color: COLORS.brandDark,
+                background: T.chipBg,
+                color: T.chipText,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -204,12 +224,12 @@ function Poster({ shop, url, qr, logo, width }) {
           <div style={{ fontSize: 6 * u, fontWeight: 700 }}>
             {nb("How was your visit?")}
           </div>
-          <div style={{ marginTop: 1 * u, fontSize: 4.4 * u, color: COLORS.brandDark }}>
+          <div style={{ marginTop: 1 * u, fontSize: 4.4 * u, color: T.accent }}>
             {nb("Scan & rate us")}
           </div>
           <div style={{ marginTop: 1.8 * u, display: "flex", gap: 1.2 * u }}>
             {[0, 1, 2, 3, 4].map((i) => (
-              <Star key={i} size={6.5 * u} />
+              <Star key={i} size={6.5 * u} color={design ? T.accent : COLORS.brand} />
             ))}
           </div>
         </div>
@@ -222,15 +242,22 @@ function Poster({ shop, url, qr, logo, width }) {
               padding: 4 * u,
               background: "#ffffff",
               borderRadius: 4 * u,
-              border: `${0.8 * u}px solid ${COLORS.brand}`,
+              border: `${0.8 * u}px solid ${design ? T.accent : COLORS.brand}`,
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
             <img src={qr} width={44 * u} height={44 * u} />
           </div>
-          <div style={{ marginTop: 2.4 * u, fontSize: 2.8 * u, color: COLORS.muted }}>
-            {nb("Point your phone camera at the code")}
-          </div>
+          {design ? (
+            // on a design this line sits over the artwork, so it gets a soft backing to stay readable
+            <div style={{ marginTop: 2.4 * u, display: "flex", padding: `${0.7 * u}px ${2.4 * u}px`, borderRadius: 99, background: `${design.pal.bg2}ee`, fontSize: 2.8 * u, color: T.ink }}>
+              {nb("Point your phone camera at the code")}
+            </div>
+          ) : (
+            <div style={{ marginTop: 2.4 * u, fontSize: 2.8 * u, color: T.muted, opacity: T.mutedOp }}>
+              {nb("Point your phone camera at the code")}
+            </div>
+          )}
         </div>
       </div>
 
@@ -242,24 +269,30 @@ function Poster({ shop, url, qr, logo, width }) {
           flexDirection: "column",
           alignItems: "center",
           padding: `${3.2 * u}px ${6 * u}px`,
-          background: COLORS.brand,
-          color: "#ffffff",
+          background: design ? T.accent : COLORS.brand,
+          color: design ? T.accentText : "#ffffff",
         }}
       >
         <div style={{ fontSize: 3.6 * u, fontWeight: 700 }}>{nb("Takes 10 seconds · No app needed")}</div>
       </div>
+      {art?.fg && (
+        // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+        <img src={art.fg} width={width} height={height0} style={layer} />
+      )}
     </div>
   );
 }
 
 /** Render the poster to PNG bytes. */
-export async function renderPosterPng({ shop, url, preview = false }) {
+export async function renderPosterPng({ shop, url, preview = false, design: designId = null }) {
   const width = preview ? PREVIEW_WIDTH : PRINT_WIDTH;
   const height = Math.round(width * Math.SQRT2);
   const [fonts, svg, logo] = await Promise.all([loadFonts(), qrSvg(url), logoDataUri(shop.logoUrl)]);
   const qr = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 
-  const image = new ImageResponse(<Poster shop={shop} url={url} qr={qr} logo={logo} width={width} />, {
+  const design = designId ? indianDesignById(designId) : null;
+  const art = design ? posterArt(design, width) : null;
+  const image = new ImageResponse(<Poster shop={shop} url={url} qr={qr} logo={logo} width={width} design={design} art={art} />, {
     width,
     height,
     fonts,
@@ -283,16 +316,16 @@ function cachedFile(shop, url, parts, make) {
   )().then((b64) => Buffer.from(b64, "base64"));
 }
 
-const printPng = (shop, url) => cachedFile(shop, url, ["png", "print"], () => renderPosterPng({ shop, url }));
+const printPng = (shop, url, design) => cachedFile(shop, url, ["png", "print", ...(design ? [design] : [])], () => renderPosterPng({ shop, url, design }));
 
-async function makeFile(shop, url, format, size, preview) {
+async function makeFile(shop, url, format, size, preview, design) {
   if (format === "qr") return cachedFile(shop, url, ["qr"], () => qrPng(url));
   if (format === "png") {
-    return preview ? cachedFile(shop, url, ["png", "preview"], () => renderPosterPng({ shop, url, preview: true })) : printPng(shop, url);
+    return preview ? cachedFile(shop, url, ["png", "preview", ...(design ? [design] : [])], () => renderPosterPng({ shop, url, preview: true, design })) : printPng(shop, url, design);
   }
   // PDFs reuse the cached print image, so each paper size only pays for packing.
-  return cachedFile(shop, url, ["pdf", size], async () => {
-    const png = await printPng(shop, url);
+  return cachedFile(shop, url, ["pdf", size, ...(design ? [design] : [])], async () => {
+    const png = await printPng(shop, url, design);
     const [w, h] = POSTER_SIZES[size].pt;
     const pdf = await PDFDocument.create();
     pdf.setTitle(`${shop.name} – rating poster`);
@@ -315,16 +348,17 @@ export async function posterResponse(req, shop, ratingUrl) {
   const size = POSTER_SIZES[q.get("size")] ? q.get("size") : "a4";
   const preview = q.get("preview") === "1";
   const inline = preview || q.get("inline") === "1";
+  const design = indianDesignById(q.get("design") || "") ? q.get("design") : null; // anything else is the classic poster
 
-  const body = await makeFile(shop, ratingUrl, format, size, preview);
+  const body = await makeFile(shop, ratingUrl, format, size, preview, design);
   if (q.get("warm") === "1") return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 
   const [type, filename] =
     format === "qr"
       ? ["image/png", `qr-${shop.slug}.png`]
       : format === "png"
-        ? ["image/png", `rating-poster-${shop.slug}.png`]
-        : ["application/pdf", `rating-poster-${shop.slug}-${size}.pdf`];
+        ? ["image/png", `rating-poster-${shop.slug}${design ? `-${design}` : ""}.png`]
+        : ["application/pdf", `rating-poster-${shop.slug}${design ? `-${design}` : ""}-${size}.pdf`];
 
   return new Response(body, {
     headers: {

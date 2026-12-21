@@ -10,10 +10,13 @@ import { PACKS } from "@/lib/addons";
 
 const PREFS_KEY = "rb_banner_prefs";
 const LOOK_LABELS = { bold: "Bold", elegant: "Elegant", neon: "Neon", pastel: "Pastel", pop: "Pop", minimal: "Minimal", glass: "Frosted glass", sun: "Sunburst", aurora: "Aurora", memphis: "Memphis", deco: "Art deco", waves: "Waves", synth: "Retro night", editorial: "Editorial (Swiss)", zen: "Zen (Japan)", soft: "Soft studio (Korea)", y2k: "Y2K", street: "Street", vintage: "Vintage poster", bauhaus: "Bauhaus", d3: "3D", gold3d: "3D", blueprint: "Blueprint", halftone: "Comic", kraft: "Kraft paper", chalk: "Chalkboard", bokeh: "Bokeh lights", stripes: "Retro stripes", topo: "Topo map", brutal: "Boxed (neo-brutal)", party: "Party" };
-const LOOK_GROUPS = [...new Set(TEMPLATES.map((t) => LOOK_LABELS[t.look] || t.look))].map((label) => ({
-  label,
-  items: TEMPLATES.map((t, index) => ({ ...t, index })).filter((t) => (LOOK_LABELS[t.look] || t.look) === label),
-}));
+const lookLabel = (look) => (look.startsWith("in-") ? "🇮🇳 Indian designs" : LOOK_LABELS[look] || look);
+const LOOK_GROUPS = [...new Set(TEMPLATES.map((t) => lookLabel(t.look)))]
+  .map((label) => ({
+    label,
+    items: TEMPLATES.map((t, index) => ({ ...t, index })).filter((t) => lookLabel(t.look) === label),
+  }))
+  .sort((a, b) => Number(b.label.startsWith("🇮🇳")) - Number(a.label.startsWith("🇮🇳"))); // the Indian designs come first
 const dateFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const dayLabel = (iso) => (iso ? dateFmt.format(new Date(`${iso}T12:00:00+05:30`)) : null);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

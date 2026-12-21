@@ -129,7 +129,7 @@ export default function AddonsPanel({ shop }) {
       <div className={row(shop.packs.length > 0)}>
         <div className="min-w-0">
           <p className="text-sm font-semibold">🎨 Template packs</p>
-          <p className="text-xs text-muted">Extra banner templates. The 114 standard templates stay free for everyone.</p>
+          <p className="text-xs text-muted">Extra banner templates. The standard templates, including the Indian designs, stay free for everyone.</p>
         </div>
         <div className="space-y-2">
           {PACKS.map((p) => {

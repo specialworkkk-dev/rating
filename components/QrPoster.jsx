@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { INDIAN_DESIGNS } from "@/lib/indianArt";
 import CopyButton from "./CopyButton";
 import { btnPrimary, btnSecondary, card } from "./ui";
 
@@ -17,10 +18,26 @@ const SIZES = [
  */
 export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
   const [size, setSize] = useState("a5");
+  const [design, setDesign] = useState(""); // "" = the classic poster, else an Indian design id
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("rb_poster_design");
+      if (saved && INDIAN_DESIGNS.some((d) => d.id === saved)) setDesign(saved);
+    } catch {}
+  }, []);
+  function pickDesign(id) {
+    setDesign(id);
+    setLoaded(false);
+    setFailed(false);
+    try {
+      localStorage.setItem("rb_poster_design", id);
+    } catch {}
+  }
+  const dq = design ? `&design=${design}` : "";
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const imgRef = useRef(null);
-  const previewSrc = `${endpoint}?format=png&preview=1&v=${encodeURIComponent(version)}`;
+  const previewSrc = `${endpoint}?format=png&preview=1&v=${encodeURIComponent(version)}${design ? `&design=${design}` : ""}`;
 
   // The image can finish loading before React attaches onLoad (fast or cached
   // responses), and then onLoad never fires. Check the element directly too.
@@ -44,11 +61,11 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
   useEffect(() => {
     if (!loaded) return;
     const t = setTimeout(() => {
-      fetch(`${endpoint}?format=pdf&size=${size}&warm=1&v=${v}`).catch(() => {});
+      fetch(`${endpoint}?format=pdf&size=${size}&warm=1&v=${v}${dq}`).catch(() => {});
       fetch(`${endpoint}?format=qr&warm=1&v=${v}`).catch(() => {}); // cheap; cached after the first time
     }, 400);
     return () => clearTimeout(t);
-  }, [loaded, size, endpoint, v]);
+  }, [loaded, size, endpoint, v, dq]);
 
   /** Fetch the file with a visible loader, then hand it to the browser to save. */
   async function download(key, query, filename) {
@@ -57,7 +74,7 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
     setDone(null);
     setError("");
     try {
-      const res = await fetch(`${endpoint}?${query}&v=${v}`);
+      const res = await fetch(`${endpoint}?${query}&v=${v}${dq}`);
       if (!res.ok) throw new Error();
       const blob = await res.blob();
       // Use the server's file name (includes the shop), falling back to ours.
@@ -131,6 +148,25 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
         </div>
 
         <div className="min-w-0 flex-1 space-y-4">
+          <fieldset>
+            <legend className="text-sm font-medium">Design</legend>
+            <div className="mt-2 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
+              {[{ id: "", label: "Classic", pal: { bg1: "#fff8eb", bg2: "#feeac7", accent: "#f59e0b" } }, ...INDIAN_DESIGNS].map((d) => (
+                <button
+                  key={d.id || "classic"}
+                  type="button"
+                  onClick={() => pickDesign(d.id)}
+                  aria-pressed={design === d.id}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${design === d.id ? "border-ink bg-stone-50 font-medium" : "border-stone-300"}`}
+                >
+                  <span className="size-4 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: `linear-gradient(135deg, ${d.pal.bg1}, ${d.pal.bg2})`, boxShadow: `inset 0 0 0 3px ${d.pal.accent}` }} aria-hidden="true" />
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-muted">The words and the QR stay the same; only the look changes.</p>
+          </fieldset>
+
           <fieldset>
             <legend className="text-sm font-medium">Paper size</legend>
             <div className="mt-2 flex flex-wrap gap-2">
