@@ -12,20 +12,21 @@ const picture = (c) =>
       const s = LINK_CARD_STYLES[c.style];
       const name = drawable(c.name) ? c.name : null;
       const line = c.line && drawable(c.line) ? c.line : defaultLine(c.target);
-      const size = !name ? 80 : name.length > 28 ? 64 : name.length > 16 ? 84 : 104;
+      const K = 1000 / 1200; // a smaller picture (1000×525) is lighter and just as sharp in a chat preview
+      const size = Math.round((!name ? 80 : name.length > 28 ? 64 : name.length > 16 ? 84 : 104) * K);
       const image = new ImageResponse(
         (
-          <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: `linear-gradient(135deg, ${s.from}, ${s.to})`, color: s.text, padding: 72, textAlign: "center" }}>
-            <div style={{ display: "flex", fontSize: size, fontWeight: 800, lineHeight: 1.1, maxWidth: 1000, justifyContent: "center" }}>{name || "Visit our page"}</div>
-            {line ? <div style={{ display: "flex", marginTop: 28, fontSize: 44, opacity: 0.92, maxWidth: 1000, justifyContent: "center" }}>{line}</div> : null}
-            <div style={{ display: "flex", marginTop: 56, fontSize: 40, fontWeight: 700, background: s.chip, color: s.chipText, padding: "16px 44px", borderRadius: 999 }}>Tap to open →</div>
+          <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: `linear-gradient(135deg, ${s.from}, ${s.to})`, color: s.text, padding: 60, textAlign: "center" }}>
+            <div style={{ display: "flex", fontSize: size, fontWeight: 800, lineHeight: 1.1, maxWidth: 840, justifyContent: "center" }}>{name || "Visit our page"}</div>
+            {line ? <div style={{ display: "flex", marginTop: 24, fontSize: 37, opacity: 0.92, maxWidth: 840, justifyContent: "center" }}>{line}</div> : null}
+            <div style={{ display: "flex", marginTop: 46, fontSize: 33, fontWeight: 700, background: s.chip, color: s.chipText, padding: "13px 37px", borderRadius: 999 }}>Tap to open →</div>
           </div>
         ),
-        { width: 1200, height: 630 }
+        { width: 1000, height: 525 }
       );
       return Buffer.from(await image.arrayBuffer()).toString("base64");
     },
-    ["link-card-picture-v1", c.slug, linkCardVersion(c)],
+    ["link-card-picture-v2", c.slug, linkCardVersion(c)],
     { tags: [shopTag(c.slug)], revalidate: 86400 }
   )().then((b64) => Buffer.from(b64, "base64"));
 

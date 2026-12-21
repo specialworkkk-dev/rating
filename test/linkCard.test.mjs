@@ -78,3 +78,8 @@ test("the card version changes with anything the picture shows, and is the same 
 test("a name with a combining accent still counts as drawable", () => {
   assert.equal(drawable("Cafe\u0301 Bakery"), true);
 });
+
+test("the picture button says what is inside, never 'tap' (a still picture can't be tapped)", async () => {
+  const { shareChip } = await import("../lib/linkCardCore.js");
+  for (const t of ["offers", "shop", "x"]) assert.ok(shareChip(t) && !/tap/i.test(shareChip(t)));
+});

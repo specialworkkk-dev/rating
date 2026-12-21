@@ -21,7 +21,7 @@ export async function generateMetadata({ params }) {
   if (!c) return { title: "Not found", robots: { index: false, follow: false } };
   const base = await siteUrl();
   const text = c.line || defaultLine(c.target);
-  const image = { url: `${base}/r/${c.slug}/card/image?v=${linkCardVersion(c)}`, width: 1200, height: 630, alt: c.name };
+  const image = { url: `${base}/r/${c.slug}/card/image?v=${linkCardVersion(c)}`, width: 1000, height: 525, alt: c.name };
   return {
     title: c.name,
     robots: { index: false, follow: false },

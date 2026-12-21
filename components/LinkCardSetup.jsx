@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { copyText } from "@/lib/bannerCaption";
-import { defaultLine, LINK_CARD_LINE_MAX, LINK_CARD_STYLES, linkCardVersion } from "@/lib/linkCardCore";
+import { defaultLine, LINK_CARD_LINE_MAX, LINK_CARD_STYLES } from "@/lib/linkCardCore";
+import { CARD_SHAPES, linkCardFile } from "@/lib/linkCardCanvas";
 import { btnSecondary, card } from "./ui";
 
 const input = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
@@ -18,6 +19,25 @@ export default function LinkCardSetup({ baseUrl, slug, initial, can, shopName })
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false); // the phone's own share sheet (WhatsApp, Telegram, Instagram…)
   useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
+  // The light picture version of the card (a small JPEG), made in the browser so it can be shared as a real picture.
+  const [shape, setShape] = useState("square");
+  const [pic, setPic] = useState(null); // { file, href, kb }
+  const [canShareFile, setCanShareFile] = useState(false);
+  useEffect(() => {
+    if (!saved.on) return setPic(null);
+    let alive = true;
+    let href = "";
+    linkCardFile({ name: shopName, ...saved }, shape, `card-${slug}.jpg`).then((file) => {
+      if (!alive || !file) return;
+      href = URL.createObjectURL(file);
+      setPic({ file, href, kb: Math.max(1, Math.round(file.size / 1024)) });
+      setCanShareFile(typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] }));
+    });
+    return () => {
+      alive = false;
+      if (href) setTimeout(() => URL.revokeObjectURL(href), 10_000);
+    };
+  }, [saved, shape, shopName, slug]);
   const url = `${baseUrl}/r/${slug}/card`;
   const s = LINK_CARD_STYLES[v.style] || LINK_CARD_STYLES.sunset;
   const dirty = JSON.stringify(v) !== JSON.stringify(saved);
@@ -48,6 +68,15 @@ export default function LinkCardSetup({ baseUrl, slug, initial, can, shopName })
   async function share() {
     try {
       await navigator.share({ title: shopName, text: saved.line || defaultLine(saved.target), url });
+    } catch {
+      // closed the sheet: nothing to do
+    }
+  }
+
+  async function sharePicture() {
+    if (!pic) return;
+    try {
+      await navigator.share({ files: [pic.file], title: shopName, text: `${saved.line || defaultLine(saved.target)} ${url}` });
     } catch {
       // closed the sheet: nothing to do
     }
@@ -146,7 +175,7 @@ export default function LinkCardSetup({ baseUrl, slug, initial, can, shopName })
           <div className="flex flex-wrap gap-2">
             {canShare && (
               <button type="button" onClick={share} className="inline-flex items-center rounded-lg bg-stone-900 px-3 py-2 text-sm font-semibold text-white">
-                Share…
+                Share link…
               </button>
             )}
             <a href={`https://wa.me/?text=${encodeURIComponent(`${saved.line || defaultLine(saved.target)} ${url}`)}`} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
@@ -158,9 +187,32 @@ export default function LinkCardSetup({ baseUrl, slug, initial, can, shopName })
             <button type="button" onClick={copy} className={btnSecondary}>
               {copied ? "✓ Copied" : "Copy link"}
             </button>
-            <a href={`${url}/image?download=1&v=${linkCardVersion({ name: shopName, ...saved })}`} className={btnSecondary} download>
-              Download picture
-            </a>
+          </div>
+
+          <div className="border-t border-stone-200 pt-2">
+            <p className="text-sm font-medium">Or share it as a picture</p>
+            <p className="text-xs text-muted">A very light picture (about {pic ? `${pic.kb} KB` : "30 KB"}) for WhatsApp, Instagram and Facebook. A picture can’t be tapped, so send the link along with it.</p>
+            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Picture shape">
+              {Object.entries(CARD_SHAPES).map(([key, sh]) => (
+                <button key={key} type="button" onClick={() => setShape(key)} aria-pressed={shape === key} className={`rounded-lg border px-2.5 py-1.5 text-xs ${shape === key ? "border-ink bg-white font-medium" : "border-stone-300"}`}>
+                  {sh.label} <span className="text-muted">· {sh.hint}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {canShareFile && (
+                <button type="button" onClick={sharePicture} disabled={!pic} className="inline-flex items-center rounded-lg bg-stone-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                  Share picture…
+                </button>
+              )}
+              {pic ? (
+                <a href={pic.href} download={`card-${slug}.jpg`} className={btnSecondary}>
+                  Download picture ({pic.kb} KB)
+                </a>
+              ) : (
+                <span className={`${btnSecondary} opacity-60`}>Preparing picture…</span>
+              )}
+            </div>
           </div>
           <p className="break-all text-xs text-muted">{url}</p>
           {dirty && <p className="text-xs text-amber-700">You changed something. Press Save so the shared card shows your latest changes.</p>}
