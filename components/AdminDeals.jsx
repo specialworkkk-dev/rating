@@ -82,7 +82,10 @@ function SharedRules({ shared, onSaved }) {
     <form onSubmit={save} className={`${card} space-y-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold">Rules for all shops</h2>
-        <a href="/app/admin/deals/billing" className={`${btnSecondary} !px-3 !py-1.5 !text-xs`}>Billing: what each shop owes ›</a>
+        <span className="flex flex-wrap gap-2">
+          <a href="/app/admin/deals/promote" className={`${btnSecondary} !px-3 !py-1.5 !text-xs`}>📣 Share the app: ad picture + QR ›</a>
+          <a href="/app/admin/deals/billing" className={`${btnSecondary} !px-3 !py-1.5 !text-xs`}>Billing: what each shop owes ›</a>
+        </span>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm font-medium">
