@@ -215,7 +215,7 @@ export default async function OffersPage({ searchParams }) {
       {tab === "prizes" && shop.wheelEnabled && <WheelPanel wheels={wheels} shopName={shop.name} lang={lang} wheelUrl={`${await siteUrl()}/r/${shop.slug}/offers`} />}
 
       {tab === "links" && (<>
-      <MarketingLinks slug={shop.slug} stats={links} />
+      <MarketingLinks slug={shop.slug} stats={links} cardOn={shop.linkCard?.on === true} />
 
       <ShopPhoneCard phone={shop.publicPhone || ""} />
       </>)}

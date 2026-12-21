@@ -16,6 +16,7 @@ import GettingStarted from "@/components/GettingStarted";
 import PausedNotice from "@/components/PausedNotice";
 import OwnerWalletCard from "@/components/OwnerWalletCard";
 import QrPoster from "@/components/QrPoster";
+import LinkCardSetup from "@/components/LinkCardSetup";
 import ShopSocialCard from "@/components/ShopSocialCard";
 import SpikeWarning from "@/components/SpikeWarning";
 import StatsCards from "@/components/StatsCards";
@@ -24,6 +25,8 @@ import { BRAND } from "@/lib/brand";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
 import { fmtNum } from "@/lib/format";
 import { getOwnerContext } from "@/lib/ownerContext";
+import { plainLinkCard } from "@/lib/linkCardCore";
+import ShopPage from "@/models/ShopPage";
 import { getShopSpike } from "@/lib/spike";
 import { addonLabels } from "@/lib/addons";
 import { formatINR, holdDiscountPct, totalPrice } from "@/lib/pricing";
@@ -73,6 +76,7 @@ export default async function DashboardPage({ searchParams }) {
     holdDiscountStatus(),
     shop.offersEnabled ? Offer.exists({ shopId: shop._id }) : true,
   ]);
+  const shopPageLive = shop.shopPageEnabled ? Boolean((await ShopPage.findOne({ shopId: shop._id }).select("published").lean())?.published) : false;
   // Every 2 months: suggest deleting feedback older than 2 months (never automatic).
   const oldFeedback = hasAgreedToTerms(shop, termsVersion) ? await feedbackReminderCount(shop) : 0;
   const festival = paused ? null : upcomingFestival(istDayKey(new Date()));
@@ -142,6 +146,15 @@ export default async function DashboardPage({ searchParams }) {
           version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${POSTER_DESIGN}`}
         />
         <ShopSocialCard instagram={shop.instagramUrl || ""} facebook={shop.facebookUrl || ""} />
+        {(shop.offersEnabled || shopPageLive) && (
+          <LinkCardSetup
+            baseUrl={base}
+            slug={shop.slug}
+            shopName={shop.name}
+            initial={plainLinkCard(shop.linkCard)}
+            can={{ offers: Boolean(shop.offersEnabled), shop: shopPageLive }}
+          />
+        )}
         {shop.rulesAcceptedAt && (
           <details className={`${card} group`}>
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">

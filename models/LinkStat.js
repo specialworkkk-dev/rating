@@ -7,7 +7,7 @@ const LinkStatSchema = new mongoose.Schema(
   {
     shopId: { type: mongoose.Schema.Types.ObjectId, ref: "Shop", required: true },
     day: { type: String, required: true }, // "2026-12-13", India time
-    source: { type: String, required: true }, // instagram | facebook | whatsapp
+    source: { type: String, required: true }, // instagram | facebook | whatsapp | card
     visits: { type: Number, default: 0 },
     signups: { type: Number, default: 0 },
   },

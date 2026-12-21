@@ -12,12 +12,15 @@ const ROWS = [
   { source: "whatsapp", label: "WhatsApp", hint: "Send it in chats, or put it in your WhatsApp Business profile." },
 ];
 
-export default function MarketingLinks({ slug, stats }) {
+const CARD_ROW = { source: "card", label: "Link card", hint: "Paste it in WhatsApp or Telegram: it shows as a picture card. Set it up on your Dashboard." };
+
+export default function MarketingLinks({ slug, stats, cardOn = false }) {
   const [copied, setCopied] = useState("");
   const by = Object.fromEntries((stats || []).map((s) => [s.source, s]));
+  const rows = cardOn || by.card?.visits ? [...ROWS, CARD_ROW] : ROWS; // the card row shows only for owners who use the card
 
   async function copy(source) {
-    const link = `${window.location.origin}/r/${slug}/offers?from=${source}`;
+    const link = source === "card" ? `${window.location.origin}/r/${slug}/card` : `${window.location.origin}/r/${slug}/offers?from=${source}`;
     const ok = await copyText(link);
     setCopied(ok ? source : "");
     if (ok) setTimeout(() => setCopied((c) => (c === source ? "" : c)), 2500);
@@ -32,7 +35,7 @@ export default function MarketingLinks({ slug, stats }) {
         </p>
       </div>
       <ul className="divide-y divide-stone-100">
-        {ROWS.map((r) => {
+        {rows.map((r) => {
           const s = by[r.source] || { visits: 0, signups: 0 };
           return (
             <li key={r.source} className="flex items-center gap-3 py-3">

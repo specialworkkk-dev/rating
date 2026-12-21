@@ -5,7 +5,7 @@ import { useEffect } from "react";
 // On the offers page: if the visitor came from the owner's Instagram / Facebook
 // / WhatsApp link (?from=...), remember where, and count the visit once.
 // No cookies, nothing personal: just the source name in this browser tab.
-const SOURCES = ["instagram", "facebook", "whatsapp"];
+const SOURCES = ["instagram", "facebook", "whatsapp", "card"];
 
 export default function LinkSource({ slug }) {
   useEffect(() => {
