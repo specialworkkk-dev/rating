@@ -1,19 +1,13 @@
-import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { INLINE_ICON } from "@/lib/inlineIcon";
 import { getLinkCard } from "@/lib/linkCard";
-import { cardDestination, defaultLine, LINK_CARD_STYLES, linkCardVersion } from "@/lib/linkCardCore";
-import { SHOP_CACHE_SECONDS } from "@/lib/shopCache";
+import { cardDestination, defaultLine, isPreviewBot, LINK_CARD_STYLES, linkCardVersion } from "@/lib/linkCardCore";
 import { siteUrl } from "@/lib/site";
 
 // The owner's optional link card. Pasted into WhatsApp / Telegram / Facebook this link shows as a
 // picture card; whoever taps it lands on the shop's offers page or shop page, which counts the visit as "Link card" (?from=card).
 // Never the rating page, and nothing here touches ratings or feedback.
-export const revalidate = 3600; // = SHOP_CACHE_SECONDS (must be a literal)
-export const dynamicParams = true;
-
-export async function generateStaticParams() {
-  return [];
-}
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -36,6 +30,10 @@ export default async function LinkCardPage({ params }) {
   const c = await getLinkCard(slug);
   if (!c) notFound();
   const to = cardDestination(c.slug, c.target);
+  // People are sent straight on with a real redirect, so the card is never painted for them first (no flash).
+  // Link-preview robots (WhatsApp, Telegram, Facebook ...) read the page header instead.
+  const ua = (await headers()).get("user-agent") || "";
+  if (ua && !isPreviewBot(ua)) redirect(to);
   const s = LINK_CARD_STYLES[c.style];
   // The whole card is the link. A person is sent on at once; link previews (which don't run scripts or follow
   // this refresh) read the picture and words from the page header above.

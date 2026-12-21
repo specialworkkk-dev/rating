@@ -151,13 +151,21 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
     window.dispatchEvent(new Event("rb:joined"));
   }
 
-  if (!env) return null;
+  // Before the browser has been checked, draw the usual card but keep it invisible: the space is already
+  // reserved, so nothing below it jumps when it appears.
+  const pending = !env;
+  const e = env || { inApp: false, iosNeedsHomeScreen: false, push: true };
 
   // Poster-scan page: Android / computers also see the (optional) WhatsApp form under the Follow button.
   const both = whatsappAlways && !showWhatsApp;
 
   return (
-    <section className="mt-8 rounded-2xl bg-white p-5 text-center shadow-sm ring-1 ring-stone-200" aria-label="Offers">
+    <section
+      className={`mt-8 rounded-2xl bg-white p-5 text-center shadow-sm ring-1 ring-stone-200${pending ? " invisible" : ""}`}
+      aria-label="Offers"
+      aria-hidden={pending ? "true" : undefined}
+      inert={pending ? true : undefined}
+    >
       <p className="text-2xl" aria-hidden="true">
         🔔
       </p>
@@ -219,17 +227,17 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
             <button type="submit" disabled={busy} className="w-full rounded-2xl bg-[#1f8f4e] px-6 py-3.5 font-semibold text-white disabled:opacity-60">
               {busy ? "Saving…" : "Get offers on WhatsApp"}
             </button>
-            {env.inApp && (
+            {e.inApp && (
               <p className="text-center text-xs text-muted">
                 For notifications instead, open this page in <b>Chrome</b> (⋮ menu → “Open in Chrome”) and tap Follow.
               </p>
             )}
-            {env.iosNeedsHomeScreen && (
+            {e.iosNeedsHomeScreen && (
               <p className="text-center text-xs text-muted">
                 Or get them as notifications: tap <b>Share</b> → <b>Add to Home Screen</b>, open it from your home screen, then tap Follow.
               </p>
             )}
-            {!env.iosNeedsHomeScreen && env.push && !both && (
+            {!e.iosNeedsHomeScreen && e.push && !both && (
               <button type="button" onClick={() => setShowWhatsApp(false)} className="block w-full text-center text-xs text-stone-500 underline">
                 Use notifications instead
               </button>

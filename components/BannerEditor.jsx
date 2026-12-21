@@ -145,7 +145,7 @@ const chip = (on) => `rounded-full px-3 py-1.5 text-xs font-medium whitespace-no
  * The banner editor: pick a layout, add the shop's own photo, edit the words, pick colours.
  * The banner redraws live in this browser; Download / Share give a PNG.
  */
-export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, logoUrl, offerPhotoUrl, showBrand = true, phone = null, instagramUrl = null, facebookUrl = null, packs = [], onClose }) {
+export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, logoUrl, offerPhotoUrl, showBrand = true, phone = null, instagramUrl = null, facebookUrl = null, packs = [], followQr = true, onClose }) {
   const canvasRef = useRef(null);
   const drag = useRef(null);
   const prefs = useMemo(() => (typeof window === "undefined" ? {} : loadPrefs()), []);
@@ -174,7 +174,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   const [validOn, setValidOn] = useState(endsOn || "");
   const [codeOn, setCodeOn] = useState(Boolean(code));
   const [codeText, setCodeText] = useState(code || "");
-  const [qrOn, setQrOn] = useState(true);
+  const [qrOn, setQrOn] = useState(followQr);
   const [fontReady, setFontReady] = useState(false);
   const [msg, setMsg] = useState("");
   const [rev, setRev] = useState(0);
@@ -198,9 +198,9 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
         code: codeOn ? codeText.trim() : "",
         endsLabel: dayLabel(validOn),
         phone,
-        link: typeof window === "undefined" ? "" : `${window.location.origin}/r/${shopSlug}/offers?from=${captionKind}`,
+        link: typeof window === "undefined" || !followQr ? "" : `${window.location.origin}/r/${shopSlug}/offers?from=${captionKind}`,
       }),
-    [captionKind, headline, shopName, category, codeOn, codeText, validOn, phone, shopSlug]
+    [captionKind, headline, shopName, category, codeOn, codeText, validOn, phone, shopSlug, followQr]
   );
   useEffect(() => {
     if (!captionEdited.current) setCaption(autoCaption);
@@ -272,10 +272,10 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
       cta: cta.trim(),
       validTill: dayLabel(validOn),
       code: codeOn && codeText.trim() ? codeText.trim() : null,
-      qrUrl: qrOn && shopSlug && typeof window !== "undefined" ? `${window.location.origin}/r/${shopSlug}/offers` : null,
+      qrUrl: followQr && qrOn && shopSlug && typeof window !== "undefined" ? `${window.location.origin}/r/${shopSlug}/offers` : null,
       showBrand,
     }),
-    [size, layout, look, category, palette, photo, photoPos, brighten, logo, shopName, headline, badgeText, cta, validOn, codeOn, codeText, qrOn, shopSlug, showBrand]
+    [size, layout, look, category, palette, photo, photoPos, brighten, logo, shopName, headline, badgeText, cta, validOn, codeOn, codeText, qrOn, shopSlug, showBrand, followQr]
   );
 
   // Measure the preview area (also when a laptop window is resized).
@@ -447,8 +447,17 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   })();
   const lockMsg = lockedPack ? `🔒 This design is part of the ${lockedPack.label} pack (premium). Pick another style, or ask us to switch the pack on.` : "";
 
+  // The picture would say "Your offer appears here" if the words were empty, so it is not saved or shared until there are words.
+  const noWords = () => {
+    if (headline.trim()) return false;
+    setTab("text");
+    setMsg("Write what the poster should say first (the box below), then download or share.");
+    return true;
+  };
+
   async function download() {
     if (lockedPack) return setMsg(lockMsg);
+    if (noWords()) return;
     setMsg("");
     try {
       const blob = await toBlob();
@@ -467,6 +476,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
 
   async function share() {
     if (lockedPack) return setMsg(lockMsg);
+    if (noWords()) return;
     setMsg("");
     try {
       const blob = await toBlob();
@@ -489,6 +499,7 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
   // WhatsApp Status wants a tall 9:16 picture, so this always shares the Story size, whatever size is on screen.
   async function shareStatus() {
     if (lockedPack) return setMsg(lockMsg);
+    if (noWords()) return;
     setMsg("");
     try {
       const blob = await canvasToBlob(await finalCanvas("story"));
@@ -807,10 +818,12 @@ export default function BannerEditor({ text, endsOn, code, shopSlug, shopName, l
                     />
                   )}
                 </div>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input type="checkbox" checked={qrOn} onChange={(e) => setQrOn(e.target.checked)} className="size-4 accent-stone-900" />
-                  Add a QR code (customers scan it to follow your offers)
-                </label>
+                {followQr && (
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" checked={qrOn} onChange={(e) => setQrOn(e.target.checked)} className="size-4 accent-stone-900" />
+                    Add a QR code (customers scan it to follow your offers)
+                  </label>
+                )}
               </>
             )}
 

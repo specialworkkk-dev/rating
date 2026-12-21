@@ -25,6 +25,7 @@ export default function OwnerActions({ lang, offers, shopPage, wheel, unread, ne
     offers && { href: "/app/dashboard/offers?tab=people", icon: "👥", label: t.tPeople, tone: "violet" },
     shopPage && { href: "/app/dashboard/shop", icon: "🏪", label: t.tShop, tone: "rose" },
     wheel && { href: "/app/dashboard/offers?tab=prizes", icon: "🎡", label: t.tPrize, tone: "amber" },
+    { href: "/app/dashboard/posters", icon: "🖼", label: t.tPoster, tone: "violet" },
     { href: "#qr", icon: "📱", label: t.tQr, tone: "stone" },
   ].filter(Boolean);
   const spoken = `${t.whatToDo} ${tiles.map((x) => x.label).join(". ")}.`;
