@@ -9,6 +9,7 @@ import Shop from "@/models/Shop";
 import { isOwnerOfShop } from "@/lib/viewer";
 import { issueTicket } from "@/lib/scanTicket";
 import { ticketSecret } from "@/lib/ticketSecret";
+import { checkQrKey } from "@/lib/shopQr";
 
 // One call per rating-page visit. It does two jobs at once:
 //  1. counts the scan (only when `count` is true: the first open in this
@@ -18,11 +19,11 @@ export async function POST(req) {
   const rl = await rateLimit(`scan:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 60, windowMs: 10 * MINUTE });
   if (!rl.ok) return tooMany(rl.retryAfter);
 
-  const { slug, source, count = true } = await readJson(req);
+  const { slug, source, count = true, k } = await readJson(req);
   if (typeof slug !== "string" || !slug) return bad("slug is required");
 
   await connectDB();
-  const shop = await Shop.findOne({ slug: slug.toLowerCase() }).select("_id status trialEndsAt paidUntil").lean();
+  const shop = await Shop.findOne({ slug: slug.toLowerCase() }).select("_id status trialEndsAt paidUntil qrSigned qrVersion").lean();
   if (!shop) return bad("Shop not found", 404);
   if (!isShopActive(shop)) return Response.json({ ok: false, paused: true });
 
@@ -39,9 +40,11 @@ export async function POST(req) {
     );
   }
   // A ticket for this visit (reloads get a fresh one too). The rating brings it back; see lib/scanTicket.js.
+  // A shop with the signed QR only hands out a ticket to a visit that came from its printed QR (a good key). The rating
+  // page works either way, and the rating is saved either way; without a ticket it just doesn't count toward the burn.
   let ticket = null;
   try {
-    ticket = issueTicket(ticketSecret(), String(shop._id));
+    if (!shop.qrSigned || checkQrKey(ticketSecret(), k, String(shop._id), shop.qrVersion || 1)) ticket = issueTicket(ticketSecret(), String(shop._id));
   } catch {}
   return Response.json({ ok: true, ownShop: false, ticket });
 }

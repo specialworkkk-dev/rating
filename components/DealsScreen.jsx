@@ -35,6 +35,7 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
       key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${loc?.lat},${loc?.lng},${loc?.area}|${deals.map((d) => d.id + d.hidden).join()}`}
       slug={slug}
+      lang={lang}
       limit={shop.dealsLimit}
       initialDeals={deals}
       initialLocation={Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null}

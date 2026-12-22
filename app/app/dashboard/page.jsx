@@ -145,10 +145,15 @@ export default async function DashboardPage({ searchParams }) {
 
         {hold.active && hasAgreedToTerms(shop, termsVersion) && <OwnerWalletCard initial={walletState(shop, hold)} symbol={TOKEN_SYMBOL} />}
         <div id="qr" className="scroll-mt-32" />
+        {shop.qrSigned && (
+          <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+            🔏 Your poster’s QR is signed by Review Booster. Download and print the poster below, and use only that one. Customers who scan it can rate you as usual.
+          </p>
+        )}
         <QrPoster
           endpoint="/api/dashboard/qr"
           ratingUrl={ratingUrl}
-          version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${POSTER_DESIGN}`}
+          version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${shop.qrSigned ? shop.qrVersion || 1 : 0}-${POSTER_DESIGN}`}
         />
         <ShopSocialCard instagram={shop.instagramUrl || ""} facebook={shop.facebookUrl || ""} />
         {(shop.offersEnabled || shopPageLive) && (

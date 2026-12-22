@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
-import { istToday } from "@/lib/dealsCore";
+import { categoryById, DEAL_CATEGORIES, istToday } from "@/lib/dealsCore";
 import { withPhotoImage } from "@/lib/readPhoto";
 
 async function shrinkPhoto(file) {
@@ -32,7 +32,7 @@ function Msg({ m }) {
 }
 
 /** Location setup, "x of N used", the add-a-product form and the list. */
-export default function DealsManager({ limit, initialDeals, initialLocation, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, w, slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -51,7 +51,8 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
   const [rough, setRough] = useState(false); // the phone could only place the shop roughly
   const [savingLoc, setSavingLoc] = useState(false);
 
-  const blank = { name: "", oldPrice: "", newPrice: "", percent: "", endsOn: defaultEnds };
+  const blank = { name: "", oldPrice: "", newPrice: "", percent: "", endsOn: defaultEnds, category: "" };
+  const catName = (c) => c[lang] || c.en;
   const [f, setF] = useState(blank);
   const [photo, setPhoto] = useState(null); // { url, preview }
   const [uploading, setUploading] = useState(false);
@@ -254,6 +255,16 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
               {w.dlName}
               <input className={`${inputClass} mt-1`} value={f.name} onChange={set("name")} maxLength={60} placeholder={w.dlNameEx} required />
             </label>
+            <div>
+              <p className="text-sm font-medium">{w.dlCategory}</p>
+              <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label={w.dlCategory}>
+                {DEAL_CATEGORIES.map((c) => (
+                  <button key={c.id} type="button" aria-pressed={f.category === c.id} onClick={() => setF((v) => ({ ...v, category: v.category === c.id ? "" : c.id }))} className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${f.category === c.id ? "bg-ink text-white ring-ink" : "bg-white text-stone-700 ring-stone-300"}`}>
+                    {c.emoji} {catName(c)}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid grid-cols-3 gap-2">
               <label className="block text-sm font-medium">
                 {w.dlOld}
@@ -310,7 +321,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
                   <div className="grid size-20 shrink-0 place-items-center rounded-xl bg-stone-100 text-2xl" aria-hidden="true">🏷️</div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{d.name}</p>
+                  <p className="truncate font-semibold">{d.category && categoryById(d.category) ? `${categoryById(d.category).emoji} ` : ""}{d.name}</p>
                   <p className="text-sm">
                     {d.newPrice != null && <b>{inr(d.newPrice)}</b>} {d.oldPrice != null && <s className="text-muted">{inr(d.oldPrice)}</s>} {d.percent != null && <span className="font-semibold text-emerald-700">{fill(w.dlOff, { n: d.percent })}</span>}
                   </p>

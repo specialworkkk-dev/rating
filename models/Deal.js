@@ -9,6 +9,7 @@ const DealSchema = new mongoose.Schema(
     oldPrice: Number,
     newPrice: Number,
     percent: Number,
+    category: { type: String, maxlength: 20 }, // optional: food, fashion... (lib/dealsCore.js DEAL_CATEGORIES)
     endsAt: { type: Date, required: true }, // last moment of the last day (India)
     hidden: { type: Boolean, default: false }, // the admin can hide a product
     createdAt: { type: Date, default: Date.now },

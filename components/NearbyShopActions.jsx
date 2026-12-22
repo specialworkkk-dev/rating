@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { shareOut } from "@/components/useNearbySaved";
 
 function who() {
   try {
@@ -20,21 +21,28 @@ function tap(slug, kind) {
 }
 
 /** Counts the visit, and the two big buttons count a tap before they open Maps or the phone. */
-export default function NearbyShopActions({ slug, directionsUrl, phone }) {
+export default function NearbyShopActions({ slug, directionsUrl, phone, name = "", area = "", best = null }) {
   useEffect(() => tap(slug, "open"), [slug]);
   const tel = phone ? phone.replace(/[^\d+]/g, "") : "";
+  const share = () => {
+    const url = `${location.origin}/nearby/shop/${slug}`;
+    shareOut({ title: `${name} · Nearby Deals`, text: `🏷️ ${best ? `Up to ${best}% off at` : "Offers at"} ${name}${area ? `, ${area}` : ""}. See them: ${url}`, url });
+  };
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <a href={directionsUrl} target="_blank" rel="noopener noreferrer" onClick={() => tap(slug, "directions")} className="rounded-2xl bg-sky-600 py-4 text-center text-base font-bold text-white active:scale-[0.98]">
+    <div className="grid grid-cols-[1fr_1fr_auto] gap-2.5">
+      <a href={directionsUrl} target="_blank" rel="noopener noreferrer" onClick={() => tap(slug, "directions")} className="rounded-2xl bg-sky-600 py-3.5 text-center text-base font-bold text-white shadow-sm active:scale-[0.98]">
         🧭 Directions
       </a>
       {tel ? (
-        <a href={`tel:${tel}`} onClick={() => tap(slug, "call")} className="rounded-2xl bg-emerald-600 py-4 text-center text-base font-bold text-white active:scale-[0.98]">
+        <a href={`tel:${tel}`} onClick={() => tap(slug, "call")} className="rounded-2xl bg-emerald-600 py-3.5 text-center text-base font-bold text-white shadow-sm active:scale-[0.98]">
           📞 Call
         </a>
       ) : (
-        <span className="rounded-2xl bg-stone-200 py-4 text-center text-base font-bold text-stone-500">📞 No phone</span>
+        <span className="rounded-2xl bg-stone-200 py-3.5 text-center text-base font-bold text-stone-500">📞 No phone</span>
       )}
+      <button type="button" onClick={share} aria-label="Share this shop" className="grid w-14 place-items-center rounded-2xl bg-white text-xl shadow-sm ring-1 ring-stone-200 active:scale-95">
+        📤
+      </button>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import GoogleReviewLink from "./GoogleReviewLink";
 import StarRating from "./StarRating";
 import Unavailable from "@/app/r/[slug]/Unavailable";
 
+const keyFromUrl = () => new URLSearchParams(window.location.search).get("k") || undefined; // the signed QR's key, if this visit came from one
 const sourceFromUrl = () => (new URLSearchParams(window.location.search).get("src") === "nfc" ? "nfc" : "qr");
 
 // One request per page load: counts the scan (first open this session only,
@@ -27,7 +28,7 @@ function useVisit(slug, onOwnShop) {
     fetch("/api/scan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug, source, count }),
+      body: JSON.stringify({ slug, source, count, k: keyFromUrl() }),
       keepalive: true,
     })
       .then((r) => (r.ok ? r.json() : null))

@@ -56,6 +56,10 @@ const ShopSchema = new mongoose.Schema(
     dealsMaxDays: { type: Number, min: 1, max: 60 }, // a product stays listed for at most this many days
     dealsPrice: { type: Number, min: 0, max: 1000 }, // rupees per product per day
     dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 } },
+    // Admin switch: this shop's rating QR is signed (lib/shopQr.js): only ratings that start from the printed QR count
+    // toward the RBT burn. For shops without a Google listing a lower daily burn limit applies. Off unless the admin turns it on.
+    qrSigned: { type: Boolean, default: false },
+    qrVersion: { type: Number, default: 1, min: 1, max: 9999 }, // +1 = a new QR; earlier prints stop counting
     // Admin switch: banners made in the offer editor leave out the small "Made with Review Booster" line.
     hideBannerBrand: { type: Boolean, default: false },
     offersPrice: { type: Number, default: 199, min: 0, max: 1_000_000 },

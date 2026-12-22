@@ -8,6 +8,7 @@ import CopyButton from "@/components/CopyButton";
 import DeleteShopPanel from "@/components/DeleteShopPanel";
 import OwnerForm from "@/components/OwnerForm";
 import QrPoster from "@/components/QrPoster";
+import SignedQrPanel from "@/components/SignedQrPanel";
 import ShopContactCard from "@/components/ShopContactCard";
 import ShopForm from "@/components/ShopForm";
 import SpikeWarning from "@/components/SpikeWarning";
@@ -15,7 +16,9 @@ import SuspiciousPanel from "@/components/SuspiciousPanel";
 import { btnSecondary, card } from "@/components/ui";
 import { requirePageRole } from "@/lib/session";
 import { adminShop } from "@/lib/shopInput";
+import { ratingQrUrl } from "@/lib/shopQr";
 import { siteUrl } from "@/lib/site";
+import { ticketSecret } from "@/lib/ticketSecret";
 import { getTermsVersion } from "@/lib/tokenSettings";
 import { getShopSpike } from "@/lib/spike";
 import StatsCards from "@/components/StatsCards";
@@ -111,10 +114,17 @@ export default async function AdminShopPage({ params, searchParams }) {
       <SuspiciousPanel shopId={shop.id} bursts={bursts} />
       <BillingPanel shop={shop} />
       <AddonsPanel shop={shop} />
+      <SignedQrPanel
+        shopId={shop.id}
+        on={Boolean(doc.qrSigned)}
+        version={doc.qrVersion || 1}
+        hasGoogle={Boolean(doc.googlePlaceId)}
+        signedUrl={`${ratingQrUrl(base, doc, ticketSecret())}${doc.qrSigned ? "&src=nfc" : ""}`}
+      />
       <QrPoster
         endpoint={`/api/admin/shops/${shop.id}/qr`}
         ratingUrl={ratingUrl}
-        version={`${shop.slug}-${doc.updatedAt?.getTime?.() ?? ""}-${POSTER_DESIGN}`}
+        version={`${shop.slug}-${doc.updatedAt?.getTime?.() ?? ""}-${doc.qrSigned ? doc.qrVersion || 1 : 0}-${POSTER_DESIGN}`}
       />
       <OwnerForm
         shopId={shop.id}
