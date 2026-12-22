@@ -2,80 +2,64 @@
 
 import Link from "next/link";
 import { fmtKm } from "@/lib/dealsCore";
+import { OffBadge, Photo, inr } from "@/components/NearbyDeal";
+import { mapsUrl, openProduct, tap } from "@/components/nearbyTap";
+import { shopTier } from "@/lib/nearbyRank";
 
-const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
-const endFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-
-/** One product: photo, prices, % off and the last day. size "row" = a single product shown big with the details beside the photo. */
-export function Product({ d, size = "md" }) {
-  const save = d.oldPrice != null && d.newPrice != null ? d.oldPrice - d.newPrice : null;
-  const photo = (
-    <div className={`relative overflow-hidden rounded-2xl bg-stone-100 ${size === "row" ? "size-36 shrink-0 sm:size-44" : size === "sm" ? "aspect-square" : "aspect-[4/3]"}`}>
-      {d.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={d.imageUrl} alt={d.name} loading="lazy" className="size-full object-cover" />
-      ) : (
-        <div className="grid size-full place-items-center text-4xl" aria-hidden="true">🏷️</div>
-      )}
-      {d.percent != null && <span className="absolute top-2 left-2 rounded-full bg-red-600 px-2.5 py-1 text-xs font-extrabold text-white shadow">{d.percent}% OFF</span>}
-    </div>
-  );
-  if (size === "row") {
-    return (
-      <div className="flex min-w-0 items-center gap-4">
-        {photo}
+/** A shop in the list: who and where, a sideways row of its products (whole photos), and the Directions button. */
+export function ShopCard({ s, i = 0 }) {
+  const info = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, lat: s.lat, lng: s.lng, distanceKm: s.distanceKm ?? null };
+  const essential = shopTier(s) === 0;
+  return (
+    <article style={{ "--i": i }} className="nb-rise overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200">
+      <Link href={`/nearby/shop/${s.slug}`} className="flex items-center gap-3 p-3.5 active:bg-stone-50">
+        {s.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={s.logoUrl} alt="" className="size-12 shrink-0 rounded-xl bg-white object-cover ring-1 ring-stone-200" />
+        ) : (
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-100 to-lime-100 text-xl font-extrabold text-emerald-800" aria-hidden="true">{Array.from(s.name)[0]?.toUpperCase() || "🏪"}</span>
+        )}
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-lg leading-snug font-bold">{d.name}</p>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-            {d.newPrice != null && <b className="text-2xl">{inr(d.newPrice)}</b>}
-            {d.oldPrice != null && <s className="text-base text-stone-500">{inr(d.oldPrice)}</s>}
+          <h2 className="truncate text-[17px] leading-tight font-extrabold">{s.name}</h2>
+          <p className="truncate text-sm text-stone-600">
+            📍 {s.area}
+            {s.distanceKm != null ? ` · ${fmtKm(s.distanceKm)}` : ""}
           </p>
-          {save != null && save > 0 && <p className="mt-1 inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">You save {inr(save)}</p>}
-          <p className="mt-1.5 text-xs text-stone-500">⏳ Till {endFmt.format(new Date(d.endsAt))}</p>
+          <p className="mt-1 flex flex-wrap gap-1.5">
+            {essential && <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-emerald-800 uppercase ring-1 ring-emerald-200">🛒 Daily essentials</span>}
+            {s.bestPercent != null && <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-blue-700 uppercase ring-1 ring-blue-200">Up to {s.bestPercent}% off</span>}
+          </p>
         </div>
-      </div>
-    );
-  }
-  return (
-    <div className="min-w-0">
-      {photo}
-      <p className="mt-1.5 truncate text-sm font-semibold">{d.name}</p>
-      <p className="text-sm">
-        {d.newPrice != null && <b>{inr(d.newPrice)}</b>} {d.oldPrice != null && <s className="text-stone-500">{inr(d.oldPrice)}</s>}
-      </p>
-      <p className="text-xs text-stone-500">Till {endFmt.format(new Date(d.endsAt))}</p>
-    </div>
-  );
-}
+        <span className="shrink-0 text-2xl text-stone-300" aria-hidden="true">›</span>
+      </Link>
 
-/** A shop in the list: name, area, distance and a strip of its products. */
-export function ShopCard({ s }) {
-  return (
-    <Link href={`/nearby/shop/${s.slug}`} className="block rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-200 active:scale-[0.99]">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-bold">{s.name}</h2>
-          <p className="truncate text-sm text-stone-600">📍 {s.area}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {s.distanceKm != null && <p className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sm font-bold text-sky-800">{fmtKm(s.distanceKm)}</p>}
-          {s.bestPercent != null && <p className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700">up to {s.bestPercent}% off</p>}
-        </div>
+      <div className="flex snap-x gap-2.5 overflow-x-auto px-3.5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {s.deals.map((d) => (
+          <button key={d.id} type="button" onClick={() => openProduct({ ...d, shop: info }, info)} className="w-[6.6rem] shrink-0 snap-start text-left active:scale-[0.97]" aria-label={`${d.name}: see the full product`}>
+            <span className="relative block rounded-xl ring-1 ring-stone-200">
+              <OffBadge percent={d.percent} className="!left-1 !px-1.5 !text-[9px]" />
+              <Photo d={d} className="aspect-square rounded-xl" pad="p-1.5" />
+            </span>
+            <span className="mt-1 line-clamp-1 block text-xs font-semibold">{d.name}</span>
+            <span className="block text-sm">
+              <b>{inr(d.newPrice)}</b> {d.oldPrice != null && <s className="text-[11px] text-stone-400">{inr(d.oldPrice)}</s>}
+            </span>
+          </button>
+        ))}
       </div>
-      {(() => {
-        const shown = s.deals.slice(0, 3);
-        if (shown.length === 1) return <div className="mt-3"><Product d={shown[0]} size="row" /></div>;
-        return (
-          <div className={`mt-3 grid gap-2 ${shown.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
-            {shown.map((d) => (
-              <Product key={d.id} d={d} size={shown.length === 2 ? "md" : "sm"} />
-            ))}
-          </div>
-        );
-      })()}
-      <p className="mt-3 rounded-xl bg-sky-50 py-2 text-center text-sm font-bold text-sky-800">
-        {s.deals.length > 3 ? `See all ${s.deals.length} offers` : "See the offers"}, directions & call ›
-      </p>
-    </Link>
+
+      <div className="grid grid-cols-[1fr_auto] gap-2 px-3.5 pb-3.5">
+        {Number.isFinite(s.lat) && Number.isFinite(s.lng) ? (
+          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => tap(s.slug, "directions")} className="rounded-xl bg-emerald-700 py-2.5 text-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]">
+            🧭 Directions · get the offer
+          </a>
+        ) : (
+          <span />
+        )}
+        <Link href={`/nearby/shop/${s.slug}`} className="rounded-xl bg-stone-100 px-4 py-2.5 text-center text-sm font-extrabold text-stone-800 active:scale-[0.98]">
+          {s.deals.length} offer{s.deals.length === 1 ? "" : "s"} ›
+        </Link>
+      </div>
+    </article>
   );
 }

@@ -1,24 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { tap } from "@/components/nearbyTap";
 import { shareOut } from "@/components/useNearbySaved";
-
-function who() {
-  try {
-    let d = localStorage.getItem("nb_d");
-    if (!d) {
-      d = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-      localStorage.setItem("nb_d", d);
-    }
-    return d;
-  } catch {
-    return null;
-  }
-}
-
-function tap(slug, kind) {
-  fetch("/api/nearby/tap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, kind, d: who() }), keepalive: true }).catch(() => {});
-}
 
 /** Counts the visit, and the two big buttons count a tap before they open Maps or the phone. */
 export default function NearbyShopActions({ slug, directionsUrl, phone, name = "", area = "", best = null }) {
@@ -33,12 +17,12 @@ export default function NearbyShopActions({ slug, directionsUrl, phone, name = "
       <p className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-4 py-3 text-[15px] leading-snug font-extrabold text-amber-950 shadow-sm">
         <span className="text-2xl" aria-hidden="true">🎁</span>
         <span>
-          Want these offers? Tap <span className="whitespace-nowrap rounded-md bg-sky-600 px-1.5 py-0.5 text-white">🧭 Directions</span> and walk in today!
+          Want these offers? Tap <span className="whitespace-nowrap rounded-md bg-emerald-700 px-1.5 py-0.5 text-white">🧭 Directions</span> and walk in today!
         </span>
-        <span className="ml-auto text-xl font-black text-sky-700 motion-safe:animate-bounce" aria-hidden="true">⬇</span>
+        <span className="ml-auto text-xl font-black text-emerald-700 motion-safe:animate-bounce" aria-hidden="true">⬇</span>
       </p>
     <div className="grid grid-cols-[1fr_1fr_auto] gap-2.5">
-      <a href={directionsUrl} target="_blank" rel="noopener noreferrer" onClick={() => tap(slug, "directions")} className="rounded-2xl bg-sky-600 py-3.5 text-center text-base font-bold text-white shadow-sm ring-4 ring-amber-300/70 active:scale-[0.98]">
+      <a href={directionsUrl} target="_blank" rel="noopener noreferrer" onClick={() => tap(slug, "directions")} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-bold text-white shadow-sm ring-4 ring-amber-300/70 active:scale-[0.98]">
         🧭 Directions
       </a>
       {tel ? (

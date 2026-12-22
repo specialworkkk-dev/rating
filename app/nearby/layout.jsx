@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { preconnect } from "react-dom";
 import NearbyInstall, { InstallChip } from "@/components/NearbyInstall";
 import NearbyRegister from "@/components/NearbyRegister";
+import ProductSheet from "@/components/ProductSheet";
 
 export const metadata = {
   title: "Nearby Deals",
@@ -9,17 +11,29 @@ export const metadata = {
   appleWebApp: { capable: true, title: "Nearby Deals", statusBarStyle: "default" },
   icons: { icon: "/icons/nearby-192.png", apple: "/icons/nearby-apple-touch.png" },
 };
-export const viewport = { themeColor: "#0369a1" };
+export const viewport = { themeColor: "#fcd34d" };
+
+/** The photo store's address, so the phone opens that connection while the page is still loading (saves a visible delay on the first photo). */
+function photoOrigin() {
+  try {
+    return process.env.R2_PUBLIC_URL ? new URL(process.env.R2_PUBLIC_URL.trim()).origin : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function NearbyLayout({ children }) {
+  const origin = photoOrigin();
+  if (origin) preconnect(origin);
   return (
     <div className="min-h-dvh bg-stone-50">
       <NearbyRegister />
       <NearbyInstall />
-      <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-3">
-          <Link href="/nearby" className="flex items-center gap-2 text-lg font-extrabold text-sky-800">
-            <span aria-hidden="true">🏷️</span> Nearby Deals
+      <ProductSheet />
+      <header className="sticky top-0 z-10 border-b border-amber-200/70 bg-amber-300/95 backdrop-blur">
+        <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5">
+          <Link href="/nearby" className="flex items-center gap-2 text-lg font-black tracking-tight text-stone-900">
+            <span className="grid size-8 place-items-center rounded-lg bg-emerald-700 text-base shadow-sm" aria-hidden="true">🏷️</span> Nearby Deals
           </Link>
           <InstallChip />
         </div>

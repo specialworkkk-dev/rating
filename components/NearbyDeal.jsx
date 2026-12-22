@@ -1,14 +1,37 @@
 "use client";
 
-import Link from "next/link";
 import { categoryById, fmtKm } from "@/lib/dealsCore";
 import { endsIn, isNew, savings, shareText } from "@/lib/nearbyUi";
+import { openProduct } from "@/components/nearbyTap";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
 
 export const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
 
-const TONE = { red: "bg-red-600 text-white", amber: "bg-amber-400 text-amber-950", calm: "bg-stone-900/75 text-white" };
+/** A soft colour per category, for the icon tiles and for products that have no photo. */
+export const CAT_TINT = {
+  food: "from-orange-100 to-amber-50",
+  sweets: "from-pink-100 to-rose-50",
+  grocery: "from-lime-100 to-emerald-50",
+  fashion: "from-fuchsia-100 to-purple-50",
+  electronics: "from-sky-100 to-indigo-50",
+  beauty: "from-rose-100 to-pink-50",
+  home: "from-amber-100 to-yellow-50",
+  health: "from-teal-100 to-cyan-50",
+  kids: "from-yellow-100 to-orange-50",
+  other: "from-stone-100 to-stone-50",
+};
 
+const TONE = { red: "bg-red-600 text-white", amber: "bg-amber-400 text-amber-950", calm: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200" };
+
+function Heart({ on }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`size-5 transition ${on ? "scale-110 fill-rose-500 stroke-rose-500" : "fill-none stroke-stone-600"}`} strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 5 6.3 5c2 0 3.5 1 4.2 2.2h3C14.2 6 15.7 5 17.7 5 21 5 23.1 8.4 21.6 11.8 19.5 16.4 12 21 12 21z" />
+    </svg>
+  );
+}
+
+/** The round heart on a photo. */
 export function SaveButton({ deal, className = "" }) {
   const { has, toggle } = useSaved();
   const on = has(deal.id);
@@ -24,9 +47,24 @@ export function SaveButton({ deal, className = "" }) {
       }}
       className={`grid size-9 place-items-center rounded-full bg-white/95 shadow ring-1 ring-black/5 transition active:scale-90 ${className}`}
     >
-      <svg viewBox="0 0 24 24" className={`size-5 transition ${on ? "scale-110 fill-rose-500 stroke-rose-500" : "fill-none stroke-stone-600"}`} strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-        <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 5 6.3 5c2 0 3.5 1 4.2 2.2h3C14.2 6 15.7 5 17.7 5 21 5 23.1 8.4 21.6 11.8 19.5 16.4 12 21 12 21z" />
-      </svg>
+      <Heart on={on} />
+    </button>
+  );
+}
+
+/** The green "SAVE" button under a product (turns into "SAVED" once tapped), like an "ADD" button in a shopping app. */
+export function SavePill({ deal }) {
+  const { has, toggle } = useSaved();
+  const on = has(deal.id);
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={`${on ? "Remove from saved" : "Save"}: ${deal.name}`}
+      onClick={() => toggle(deal.id)}
+      className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-extrabold tracking-wide uppercase transition active:scale-90 ${on ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600"}`}
+    >
+      {on ? "✓ Saved" : "Save"}
     </button>
   );
 }
@@ -52,75 +90,101 @@ export function ShareButton({ deal, shop, className = "", label = false }) {
   );
 }
 
-/** The photo box: the product photo, or a soft colour with its category icon. */
-export function Photo({ d, className = "" }) {
+/** The "20% OFF" ribbon. */
+export function OffBadge({ percent, className = "" }) {
+  if (percent == null) return null;
+  return (
+    <span className={`absolute top-0 left-2 z-10 rounded-b-lg bg-blue-600 px-2 pt-1.5 pb-1 text-center text-[10px] leading-[1.05] font-black tracking-wide text-white uppercase shadow [clip-path:polygon(0_0,100%_0,100%_100%,50%_86%,0_100%)] ${className}`}>
+      <span className="block text-sm">{percent}%</span>OFF
+    </span>
+  );
+}
+
+/**
+ * The photo box. The WHOLE product is shown (never cropped): the photo sits inside the box at its own shape, on a soft
+ * colour. `fill` adds a blurred copy of the same photo behind it so a wide or tall photo doesn't leave plain bars.
+ */
+export function Photo({ d, className = "", fill = false, pad = "p-2" }) {
   const cat = d.category ? categoryById(d.category) : null;
   return (
-    <div className={`relative overflow-hidden bg-gradient-to-br from-amber-100 via-rose-100 to-sky-100 ${className}`}>
+    <div className={`relative overflow-hidden bg-gradient-to-b ${d.category && CAT_TINT[d.category] ? CAT_TINT[d.category] : "from-stone-100 to-white"} ${className}`}>
       {d.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={d.imageUrl} alt={d.name} loading="lazy" className="size-full object-cover" />
+        <>
+          {fill && <span aria-hidden="true" className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-2xl" style={{ backgroundImage: `url("${d.imageUrl}")` }} />}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={d.imageUrl} alt={d.name} loading="lazy" decoding="async" className={`relative size-full object-contain drop-shadow-md ${pad}`} />
+        </>
       ) : (
-        <div className="grid size-full place-items-center text-5xl opacity-80" aria-hidden="true">{cat?.emoji || "🏷️"}</div>
+        <div className="grid size-full place-items-center text-6xl drop-shadow-md" aria-hidden="true">{cat?.emoji || "🏷️"}</div>
       )}
-      {d.percent != null && <span className="absolute top-2 left-2 rounded-full bg-red-600 px-2.5 py-1 text-xs font-extrabold text-white shadow">{d.percent}% OFF</span>}
     </div>
   );
 }
 
 export function TimeChip({ d, className = "" }) {
   const t = endsIn(d.endsAt);
-  return <span suppressHydrationWarning className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[t.tone]} ${className}`}>{t.tone === "red" ? "⏰ " : ""}{t.label}</span>;
+  return <span suppressHydrationWarning className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide uppercase ${TONE[t.tone]} ${className}`}>{t.tone === "red" ? "⏰ " : ""}{t.label}</span>;
 }
 
 export function Price({ d, big = false }) {
   const save = savings(d);
   return (
     <p className="flex flex-wrap items-baseline gap-x-1.5">
-      {d.newPrice != null && <b className={big ? "text-xl" : "text-base"}>{inr(d.newPrice)}</b>}
-      {d.oldPrice != null && <s className="text-sm text-stone-500">{inr(d.oldPrice)}</s>}
+      {d.newPrice != null && <b className={big ? "text-2xl" : "text-[15px]"}>{inr(d.newPrice)}</b>}
+      {d.oldPrice != null && <s className={`text-stone-400 ${big ? "text-base" : "text-xs"}`}>{inr(d.oldPrice)}</s>}
       {save != null && big && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">Save {inr(save)}</span>}
     </p>
   );
 }
 
-/** A product in a sideways strip on the home screen. */
-export function DealTile({ d }) {
+/**
+ * A product card (home strips, shop page). Tapping it opens the full-product view; the green button saves it.
+ * `shop` is needed only where the product does not carry its shop (the shop's own page).
+ */
+export function DealTile({ d, shop, wide = false, i = 0 }) {
+  const s = d.shop || shop;
+  const full = { ...d, shop: s };
   return (
-    <div className="relative w-44 shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
-      <Link href={`/nearby/shop/${d.shop.slug}`} className="block active:opacity-90">
-        <div className="relative">
-          <Photo d={d} className="aspect-square" />
-          <TimeChip d={d} className="absolute bottom-2 left-2" />
-          {isNew(d.addedAt) && <span className="absolute right-2 bottom-2 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-extrabold text-white">NEW</span>}
+    <article style={{ "--i": i }} className={`nb-rise flex flex-col ${wide ? "w-full" : "w-[9.6rem] shrink-0 snap-start"}`}>
+      <button type="button" onClick={() => openProduct(full, s)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: see the full product`}>
+        <div className="relative rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
+          <OffBadge percent={d.percent} />
+          <Photo d={d} className="aspect-square rounded-2xl" />
+          {isNew(d.addedAt) && <span className="absolute right-1.5 bottom-1.5 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-black text-white">NEW</span>}
         </div>
-        <div className="space-y-0.5 p-2.5">
-          <p className="truncate text-sm font-semibold">{d.name}</p>
-          <Price d={d} />
-          <p className="truncate text-xs text-stone-500">
-            🏪 {d.shop.name}
-            {d.shop.distanceKm != null ? ` · ${fmtKm(d.shop.distanceKm)}` : ""}
-          </p>
+        <div className="mt-1.5">
+          <TimeChip d={d} />
+          <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-[13px] leading-tight font-semibold">{d.name}</p>
+          {s && (
+            <p className="truncate text-[11px] text-stone-500">
+              {s.name}
+              {s.distanceKm != null ? ` · ${fmtKm(s.distanceKm)}` : ""}
+            </p>
+          )}
         </div>
-      </Link>
-      <SaveButton deal={d} className="absolute top-2 right-2" />
-    </div>
+      </button>
+      <div className="mt-1.5 flex items-end justify-between gap-1.5">
+        <Price d={d} />
+        <SavePill deal={d} />
+      </div>
+    </article>
   );
 }
 
-/** A product in the Saved list: photo on the left, details and buttons on the right. */
+/** A product in the Saved list. */
 export function SavedRow({ d }) {
   return (
     <div className="flex gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200">
-      <Link href={`/nearby/shop/${d.shop.slug}`} className="w-28 shrink-0">
+      <button type="button" onClick={() => openProduct(d, d.shop)} className="relative w-28 shrink-0" aria-label={`${d.name}: see the full product`}>
+        <OffBadge percent={d.percent} />
         <Photo d={d} className="aspect-square rounded-xl" />
-      </Link>
+      </button>
       <div className="flex min-w-0 flex-1 flex-col">
-        <Link href={`/nearby/shop/${d.shop.slug}`} className="min-w-0">
+        <button type="button" onClick={() => openProduct(d, d.shop)} className="min-w-0 text-left">
           <p className="line-clamp-2 font-semibold">{d.name}</p>
           <Price d={d} big />
-          <p className="mt-0.5 truncate text-xs text-stone-500">🏪 {d.shop.name}{d.shop.area ? ` · ${d.shop.area}` : ""}</p>
-        </Link>
+          <p className="mt-0.5 truncate text-xs text-stone-500">{d.shop.name}{d.shop.area ? ` · ${d.shop.area}` : ""}</p>
+        </button>
         <div className="mt-auto flex items-center gap-2 pt-2">
           <TimeChip d={d} />
           <span className="ml-auto" />
@@ -132,22 +196,6 @@ export function SavedRow({ d }) {
   );
 }
 
-/** A product on a shop's own page. */
-export function ProductCard({ d, shop }) {
-  return (
-    <div className="relative overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200">
-      <div className="relative">
-        <Photo d={d} className="aspect-[4/3]" />
-        <TimeChip d={d} className="absolute bottom-2 left-2" />
-        <SaveButton deal={d} className="absolute top-2 right-2" />
-      </div>
-      <div className="space-y-1 p-3">
-        <p className="line-clamp-2 leading-snug font-semibold">{d.name}</p>
-        <Price d={d} big />
-        <div className="pt-1">
-          <ShareButton deal={d} shop={shop} label className="!bg-stone-100" />
-        </div>
-      </div>
-    </div>
-  );
-}
+/** Kept for the shop page's own list. */
+export const ProductCard = DealTile;
+

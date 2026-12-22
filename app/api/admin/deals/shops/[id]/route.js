@@ -1,3 +1,4 @@
+import { clearNearbyCache } from "@/lib/deals";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { cleanDealsLimit, DEALS_LIMIT_MAX, DEAL_MAX_DAYS } from "@/lib/dealsCore";
@@ -43,5 +44,6 @@ export async function PATCH(req, { params }) {
   await connectDB();
   const res = await Shop.updateOne({ _id: id }, update);
   if (!res.matchedCount) return bad("Shop not found", 404);
+  clearNearbyCache();
   return Response.json({ ok: true, ...out });
 }

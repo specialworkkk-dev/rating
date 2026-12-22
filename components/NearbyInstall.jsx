@@ -9,7 +9,7 @@ const OPEN = "nb-install-open";
 
 function ShareGlyph() {
   return (
-    <svg viewBox="0 0 24 24" className="inline size-5 -translate-y-px align-middle text-sky-700" aria-label="Share" role="img">
+    <svg viewBox="0 0 24 24" className="inline size-5 -translate-y-px align-middle text-emerald-700" aria-label="Share" role="img">
       <path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -23,7 +23,7 @@ export function InstallChip() {
     <button
       type="button"
       onClick={() => (kind === "prompt" ? install() : window.dispatchEvent(new Event(OPEN)))}
-      className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-sky-700 px-3.5 py-1.5 text-sm font-bold text-white shadow-sm active:scale-95"
+      className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-1.5 text-sm font-bold text-white shadow-sm active:scale-95"
     >
       <span aria-hidden="true">⬇</span> Install app
     </button>
@@ -131,7 +131,7 @@ export default function NearbyInstall() {
         <ul className="mt-4 space-y-2.5">
           {PERKS.map(([icon, head, sub]) => (
             <li key={head} className="flex items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-50 text-lg" aria-hidden="true">{icon}</span>
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-lg" aria-hidden="true">{icon}</span>
               <p className="text-sm">
                 <b>{head}</b> <span className="text-stone-600">· {sub}</span>
               </p>
@@ -140,14 +140,14 @@ export default function NearbyInstall() {
         </ul>
 
         {kind === "ios" && (
-          <ol className="mt-4 space-y-2 rounded-2xl bg-sky-50 p-4 text-sm">
+          <ol className="mt-4 space-y-2 rounded-2xl bg-emerald-50 p-4 text-sm">
             <li>1. Tap the <ShareGlyph /> <b>Share</b> button at the bottom (or top) of Safari.</li>
             <li>2. Scroll down and tap <b>“Add to Home Screen”</b> ➕</li>
             <li>3. Tap <b>Add</b>. Open it from your home screen.</li>
           </ol>
         )}
         {kind === "menu" && (
-          <ol className="mt-4 space-y-2 rounded-2xl bg-sky-50 p-4 text-sm">
+          <ol className="mt-4 space-y-2 rounded-2xl bg-emerald-50 p-4 text-sm">
             <li>1. Tap the <b>⋮</b> menu at the top right of your browser.</li>
             <li>2. Tap <b>“Install app”</b> or <b>“Add to Home screen”</b>.</li>
             <li>3. Tap <b>Install</b>.</li>
@@ -176,9 +176,9 @@ export default function NearbyInstall() {
 
         <div className="mt-5 flex gap-3">
           {kind === "prompt" ? (
-            <button type="button" onClick={accept} className="flex-1 rounded-2xl bg-sky-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">⬇ Install app</button>
+            <button type="button" onClick={accept} className="flex-1 rounded-2xl bg-emerald-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">⬇ Install app</button>
           ) : (
-            <button type="button" onClick={() => setOpen(false)} className="flex-1 rounded-2xl bg-sky-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">Got it</button>
+            <button type="button" onClick={() => setOpen(false)} className="flex-1 rounded-2xl bg-emerald-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">Got it</button>
           )}
           <button type="button" onClick={notNow} className="rounded-2xl px-4 py-3.5 text-base font-semibold text-stone-500 active:bg-stone-100">Not now</button>
         </div>

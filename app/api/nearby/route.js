@@ -1,4 +1,4 @@
-import { getNearby } from "@/lib/deals";
+import { getNearby, getNearbyCached } from "@/lib/deals";
 import { bad } from "@/lib/http";
 import { getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
 
@@ -15,6 +15,6 @@ export async function GET(req) {
   const lng = has ? Number(sp.get("lng")) : null;
   if (has && (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)) return bad("That position isn’t valid");
   const q = (sp.get("q") || "").slice(0, 60);
-  const shops = await getNearby({ lat, lng, q });
+  const shops = !has && !q ? await getNearbyCached() : await getNearby({ lat, lng, q });
   return Response.json({ shops }, { headers: { "Cache-Control": "public, max-age=20, s-maxage=30, stale-while-revalidate=30" } });
 }

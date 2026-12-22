@@ -78,3 +78,121 @@ body {
     animation: none;
   }
 }
+
+/* Nearby Deals (customer app): the 3D and entrance motion. Everything stops for people who ask for less motion. */
+@keyframes nb-sway {
+  0%,
+  100% {
+    transform: rotateY(-22deg) rotateX(7deg) rotateZ(-2deg);
+  }
+  50% {
+    transform: rotateY(22deg) rotateX(-4deg) rotateZ(2deg);
+  }
+}
+@keyframes nb-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -9px, 0);
+  }
+}
+@keyframes nb-rise {
+  from {
+    opacity: 0;
+    transform: perspective(700px) translate3d(0, 22px, -40px) rotateX(-12deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes nb-shine {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  55%,
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+@keyframes nb-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(4, 120, 87, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(4, 120, 87, 0);
+  }
+}
+@keyframes nb-sheet {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes nb-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.nb-scene {
+  perspective: 800px;
+}
+.nb-3d {
+  transform-style: preserve-3d;
+}
+.nb-sway {
+  animation: nb-sway 6s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+.nb-float {
+  animation: nb-float 4.2s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.nb-rise {
+  animation: nb-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 60ms);
+}
+.nb-shine {
+  position: relative;
+  overflow: hidden;
+}
+.nb-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: nb-shine 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.nb-ring {
+  animation: nb-ring 1.8s ease-out infinite;
+}
+.nb-sheet {
+  animation: nb-sheet 0.32s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.nb-fade {
+  animation: nb-fade 0.25s ease both;
+}
+.nb-tilt {
+  transition: transform 0.35s ease;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-sway,
+  .nb-float,
+  .nb-rise,
+  .nb-shine::after,
+  .nb-ring,
+  .nb-sheet,
+  .nb-fade {
+    animation: none;
+  }
+}

@@ -8,12 +8,16 @@ import { withPhotoImage } from "@/lib/readPhoto";
 
 async function shrinkPhoto(file) {
   return withPhotoImage(file, (img) => {
-    const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    // The app shows photos at most ~450 px wide (about 900 px on a sharp screen): bigger only makes every customer wait.
+    const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+    // WebP is about a third smaller than JPEG at the same look; a phone that can't make one answers with PNG, so fall back to JPEG.
+    return new Promise((resolve) =>
+      canvas.toBlob((webp) => (webp && webp.type === "image/webp" ? resolve(webp) : canvas.toBlob(resolve, "image/jpeg", 0.8)), "image/webp", 0.78)
+    );
   });
 }
 
@@ -124,7 +128,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
     try {
       const small = await shrinkPhoto(file);
       const body = new FormData();
-      body.append("file", new File([small], "product.jpg", { type: "image/jpeg" }));
+      body.append("file", new File([small], small.type === "image/webp" ? "product.webp" : "product.jpg", { type: small.type }));
       const res = await api("/api/dashboard/deals/image", { method: "POST", headers: hx, body });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t upload the photo");

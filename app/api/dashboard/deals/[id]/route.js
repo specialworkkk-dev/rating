@@ -1,3 +1,4 @@
+import { clearNearbyCache } from "@/lib/deals";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { stopCharging } from "@/lib/dealsBilling";
@@ -18,5 +19,6 @@ export async function DELETE(_req, { params }) {
   if (!deal) return bad("Product not found", 404);
   // Only drop the photo if no other product of this shop uses it.
   if (deal.imageUrl && !(await Deal.exists({ shopId: user.shopId, imageUrl: deal.imageUrl }))) await deleteImage(deal.imageUrl).catch(() => {});
+  clearNearbyCache();
   return Response.json({ ok: true });
 }

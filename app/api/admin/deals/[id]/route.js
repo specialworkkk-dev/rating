@@ -1,3 +1,4 @@
+import { clearNearbyCache } from "@/lib/deals";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { markHidden } from "@/lib/dealsBilling";
@@ -17,5 +18,6 @@ export async function PATCH(req, { params }) {
   const res = await Deal.updateOne({ _id: id }, { $set: { hidden } });
   if (!res.matchedCount) return bad("Product not found", 404);
   await markHidden(id, hidden); // hidden days are not charged
+  clearNearbyCache();
   return Response.json({ ok: true, hidden });
 }

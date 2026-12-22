@@ -93,3 +93,15 @@ test("share message and saved list", () => {
   assert.deepEqual(toggleId(["a", 5, "b"], "z"), ["z", "a", "b"]);
   assert.equal(toggleId(Array.from({ length: 200 }, (_, i) => `i${i}`), "new").length, 200);
 });
+
+test("the recommended order puts daily essentials first, and the essentials strip holds only those", () => {
+  const shops = [
+    shop("fashion", [d(1, { category: "fashion", percent: 70 })]),
+    shop("kirana", [d(2, { category: "grocery", percent: 10 }), d(3, { category: "fashion", percent: 5 })]),
+    shop("sweets", [d(4, { category: "sweets", percent: 30 })]),
+  ];
+  assert.deepEqual(sortShops(shops, "rec").map((s) => s.slug), ["kirana", "sweets", "fashion"]);
+  assert.deepEqual(pickStrips(shops, now).essentials.map((x) => x.id), ["2"]);
+  assert.deepEqual(categoryCounts(shops).map((c) => c.id), ["grocery", "sweets", "fashion"]);
+  assert.equal(flattenDeals(shops)[0].shop.lat, null);
+});

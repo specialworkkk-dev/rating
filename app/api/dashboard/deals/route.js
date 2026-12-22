@@ -1,5 +1,5 @@
 import { connectDB } from "@/lib/db";
-import { ownerDeal } from "@/lib/deals";
+import { clearNearbyCache, ownerDeal } from "@/lib/deals";
 import { rulesFor } from "@/lib/dealsBillingCore";
 import { cleanDeal, istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
@@ -51,5 +51,6 @@ export async function POST(req) {
     await Deal.deleteOne({ _id: deal._id }); // never show a product that isn't on the bill
     throw e;
   }
+  clearNearbyCache();
   return Response.json({ deal: ownerDeal(deal) }, { status: 201 });
 }

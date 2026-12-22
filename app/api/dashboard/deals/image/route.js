@@ -32,7 +32,7 @@ export async function POST(req) {
   if (!imageMatches(bytes, file.type)) return bad("That file isn’t a real JPG, PNG or WebP photo");
   const key = `deals/${shop._id}/${Date.now()}-${randomBytes(4).toString("hex")}.${ext}`;
   try {
-    return Response.json({ url: await putImage(key, bytes, file.type) });
+    return Response.json({ url: await putImage(key, bytes, file.type, { immutable: true }) });
   } catch (err) {
     console.error("[deals] photo upload failed:", err?.message);
     return bad("Couldn’t upload the photo. Please try again.", 502);
