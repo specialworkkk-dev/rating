@@ -8,7 +8,7 @@ import { BRAND } from "@/lib/brand";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { getFeedbackPage } from "@/lib/stats";
 
-export const metadata = { title: `Feedback · ${BRAND.name}` };
+export const metadata = { title: `Messages · ${BRAND.name}` };
 
 /** Page 2 for owners: the private complaints inbox. */
 export default async function FeedbackPage() {

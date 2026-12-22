@@ -54,6 +54,7 @@ export default function NavLinks({ links, variant = "bar" }) {
                   )}
                 </span>
                 <span className="max-w-full truncate">{l.short || l.label}</span>
+                {l.badge > 0 && <span className="sr-only"> ({l.badge})</span>}
               </>
             ) : tabs ? (
               <span className="flex flex-col items-center gap-0.5 leading-tight">

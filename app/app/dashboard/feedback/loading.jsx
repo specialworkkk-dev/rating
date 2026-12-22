@@ -1,9 +1,10 @@
+import { ownerMain } from "@/components/ui";
 import { Bone, CardBones, LoadingLabel } from "@/components/Skeleton";
 
 /** Shown instantly when opening Feedback. */
 export default function FeedbackLoading() {
   return (
-    <main className="mx-auto max-w-5xl space-y-5 px-4 py-6" aria-busy="true">
+    <main className={ownerMain} aria-busy="true">
       <LoadingLabel />
       <div className="space-y-2">
         <Bone className="h-7 w-48" />

@@ -90,7 +90,7 @@ export default function AppHeader({ user, shop = null, title = "", badge = 0, li
       )}
     </HeaderShell>
     {bottomNav && <NavLinks links={links} variant="bottom" />}
-    <InstallBanner lift={bottomNav} />
+    <InstallBanner lift={bottomNav && links.length > 0} />
     </>
   );
 }

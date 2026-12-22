@@ -1,9 +1,10 @@
+import { ownerMain } from "@/components/ui";
 import { Bone, CardBones, LoadingLabel } from "@/components/Skeleton";
 
 /** Shown instantly when opening the Dashboard; the header stays in place. */
 export default function DashboardLoading() {
   return (
-    <main className="mx-auto max-w-5xl space-y-5 px-4 py-6" aria-busy="true">
+    <main className={ownerMain} aria-busy="true">
       <LoadingLabel />
       <div className="h-56 animate-pulse rounded-3xl bg-stone-800/90 motion-reduce:animate-none sm:h-60" />
       <div className="flex items-center justify-between pt-1">

@@ -87,3 +87,11 @@ test("an empty list still gives a valid file with only the header", () => {
   const f = unzip(shopsWorkbook([], { now: NOW }));
   assert.match(f["xl/worksheets/sheet1.xml"], /<dimension ref="A1:V1"\/>/);
 });
+
+test("characters XML cannot hold are dropped, and very long text is cut to Excel's cell limit", () => {
+  const f = unzip(shopsWorkbook([{ name: "Bad\uFFFE\uFFFFname\u0001", slug: "bad", status: "trial", live: true, totalPrice: 499, contact: { notes: "x".repeat(40000) }, activity: {} }], { now: NOW }));
+  const sheet = f["xl/worksheets/sheet1.xml"];
+  assert.doesNotMatch(sheet, /[\uFFFE\uFFFF\u0001]/);
+  assert.match(sheet, /Badname/);
+  assert.ok(!sheet.includes("x".repeat(32768)));
+});

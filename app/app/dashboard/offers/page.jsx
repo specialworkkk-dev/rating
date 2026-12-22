@@ -72,7 +72,7 @@ export default async function OffersPage({ searchParams }) {
   const t = tr(lang);
   if (!shop?.offersEnabled) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-6">
+      <main className={ownerMain}>
         <Premium shop={shop || {}} />
       </main>
     );

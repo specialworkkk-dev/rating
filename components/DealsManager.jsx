@@ -8,6 +8,9 @@ import { withPhotoImage } from "@/lib/readPhoto";
 
 class PhotoReadError extends Error {}
 
+// A failed request (phone offline, server unreachable). Other errors are shown as they are, never as "no internet".
+const isNetworkError = (err) => err instanceof TypeError && /fetch|network|load failed|connection/i.test(err.message || "");
+
 async function shrinkPhoto(file, max = 900) {
   return withPhotoImage(file, (img) => {
     // The app shows photos at most ~450 px wide (about 900 px on a sharp screen): bigger only makes every customer wait.
@@ -63,7 +66,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     return res;
   };
   // What the owner reads when something goes wrong: in their language, never a raw browser message.
-  const failText = (err) => (err instanceof PhotoReadError ? w.dlPhotoRead : err instanceof TypeError ? w.dlNoNet : err.message); // TypeError: the phone couldn't reach us
+  const failText = (err) => (err instanceof PhotoReadError ? w.dlPhotoRead : isNetworkError(err) ? w.dlNoNet : err.message);
   const httpMsg = (res, json, fallback) => json?.error || (res.status === 429 ? w.dlTooMany : res.status === 413 || res.status >= 500 ? w.dlUpFail : fallback);
   const [deals, setDeals] = useState(initialDeals);
   const [loc, setLoc] = useState(initialLocation);

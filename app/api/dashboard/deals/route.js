@@ -7,6 +7,7 @@ import { bad, readJson } from "@/lib/http";
 import { imageStore, isShopOfferImage } from "@/lib/imageStore";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { requireShopOwner } from "@/lib/dealsAccess";
+import { isShopActive } from "@/lib/shop";
 import Deal from "@/models/Deal";
 import DealListing from "@/models/DealListing";
 import Shop from "@/models/Shop";
@@ -18,9 +19,10 @@ export async function POST(req) {
   const { user, error } = await requireShopOwner();
   if (error) return error;
   await connectDB();
-  const shop = await Shop.findById(user.shopId).select("_id dealsLimit dealsMaxDays dealsPrice dealsLocation dealsPhoto name").lean();
+  const shop = await Shop.findById(user.shopId).select("_id dealsLimit dealsMaxDays dealsPrice dealsLocation dealsPhoto name status trialEndsAt paidUntil").lean();
   if (!shop) return bad("Shop not found", 404);
   if (!(shop.dealsLimit > 0)) return bad("Products on discount aren’t switched on for your shop", 403);
+  if (!isShopActive(shop)) return bad("Your shop is paused or its plan has ended, so products can’t be added now. Please contact support.", 403); // never bill or list for a shop that is off
   if (!Number.isFinite(shop.dealsLocation?.lat)) return bad("Set your shop location first, so customers nearby can find you");
   if (imageStore() && !shop.dealsPhoto) return Response.json({ error: "Add a photo of your shop first, so customers can recognise it when they arrive", code: "need_front" }, { status: 409 });
   const rl = await rateLimit(`dealadd:${shop._id}`, { limit: 60, windowMs: HOUR });
