@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import NearbyShopActions from "@/components/NearbyShopActions";
 import { DealTile } from "@/components/NearbyDeal";
+import ShopFront from "@/components/ShopFront";
 import { getShopDeals } from "@/lib/deals";
 import { googleDirectionsUrl } from "@/lib/dealsCore";
 import { rankShops } from "@/lib/nearbyRank";
@@ -18,7 +19,7 @@ export default async function NearbyShopPage({ params }) {
   const { slug } = await params;
   const s = await getShopDeals(slug);
   if (!s) notFound();
-  const shop = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, lat: s.lat, lng: s.lng, distanceKm: null };
+  const shop = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, photoUrl: s.photoUrl, lat: s.lat, lng: s.lng, distanceKm: null };
   const deals = rankShops([s])[0].deals; // daily essentials first
   return (
     <div className="space-y-4">
@@ -38,6 +39,7 @@ export default async function NearbyShopPage({ params }) {
           </div>
         </div>
         {s.address && <p className="relative mt-2 text-sm text-stone-700">{s.address}</p>}
+        {s.photoUrl && <ShopFront url={s.photoUrl} name={s.name} className="relative mt-3" />}
         <div className="relative mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
           <span className="rounded-full bg-white/80 px-3 py-1 text-stone-800 shadow-sm">🏷️ {deals.length} product{deals.length === 1 ? "" : "s"} on discount</span>
           {s.bestPercent != null && <span className="rounded-full bg-blue-600 px-3 py-1 text-white shadow-sm">Up to {s.bestPercent}% off</span>}

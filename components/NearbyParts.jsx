@@ -8,14 +8,14 @@ import { shopTier } from "@/lib/nearbyRank";
 
 /** A shop in the list: who and where, a sideways row of its products (whole photos), and the Directions button. */
 export function ShopCard({ s, i = 0 }) {
-  const info = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, lat: s.lat, lng: s.lng, distanceKm: s.distanceKm ?? null };
+  const info = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, photoUrl: s.photoUrl, lat: s.lat, lng: s.lng, distanceKm: s.distanceKm ?? null };
   const essential = shopTier(s) === 0;
   return (
     <article style={{ "--i": i }} className="nb-rise overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200">
       <Link href={`/nearby/shop/${s.slug}`} className="flex items-center gap-3 p-3.5 active:bg-stone-50">
-        {s.logoUrl ? (
+        {s.logoUrl || s.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={s.logoUrl} alt="" className="size-12 shrink-0 rounded-xl bg-white object-cover ring-1 ring-stone-200" />
+          <img src={s.logoUrl || s.photoUrl} alt="" loading="lazy" decoding="async" className="size-12 shrink-0 rounded-xl bg-white object-cover ring-1 ring-stone-200" />
         ) : (
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-100 to-lime-100 text-xl font-extrabold text-emerald-800" aria-hidden="true">{Array.from(s.name)[0]?.toUpperCase() || "🏪"}</span>
         )}

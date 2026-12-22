@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import ShopFront from "@/components/ShopFront";
 import { OffBadge, Photo, Price, SaveButton, ShareButton, TimeChip } from "@/components/NearbyDeal";
 import { mapsUrl, tap, telHref } from "@/components/nearbyTap";
 import { categoryById, fmtKm } from "@/lib/dealsCore";
@@ -161,6 +162,8 @@ export default function ProductSheet() {
             </span>
             <span className="shrink-0 text-sm font-bold text-emerald-700">All offers ›</span>
           </Link>
+
+          {s.photoUrl && <ShopFront url={s.photoUrl} name={s.name} />}
 
           <p className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-4 py-3 text-[15px] leading-snug font-extrabold text-amber-950">
             <span className="text-2xl" aria-hidden="true">🎁</span>

@@ -4,7 +4,7 @@ import { rulesFor } from "@/lib/dealsBillingCore";
 import { cleanDeal, istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
 import { bad, readJson } from "@/lib/http";
-import { isShopOfferImage } from "@/lib/imageStore";
+import { imageStore, isShopOfferImage } from "@/lib/imageStore";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import Deal from "@/models/Deal";
@@ -18,10 +18,11 @@ export async function POST(req) {
   const { user, error } = await requireShopOwner();
   if (error) return error;
   await connectDB();
-  const shop = await Shop.findById(user.shopId).select("_id dealsLimit dealsMaxDays dealsPrice dealsLocation name").lean();
+  const shop = await Shop.findById(user.shopId).select("_id dealsLimit dealsMaxDays dealsPrice dealsLocation dealsPhoto name").lean();
   if (!shop) return bad("Shop not found", 404);
   if (!(shop.dealsLimit > 0)) return bad("Products on discount aren’t switched on for your shop", 403);
   if (!Number.isFinite(shop.dealsLocation?.lat)) return bad("Set your shop location first, so customers nearby can find you");
+  if (imageStore() && !shop.dealsPhoto) return bad("Add a photo of your shop first, so customers can recognise it when they arrive", 409);
   const rl = await rateLimit(`dealadd:${shop._id}`, { limit: 60, windowMs: HOUR });
   if (!rl.ok) return tooMany(rl.retryAfter);
 

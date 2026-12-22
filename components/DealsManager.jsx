@@ -6,10 +6,10 @@ import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
 import { categoryById, DEAL_CATEGORIES, istToday } from "@/lib/dealsCore";
 import { withPhotoImage } from "@/lib/readPhoto";
 
-async function shrinkPhoto(file) {
+async function shrinkPhoto(file, max = 900) {
   return withPhotoImage(file, (img) => {
     // The app shows photos at most ~450 px wide (about 900 px on a sharp screen): bigger only makes every customer wait.
-    const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
@@ -36,7 +36,7 @@ function Msg({ m }) {
 }
 
 /** Location setup, "x of N used", the add-a-product form and the list. */
-export default function DealsManager({ limit, initialDeals, initialLocation, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, w, lang = "en", slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -54,6 +54,10 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
   const [locating, setLocating] = useState(false);
   const [rough, setRough] = useState(false); // the phone could only place the shop roughly
   const [savingLoc, setSavingLoc] = useState(false);
+  const [front, setFront] = useState(initialShopPhoto); // photo of the shop front (url)
+  const [frontBusy, setFrontBusy] = useState(false);
+  const [frontMsg, setFrontMsg] = useState(null);
+  const needFront = canUploadPhoto && !front; // products need the shop photo first, so customers can recognise the shop
 
   const blank = { name: "", oldPrice: "", newPrice: "", percent: "", endsOn: defaultEnds, category: "" };
   const catName = (c) => c[lang] || c.en;
@@ -111,6 +115,28 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
       setLocMsg({ type: "error", text: err.message });
     } finally {
       setSavingLoc(false);
+    }
+  }
+
+  async function pickFront(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setFrontBusy(true);
+    setFrontMsg(null);
+    try {
+      const small = await shrinkPhoto(file, 1200);
+      const body = new FormData();
+      body.append("file", new File([small], small.type === "image/webp" ? "shop.webp" : "shop.jpg", { type: small.type }));
+      const res = await api("/api/dashboard/deals/shop-photo", { method: "POST", headers: hx, body });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t upload the photo");
+      setFront(json.url);
+      setFrontMsg({ type: "ok", text: w.dlFrontSaved });
+    } catch (err) {
+      setFrontMsg({ type: "error", text: err.message });
+    } finally {
+      setFrontBusy(false);
     }
   }
 
@@ -226,6 +252,24 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
         <Msg m={locMsg} />
       </section>
 
+      {canUploadPhoto && (
+        <section className={`${card} space-y-3`}>
+          <h2 className="text-lg font-bold">{w.dlFrontTitle}</h2>
+          <p className="text-sm text-muted">{w.dlFrontHint}</p>
+          {front ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={front} alt="Your shop" className="aspect-[16/10] w-full rounded-2xl object-cover ring-1 ring-stone-200" />
+          ) : (
+            <div className="grid aspect-[16/10] w-full place-items-center rounded-2xl bg-stone-100 text-5xl text-stone-400" aria-hidden="true">🏪</div>
+          )}
+          <label className={`${front ? btnSecondary : btnPrimary} block cursor-pointer text-center focus-within:ring-2 focus-within:ring-brand-500`}>
+            {frontBusy ? w.dlUploading : front ? w.dlFrontChange : w.dlFrontAdd}
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickFront} disabled={frontBusy} className="sr-only" aria-label="Photo of your shop" />
+          </label>
+          <Msg m={frontMsg} />
+        </section>
+      )}
+
       <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">{w.dlAdd}</h2>
@@ -235,6 +279,8 @@ export default function DealsManager({ limit, initialDeals, initialLocation, can
         </div>
         {!loc ? (
           <p className="text-sm text-muted">{w.dlLocFirst}</p>
+        ) : needFront ? (
+          <p className="text-sm text-amber-800">{w.dlFrontNeed}</p>
         ) : full ? (
           <p className="text-sm text-amber-800">{fill(w.dlFull, { n: limit })}</p>
         ) : (
