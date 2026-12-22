@@ -108,7 +108,10 @@ export default function NearbyApp() {
     load();
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || "null");
-      if (s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Date.now() - s.at < 7 * 86400e3) setLoc({ lat: s.lat, lng: s.lng });
+      if (s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Date.now() - s.at < 7 * 86400e3) {
+        setLoc({ lat: s.lat, lng: s.lng });
+        setSortKey((k) => k ?? "near"); // they asked for shops near them before: nearest first again
+      }
       else if (s) localStorage.removeItem(KEY);
     } catch {}
     if (new URLSearchParams(location.search).get("tab") === "saved") setTab("saved");
@@ -137,6 +140,7 @@ export default function NearbyApp() {
           localStorage.setItem(KEY, JSON.stringify({ lat: Math.round(where.lat * 1e3) / 1e3, lng: Math.round(where.lng * 1e3) / 1e3, at: Date.now() }));
         } catch {}
         setLoc(where);
+        setSortKey("near"); // "shops near me" means nearest first
         setStatus("idle");
       },
       (err) => setStatus(err.code === 1 ? "denied" : "error"),
@@ -149,6 +153,7 @@ export default function NearbyApp() {
       localStorage.removeItem(KEY);
     } catch {}
     setLoc(null);
+    setSortKey((k) => (k === "near" ? null : k));
   }
 
   const toList = () => setTimeout(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -207,7 +212,7 @@ export default function NearbyApp() {
         </div>
         {loc ? (
           <p className="relative flex items-center justify-between gap-2 rounded-2xl bg-white/80 px-4 py-2.5 text-sm font-bold text-stone-800 shadow-sm backdrop-blur">
-            <span>📍 Essentials first, then nearest</span>
+            <span>📍 {sort === "near" ? "Nearest shops first" : sort === "rec" ? "Essentials first, then nearest" : "Showing how far each shop is"}</span>
             <button type="button" onClick={forget} className="rounded-lg bg-stone-900/10 px-3 py-1.5 text-xs font-bold">Stop</button>
           </p>
         ) : (
