@@ -1,6 +1,9 @@
 import FeedbackList from "@/components/FeedbackList";
 import PausedNotice from "@/components/PausedNotice";
-import { card } from "@/components/ui";
+import PageHead from "@/components/PageHead";
+import { card, ownerMain } from "@/components/ui";
+import { getOwnerLang } from "@/lib/ownerLangServer";
+import { tr } from "@/lib/ownerLang";
 import { BRAND } from "@/lib/brand";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { getFeedbackPage } from "@/lib/stats";
@@ -25,18 +28,11 @@ export default async function FeedbackPage() {
     );
   }
 
-  const feedback = await getFeedbackPage(shop._id);
+  const [feedback, lang] = await Promise.all([getFeedbackPage(shop._id), getOwnerLang()]);
+  const t = tr(lang);
   return (
-    <main className="mx-auto max-w-5xl space-y-5 px-4 py-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight md:text-2xl">Private feedback</h1>
-        <p className="mt-1 text-sm text-muted md:text-base">
-          <span className="md:hidden">From customers who rated 1–3★. Only you can see them.</span>
-          <span className="hidden md:inline">
-            Messages from customers who rated you 1–3★. Only you can see them. Call or WhatsApp them to put things right.
-          </span>
-        </p>
-      </div>
+    <main className={ownerMain}>
+      <PageHead icon="💬" title={t.feedback} sub={t.feedbackSub} />
       <FeedbackList initial={feedback} />
     </main>
   );

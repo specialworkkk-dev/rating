@@ -5,12 +5,12 @@ import WhatsAppOffersList from "@/components/WhatsAppOffersList";
 import WheelPanel from "@/components/WheelPanel";
 import Link from "next/link";
 import Speak from "@/components/Speak";
-import LangSwitch from "@/components/LangSwitch";
+import PageHead from "@/components/PageHead";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { siteUrl } from "@/lib/site";
 import WheelSpin from "@/models/WheelSpin";
-import { card } from "@/components/ui";
+import { card, ownerMain } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { fmtNum } from "@/lib/format";
 import { LEGAL } from "@/lib/legal";
@@ -147,11 +147,8 @@ export default async function OffersPage({ searchParams }) {
   ];
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">🎁 {t.offers}</h1>
-        <Speak text={TABS.map((x) => x[2]).join(". ")} lang={lang} label={t.listen} />
-      </div>
+    <main className={ownerMain}>
+      <PageHead icon="🎁" title={t.offers} action={<Speak text={TABS.map((x) => x[2]).join(". ")} lang={lang} label={t.listen} />} />
 
       <nav className="grid gap-2" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} aria-label={t.offers}>
         {TABS.map(([id, icon, label]) => (
@@ -245,8 +242,6 @@ export default async function OffersPage({ searchParams }) {
         people={waPeople.map((p) => ({ id: String(p._id), name: p.name || "", phone: p.phone }))}
       />
       )}
-
-      <LangSwitch lang={lang} label={t.language} />
 
       <p className="text-xs text-muted">
         Never offer discounts or gifts in exchange for a rating or a Google review. Offers must be open to all your followers.

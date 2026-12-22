@@ -75,14 +75,18 @@ export default function NearbyApp() {
   const searchRef = useRef(null);
   const listRef = useRef(null);
   const loadedAt = useRef(0);
+  const reqId = useRef(0); // only the newest request may fill the screen, so a slow older one can't overwrite it
 
   async function load() {
+    const mine = ++reqId.current;
     setFailed(false);
     try {
       // The page already started this request while the app was still downloading (see app/nearby/page.jsx).
       const early = window.__nbEarly;
       window.__nbEarly = null;
       const json = (early && (await early)) || (await fetch("/api/nearby").then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad")))));
+      if (!Array.isArray(json?.shops)) throw new Error("bad");
+      if (mine !== reqId.current) return;
       setShops(json.shops);
       loadedAt.current = Date.now();
       try {
@@ -91,7 +95,7 @@ export default function NearbyApp() {
         else localStorage.removeItem(SNAPSHOT_KEY);
       } catch {}
     } catch {
-      setFailed(true);
+      if (mine === reqId.current) setFailed(true);
     }
   }
 
@@ -231,7 +235,7 @@ export default function NearbyApp() {
         </div>
       </section>
 
-      {failed && (
+      {failed && shops === null && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
           <span>Couldn’t load the shops. Check your internet.</span>
           <button type="button" onClick={load} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white">Try again</button>
@@ -354,7 +358,7 @@ export default function NearbyApp() {
           {[
             { k: "home", label: "Home", on: tab === "home", act: () => go("home") },
             { k: "search", label: "Search", on: false, act: () => { setTab("home"); window.scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => searchRef.current?.focus(), 250); } },
-            { k: "saved", label: "Saved", on: tab === "saved", act: () => go("saved"), badge: saved.ids.length },
+            { k: "saved", label: "Saved", on: tab === "saved", act: () => go("saved"), badge: shops ? savedDeals.length : saved.ids.length },
             { k: "share", label: "Share app", on: false, act: () => shareOut({ title: "Nearby Deals", text: "🏷️ Discounts from shops near you! See today’s offers, get directions or call the shop. Free, no login:", url: `${location.origin}/nearby` }) },
           ].map((b) => (
             <button key={b.k} type="button" onClick={b.act} aria-current={b.on ? "page" : undefined} className={`relative flex flex-col items-center gap-0.5 py-2.5 active:bg-stone-100 ${b.on ? "text-emerald-700" : ""}`}>

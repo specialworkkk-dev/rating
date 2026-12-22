@@ -3,12 +3,15 @@ import ActivityChart from "@/components/ActivityChart";
 import ActivityTable from "@/components/ActivityTable";
 import PausedNotice from "@/components/PausedNotice";
 import PeriodSummary from "@/components/PeriodSummary";
-import { card } from "@/components/ui";
+import PageHead from "@/components/PageHead";
+import { card, ownerMain } from "@/components/ui";
+import { getOwnerLang } from "@/lib/ownerLangServer";
+import { tr } from "@/lib/ownerLang";
 import { BRAND } from "@/lib/brand";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { getDailySeries, getMonthlySeries, normalizeRange } from "@/lib/stats";
 
-export const metadata = { title: `Daily ratings · ${BRAND.name}` };
+export const metadata = { title: `Ratings · ${BRAND.name}` };
 
 const RANGES = [
   { key: "7", label: "7 days" },
@@ -37,23 +40,21 @@ export default async function DailyRatingsPage({ searchParams }) {
   // 7 and 30 days: a bar per day. 12 months: a bar per month (365 daily bars
   // would be unreadable).
   const range = normalizeRange((await searchParams).range);
+  const t = tr(await getOwnerLang());
   const monthly = range === "all";
   const series = monthly ? await getMonthlySeries(shop._id, 12) : await getDailySeries(shop._id, range === "7" ? 7 : 30);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-5 px-4 py-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold tracking-tight md:text-2xl">Daily ratings</h1>
-          <p className="mt-1 text-sm text-muted md:text-base">How many customers rated you each day, and how happy they were.</p>
-        </div>
-        <div className="flex w-full rounded-xl bg-stone-200/60 p-1 text-sm md:w-auto">
+    <main className={ownerMain}>
+      <PageHead icon="⭐" title={t.daily} sub={t.ratingsSub} />
+      <div>
+        <div className="flex w-full rounded-xl bg-stone-200/60 p-1 text-sm">
           {RANGES.map((r) => (
             <Link
               key={r.key}
               href={`/app/dashboard/ratings?range=${r.key}`}
               scroll={false}
-              className={`flex-1 rounded-lg px-3 py-1.5 text-center md:flex-none ${range === r.key ? "bg-white font-medium shadow-sm" : "text-stone-600 hover:text-ink"}`}
+              className={`flex-1 rounded-lg px-3 py-1.5 text-center ${range === r.key ? "bg-white font-medium shadow-sm" : "text-stone-600 hover:text-ink"}`}
             >
               {r.label}
             </Link>

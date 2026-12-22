@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import CopyButton from "./CopyButton";
+import PageHead from "./PageHead";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "./ui";
 import { useBackLayers } from "./useBackLayers";
 import { ACCENTS, DAY_NAMES, LIMITS, istNow, newId, parseMenuText } from "@/lib/shopPageCore";
@@ -330,7 +331,7 @@ function ShareTab({ page, set, urls, qr, shopName }) {
   );
 }
 
-export default function ShopPageEditor({ shopName, initial, urls, qr, hasPhone }) {
+export default function ShopPageEditor({ title = "Shop", shopName, initial, urls, qr, hasPhone }) {
   const [tab, setTab] = useState("menu");
   const [page, setPage] = useState(initial);
   const [status, setStatus] = useState("saved"); // saved | dirty | saving | error
@@ -393,15 +394,16 @@ export default function ShopPageEditor({ shopName, initial, urls, qr, hasPhone }
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">Shop page</h1>
-          <p className="mt-1 text-sm text-muted">Your menu and mini website. ⭐ Premium</p>
-        </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${pill[1]}`} role="status">
-          {pill[0]}
-        </span>
-      </div>
+      <PageHead
+        icon="🏪"
+        title={title}
+        sub="Your menu and mini website. ⭐ Premium"
+        action={
+          <span className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${pill[1]}`} role="status">
+            {pill[0]}
+          </span>
+        }
+      />
       {err && (
         <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">
           {err}

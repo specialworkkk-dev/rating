@@ -6,17 +6,30 @@ import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
 import { categoryById, DEAL_CATEGORIES, istToday } from "@/lib/dealsCore";
 import { withPhotoImage } from "@/lib/readPhoto";
 
+class PhotoReadError extends Error {}
+
 async function shrinkPhoto(file, max = 900) {
   return withPhotoImage(file, (img) => {
     // The app shows photos at most ~450 px wide (about 900 px on a sharp screen): bigger only makes every customer wait.
-    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w0 = img.naturalWidth || img.width;
+    const h0 = img.naturalHeight || img.height;
+    if (!(w0 > 0 && h0 > 0)) throw new PhotoReadError("unreadable");
+    const scale = Math.min(1, max / Math.max(w0, h0));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.naturalWidth * scale);
-    canvas.height = Math.round(img.naturalHeight * scale);
-    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    canvas.width = Math.max(1, Math.round(w0 * scale));
+    canvas.height = Math.max(1, Math.round(h0 * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new PhotoReadError("unreadable");
+    ctx.fillStyle = "#fff"; // a see-through PNG would turn black as a JPEG
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     // WebP is about a third smaller than JPEG at the same look; a phone that can't make one answers with PNG, so fall back to JPEG.
-    return new Promise((resolve) =>
-      canvas.toBlob((webp) => (webp && webp.type === "image/webp" ? resolve(webp) : canvas.toBlob(resolve, "image/jpeg", 0.8)), "image/webp", 0.78)
+    return new Promise((resolve, reject) =>
+      canvas.toBlob(
+        (webp) => (webp && webp.type === "image/webp" ? resolve(webp) : canvas.toBlob((jpg) => (jpg ? resolve(jpg) : reject(new PhotoReadError("unreadable"))), "image/jpeg", 0.8)),
+        "image/webp",
+        0.78
+      )
     );
   });
 }
@@ -43,9 +56,15 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   // A password changed or switched off by the admin while the page is open: start from the password box again.
   const api = async (url, opts = {}) => {
     const res = await fetch(url, opts);
-    if (res.status === 401 && slug) location.reload();
+    if (res.status === 401) {
+      if (slug) location.reload();
+      else location.href = "/app/login"; // the owner's sign-in ran out while the page was open
+    }
     return res;
   };
+  // What the owner reads when something goes wrong: in their language, never a raw browser message.
+  const failText = (err) => (err instanceof PhotoReadError ? w.dlPhotoRead : err instanceof TypeError ? w.dlNoNet : err.message); // TypeError: the phone couldn't reach us
+  const httpMsg = (res, json, fallback) => json?.error || (res.status === 429 ? w.dlTooMany : res.status === 413 || res.status >= 500 ? w.dlUpFail : fallback);
   const [deals, setDeals] = useState(initialDeals);
   const [loc, setLoc] = useState(initialLocation);
   const [editingLoc, setEditingLoc] = useState(!initialLocation);
@@ -112,7 +131,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       setEditingLoc(false);
       setLocMsg({ type: "ok", text: w.dlSavedLoc });
     } catch (err) {
-      setLocMsg({ type: "error", text: err.message });
+      setLocMsg({ type: "error", text: failText(err) });
     } finally {
       setSavingLoc(false);
     }
@@ -130,11 +149,11 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       body.append("file", new File([small], small.type === "image/webp" ? "shop.webp" : "shop.jpg", { type: small.type }));
       const res = await api("/api/dashboard/deals/shop-photo", { method: "POST", headers: hx, body });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Couldn’t upload the photo");
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
       setFront(json.url);
       setFrontMsg({ type: "ok", text: w.dlFrontSaved });
     } catch (err) {
-      setFrontMsg({ type: "error", text: err.message });
+      setFrontMsg({ type: "error", text: failText(err) });
     } finally {
       setFrontBusy(false);
     }
@@ -157,11 +176,11 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       body.append("file", new File([small], small.type === "image/webp" ? "product.webp" : "product.jpg", { type: small.type }));
       const res = await api("/api/dashboard/deals/image", { method: "POST", headers: hx, body });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Couldn’t upload the photo");
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
       discardPhoto(photo);
       setPhoto({ url: json.url });
     } catch (err) {
-      setMsg({ type: "error", text: err.message });
+      setMsg({ type: "error", text: failText(err) });
     } finally {
       setUploading(false);
     }
@@ -174,13 +193,19 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     try {
       const res = await api("/api/dashboard/deals", { method: "POST", headers: jsonH, body: JSON.stringify({ ...f, imageUrl: photo?.url || null }) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Couldn’t add the product");
+      if (!res.ok) {
+        if (json.code === "need_front") {
+          setFront(null); // this page was opened before the rule: show the shop photo box
+          throw new Error(w.dlFrontNeed);
+        }
+        throw new Error(httpMsg(res, json, w.dlUpFail));
+      }
       setDeals((d) => [json.deal, ...d]);
       setF(blank);
       setPhoto(null);
       setMsg({ type: "ok", text: w.dlAdded });
     } catch (err) {
-      setMsg({ type: "error", text: err.message });
+      setMsg({ type: "error", text: failText(err) });
     } finally {
       setSaving(false);
     }
@@ -195,7 +220,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t remove it");
       setDeals((all) => all.filter((x) => x.id !== d.id));
     } catch (err) {
-      setMsg({ type: "error", text: err.message });
+      setMsg({ type: "error", text: failText(err) });
     } finally {
       setRemoving(null);
     }
@@ -205,6 +230,27 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
 
   return (
     <div className="space-y-5">
+      {canUploadPhoto && (
+        <section className={`${card} space-y-3 ${front ? "" : "ring-2 ring-red-300"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">{w.dlFrontTitle}</h2>
+            <span className={`rounded-full px-3 py-1 text-xs font-bold ${front ? "bg-emerald-50 text-emerald-800" : "bg-red-100 text-red-800"}`}>{front ? "✓" : w.dlFrontReq}</span>
+          </div>
+          <p className="text-sm text-muted">{w.dlFrontHint}</p>
+          {front ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={front} alt="Your shop" className="aspect-[16/10] w-full rounded-2xl object-cover ring-1 ring-stone-200" />
+          ) : (
+            <div className="grid aspect-[16/10] w-full place-items-center rounded-2xl bg-stone-100 text-5xl text-stone-400" aria-hidden="true">🏪</div>
+          )}
+          <label className={`${front ? btnSecondary : btnPrimary} block cursor-pointer text-center focus-within:ring-2 focus-within:ring-brand-500`}>
+            {frontBusy ? w.dlUploading : front ? w.dlFrontChange : w.dlFrontAdd}
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickFront} disabled={frontBusy} className="sr-only" aria-label="Photo of your shop" />
+          </label>
+          <Msg m={frontMsg} />
+        </section>
+      )}
+
       <section className={`${card} space-y-3`}>
         <h2 className="text-lg font-bold">{w.dlWhere}</h2>
         {loc && !editingLoc ? (
@@ -251,24 +297,6 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         )}
         <Msg m={locMsg} />
       </section>
-
-      {canUploadPhoto && (
-        <section className={`${card} space-y-3`}>
-          <h2 className="text-lg font-bold">{w.dlFrontTitle}</h2>
-          <p className="text-sm text-muted">{w.dlFrontHint}</p>
-          {front ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={front} alt="Your shop" className="aspect-[16/10] w-full rounded-2xl object-cover ring-1 ring-stone-200" />
-          ) : (
-            <div className="grid aspect-[16/10] w-full place-items-center rounded-2xl bg-stone-100 text-5xl text-stone-400" aria-hidden="true">🏪</div>
-          )}
-          <label className={`${front ? btnSecondary : btnPrimary} block cursor-pointer text-center focus-within:ring-2 focus-within:ring-brand-500`}>
-            {frontBusy ? w.dlUploading : front ? w.dlFrontChange : w.dlFrontAdd}
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickFront} disabled={frontBusy} className="sr-only" aria-label="Photo of your shop" />
-          </label>
-          <Msg m={frontMsg} />
-        </section>
-      )}
 
       <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">

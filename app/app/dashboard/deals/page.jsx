@@ -1,8 +1,7 @@
-import Link from "next/link";
 import DealsScreen from "@/components/DealsScreen";
-import LangSwitch from "@/components/LangSwitch";
+import PageHead from "@/components/PageHead";
 import PausedNotice from "@/components/PausedNotice";
-import { card } from "@/components/ui";
+import { card, ownerMain } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { tr } from "@/lib/ownerLang";
@@ -30,15 +29,9 @@ export default async function DealsPage() {
   const lang = await getOwnerLang();
   const t = tr(lang);
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href="/app/dashboard" className="rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200">
-          ‹ {t.home}
-        </Link>
-        <h1 className="text-2xl font-bold">🏷️ {t.tDeals}</h1>
-      </div>
+    <main className={ownerMain}>
+      <PageHead icon="🏷️" title={t.tDeals} back={{ href: "/app/dashboard", label: t.home }} />
       <DealsScreen shop={shop} lang={lang} />
-      <LangSwitch lang={lang} label={t.language} />
     </main>
   );
 }

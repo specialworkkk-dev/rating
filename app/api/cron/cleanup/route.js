@@ -9,6 +9,7 @@ import { istDay } from "@/lib/linkStats";
 import LinkStat from "@/models/LinkStat";
 import Deal from "@/models/Deal";
 import Offer from "@/models/Offer";
+import Shop from "@/models/Shop";
 
 // Runs once a day from Vercel Cron (see vercel.json). Deletes raw records
 // older than the admin's setting (2 or 3 months, Admin → Services); the
@@ -47,6 +48,14 @@ export async function GET(req) {
     holdDiscount = { status: "error", error: String(err?.message || err).slice(0, 300) };
   }
   console.log("[hold-discount]", JSON.stringify(holdDiscount));
+  // Instagram / Facebook link counters older than about 13 months.
+  let linkStats;
+  try {
+    linkStats = { removed: (await LinkStat.deleteMany({ day: { $lt: istDay(new Date(Date.now() - 400 * 86400e3)) } })).deletedCount };
+  } catch (err) {
+    linkStats = { error: String(err?.message || err).slice(0, 200) };
+  }
+  console.log("[link-stats]", JSON.stringify(linkStats));
   // Offer photos uploaded but never sent (removed or abandoned), older than a day.
   let photos;
   try {
@@ -65,13 +74,14 @@ export async function GET(req) {
     dealPhotos = { error: String(err?.message || err).slice(0, 200) };
   }
   console.log("[deal-photos]", JSON.stringify(dealPhotos));
-  // Instagram / Facebook link counters older than about 13 months.
-  let linkStats;
+  // Shop-front photos that no shop uses any more (an upload that was replaced or whose shop was deleted).
+  let shopPhotos;
   try {
-    linkStats = { removed: (await LinkStat.deleteMany({ day: { $lt: istDay(new Date(Date.now() - 400 * 86400e3)) } })).deletedCount };
+    const used = await Shop.distinct("dealsPhoto", { dealsPhoto: { $exists: true } });
+    shopPhotos = await deleteUnusedOfferPhotos(new Set(used), 24 * 3_600_000, "shopfront/");
   } catch (err) {
-    linkStats = { error: String(err?.message || err).slice(0, 200) };
+    shopPhotos = { error: String(err?.message || err).slice(0, 200) };
   }
-  console.log("[link-stats]", JSON.stringify(linkStats));
-  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, linkStats });
+  console.log("[shop-photos]", JSON.stringify(shopPhotos));
+  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, shopPhotos, linkStats });
 }

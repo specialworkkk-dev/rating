@@ -35,7 +35,7 @@ export default function OwnerActions({ lang, offers, shopPage, wheel, deals, unr
   return (
     <section aria-label={t.whatToDo} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">{t.whatToDo}</h2>
+        <h2 className="text-lg font-bold">{t.whatToDo}</h2>
         <Speak text={spoken} lang={lang} label={t.listen} />
       </div>
 
@@ -54,13 +54,13 @@ export default function OwnerActions({ lang, offers, shopPage, wheel, deals, unr
         </Link>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map((x) => (
-          <Link key={x.href + x.label} href={x.href} className={`relative flex min-h-36 flex-col items-center justify-center gap-2 rounded-3xl p-4 text-center shadow-sm ring-1 active:scale-[0.98] ${tone[x.tone]}`}>
-            <span className="text-5xl leading-none" aria-hidden="true">
+          <Link key={x.href + x.label} href={x.href} className={`relative flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-2xl p-3 text-center shadow-sm ring-1 active:scale-[0.98] ${tone[x.tone]}`}>
+            <span className="text-4xl leading-none" aria-hidden="true">
               {x.icon}
             </span>
-            <span className="text-lg leading-tight font-bold">{x.label}</span>
+            <span className="text-base leading-tight font-bold">{x.label}</span>
             {x.badge > 0 && <span className="absolute top-3 right-3 grid min-w-7 place-items-center rounded-full bg-red-600 px-2 py-0.5 text-sm font-bold text-white">{x.badge > 99 ? "99+" : x.badge}</span>}
           </Link>
         ))}

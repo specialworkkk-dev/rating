@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { logout } from "@/app/app/login/actions";
+import { LANG_COOKIE, LANGS, tr } from "@/lib/ownerLang";
 
 function initials(name, email) {
   const src = (name || "").trim() || (email || "").split("@")[0];
@@ -10,8 +12,14 @@ function initials(name, email) {
 }
 
 /** Avatar button with a dropdown: who is logged in, their role, and Log out. */
-export default function AccountMenu({ name, email, role }) {
+export default function AccountMenu({ name, email, role, lang = null }) {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const t = tr(lang || "en"); // owners read the menu in their own language; the admin always in English
+  const pickLang = (id) => {
+    document.cookie = `${LANG_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
+    router.refresh();
+  };
   const ref = useRef(null);
 
   useEffect(() => {
@@ -63,16 +71,34 @@ export default function AccountMenu({ name, email, role }) {
           </div>
           <div className="px-4 pb-3">
             <span className="inline-flex rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-600">
-              {role === "admin" ? "Administrator" : "Shop owner"}
+              {role === "admin" ? "Administrator" : t.shopOwner}
             </span>
           </div>
+          {lang && (
+            <div className="border-t border-stone-100 px-4 py-3">
+              <p className="mb-2 text-xs font-medium text-muted">🌐 {t.language}</p>
+              <div className="flex gap-1.5" role="group" aria-label={t.language}>
+                {LANGS.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => pickLang(l.id)}
+                    aria-pressed={lang === l.id}
+                    className={`flex-1 rounded-full px-2 py-1.5 text-sm font-semibold ${lang === l.id ? "bg-stone-900 text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"}`}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="border-t border-stone-100 p-1.5">
             <a
               href={role === "admin" ? "/app/admin/password" : "/app/dashboard/password"}
               role="menuitem"
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-stone-50"
             >
-              <span aria-hidden="true">🔑</span> Change password
+              <span aria-hidden="true">🔑</span> {t.pwTitle}
             </a>
           </div>
           <div className="flex gap-4 border-t border-stone-100 px-4 py-2.5 text-xs text-muted">
@@ -109,7 +135,7 @@ export default function AccountMenu({ name, email, role }) {
                   strokeLinejoin="round"
                 />
               </svg>
-              Log out
+              {t.logOut}
             </button>
           </form>
         </div>

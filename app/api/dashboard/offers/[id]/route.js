@@ -16,7 +16,8 @@ export async function DELETE(_req, { params }) {
   if (!mongoose.isValidObjectId(id)) return bad("Invalid offer id");
   const offer = await Offer.findOneAndDelete({ _id: id, shopId: user.shopId }).select("imageUrl").lean();
   if (!offer) return bad("Offer not found", 404);
-  if (offer.imageUrl) await deleteImage(offer.imageUrl); // its photo goes too
+  // Its photo goes too, unless another offer of this shop still shows it.
+  if (offer.imageUrl && !(await Offer.exists({ shopId: user.shopId, imageUrl: offer.imageUrl }))) await deleteImage(offer.imageUrl);
   await WheelSpin.deleteMany({ offerId: id, shopId: user.shopId }); // and its Spin & Win results
   const shop = await Shop.findById(user.shopId).select("slug").lean();
   if (shop?.slug) {

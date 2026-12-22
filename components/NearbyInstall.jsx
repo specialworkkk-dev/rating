@@ -109,7 +109,7 @@ export default function NearbyInstall() {
 
   if (thanks) {
     return (
-      <div role="status" className="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-sm rounded-2xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white shadow-xl">
+      <div role="status" className="fixed inset-x-4 bottom-20 z-[70] mx-auto max-w-sm rounded-2xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white shadow-xl">
         🎉 Installed! Find “Nearby Deals” on your home screen.
       </div>
     );
@@ -117,7 +117,7 @@ export default function NearbyInstall() {
   if (!open || !kind || kind === "installed" || kind === "none") return null;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" role="dialog" aria-modal="true" aria-label="Install Nearby Deals" onClick={(e) => e.target === e.currentTarget && notNow()}>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40" role="dialog" aria-modal="true" aria-label="Install Nearby Deals" onClick={(e) => e.target === e.currentTarget && notNow()}>
       <div className="w-full max-w-xl rounded-t-3xl bg-white px-5 pt-5 shadow-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -57,19 +57,30 @@ export default function ProductSheet() {
 
   // To the shop page: step back out of the sheet's history entry first, so "back" from the shop page is one tap.
   const goShop = (e, url) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return; // "open in a new tab" keeps working
     e.preventDefault();
-    if (!pushed.current) return router.push(url);
+    if (url === path) return close(); // already on that shop's page: just close the sheet
+    if (!pushed.current || !window.history.state?.nbSheet) {
+      pushed.current = false;
+      return router.push(url);
+    }
+    let timer;
     const once = () => {
+      clearTimeout(timer);
       window.removeEventListener("popstate", once);
       router.push(url);
     };
     window.addEventListener("popstate", once);
+    timer = setTimeout(() => window.removeEventListener("popstate", once), 400); // no pop came: don't leave a trap for a later Back
     window.history.back();
   };
 
   const close = useCallback(() => {
     if (pushed.current && window.history.state?.nbSheet) window.history.back(); // the popstate handler below closes it
-    else setOpen(null);
+    else {
+      pushed.current = false;
+      setOpen(null);
+    }
   }, []);
 
   useEffect(() => {

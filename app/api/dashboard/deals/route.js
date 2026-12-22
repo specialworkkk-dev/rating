@@ -22,7 +22,7 @@ export async function POST(req) {
   if (!shop) return bad("Shop not found", 404);
   if (!(shop.dealsLimit > 0)) return bad("Products on discount aren’t switched on for your shop", 403);
   if (!Number.isFinite(shop.dealsLocation?.lat)) return bad("Set your shop location first, so customers nearby can find you");
-  if (imageStore() && !shop.dealsPhoto) return bad("Add a photo of your shop first, so customers can recognise it when they arrive", 409);
+  if (imageStore() && !shop.dealsPhoto) return Response.json({ error: "Add a photo of your shop first, so customers can recognise it when they arrive", code: "need_front" }, { status: 409 });
   const rl = await rateLimit(`dealadd:${shop._id}`, { limit: 60, windowMs: HOUR });
   if (!rl.ok) return tooMany(rl.retryAfter);
 

@@ -8,8 +8,10 @@ const KEY = "nb_saved";
 const EVT = "nb-saved";
 const EMPTY = [];
 let last = null;
+let mem = null; // when the phone blocks storage (private mode, some in-app browsers), saved products are kept for this visit only
 
 function read() {
+  if (mem) return mem;
   try {
     const raw = localStorage.getItem(KEY) || "[]";
     if (last && last.raw === raw) return last.list; // the same array each time, so React doesn't redraw for nothing
@@ -34,9 +36,12 @@ export function useSaved() {
   const ids = useSyncExternalStore(subscribe, read, () => EMPTY);
   const toggle = useCallback((id) => {
     const adding = !read().includes(id);
+    const next = toggleId(read(), id);
     try {
-      localStorage.setItem(KEY, JSON.stringify(toggleId(read(), id)));
-    } catch {}
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      mem = next;
+    }
     window.dispatchEvent(new Event(EVT));
     if (adding) window.dispatchEvent(new Event("nb-engaged")); // saving a product is the best moment to suggest installing
   }, []);

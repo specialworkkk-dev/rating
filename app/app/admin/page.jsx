@@ -2,7 +2,7 @@ import Link from "next/link";
 import AdminShopFilters from "@/components/AdminShopFilters";
 import Pagination from "@/components/Pagination";
 import StatusBadge from "@/components/StatusBadge";
-import { btnPrimary, card, fmtDate } from "@/components/ui";
+import { btnPrimary, btnSecondary, card, fmtDate } from "@/components/ui";
 import { requirePageRole } from "@/lib/session";
 import { fmtNum } from "@/lib/format";
 import { formatINR } from "@/lib/pricing";
@@ -142,9 +142,16 @@ export default async function AdminHome({ searchParams }) {
 
       <div className="flex items-center">
         <h1 className="text-xl font-bold">Shops</h1>
-        <Link href="/app/admin/shops/new" className={`${btnPrimary} ml-auto`}>
-          + Add shop
-        </Link>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {shops.length > 0 && (
+            <a href="/api/admin/shops/export" download className={btnSecondary} title="Every shop with status, plan end date, price, phone numbers and last 30 days of activity, as an Excel file">
+              ⬇ Download list (Excel)
+            </a>
+          )}
+          <Link href="/app/admin/shops/new" className={btnPrimary}>
+            + Add shop
+          </Link>
+        </div>
       </div>
 
       {shops.length > 0 && <AdminShopFilters counts={counts} />}

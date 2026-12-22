@@ -41,8 +41,9 @@ export async function POST(req) {
     console.error("[deals] shop photo upload failed:", err?.message);
     return bad("Couldn’t upload the photo. Please try again.", 502);
   }
-  await Shop.updateOne({ _id: shop._id }, { $set: { dealsPhoto: url } });
-  if (shop.dealsPhoto) await deleteImage(shop.dealsPhoto).catch(() => {}); // the one it replaces
+  // Swap in one step and delete whatever was there at that moment, so two uploads at once can't leave a photo behind.
+  const before = await Shop.findOneAndUpdate({ _id: shop._id }, { $set: { dealsPhoto: url } }, { new: false }).select("dealsPhoto").lean();
   clearNearbyCache();
+  if (before?.dealsPhoto && before.dealsPhoto !== url) await deleteImage(before.dealsPhoto).catch(() => {}); // the one it replaces
   return Response.json({ url });
 }

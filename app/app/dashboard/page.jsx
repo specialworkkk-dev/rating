@@ -21,7 +21,7 @@ import LinkCardSetup from "@/components/LinkCardSetup";
 import ShopSocialCard from "@/components/ShopSocialCard";
 import SpikeWarning from "@/components/SpikeWarning";
 import StatsCards from "@/components/StatsCards";
-import { card, fmtDate } from "@/components/ui";
+import { card, fmtDate, ownerMain } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
 import { fmtNum } from "@/lib/format";
@@ -104,10 +104,15 @@ export default async function DashboardPage({ searchParams }) {
 
   return (
     <>
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-6">
+      <main className={ownerMain}>
         {oldFeedback > 0 && <FeedbackReminder count={oldFeedback} />}
         <SpikeWarning spike={spike} />
-        {festival && <FestivalReminder festival={festival} offersOn={Boolean(shop.offersEnabled)} dismissed={festivalDismissed} />}
+
+        {/* Who you are and whether you are live, first. */}
+        <DashboardHero shop={shop} planText={planText} summary={summary} ratingUrl={ratingUrl} unread={stats.unreadFeedback} />
+
+        {/* A step that blocks everything else comes before the shortcuts. */}
+        {!hasAgreedToTerms(shop, termsVersion) && <FairRulesAgree rulesDone={Boolean(shop.rulesAcceptedAt)} />}
 
         <OwnerActions
           lang={lang}
@@ -119,9 +124,7 @@ export default async function DashboardPage({ searchParams }) {
           nextStep={!everRated ? "qr" : !sentAny ? "offer" : null}
         />
 
-        <DashboardHero shop={shop} planText={planText} summary={summary} ratingUrl={ratingUrl} unread={stats.unreadFeedback} />
-
-        {!hasAgreedToTerms(shop, termsVersion) && <FairRulesAgree rulesDone={Boolean(shop.rulesAcceptedAt)} />}
+        {festival && <FestivalReminder festival={festival} offersOn={Boolean(shop.offersEnabled)} dismissed={festivalDismissed} />}
         {!everRated && <GettingStarted />}
 
         <div className="flex flex-wrap items-center gap-3 pt-1">

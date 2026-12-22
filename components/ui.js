@@ -10,6 +10,9 @@ export const btnPrimary =
 export const btnSecondary =
   "inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-ink hover:bg-stone-50 disabled:opacity-60";
 
+/** Every owner page sits in the same column, with room at the bottom for the phone tab bar. */
+export const ownerMain = "mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-28 sm:pb-10";
+
 export const card = "rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200";
 
 const dateFmt = new Intl.DateTimeFormat("en-IN", {

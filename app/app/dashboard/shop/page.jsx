@@ -1,6 +1,8 @@
 import QRCode from "qrcode";
 import ShopPageEditor from "@/components/ShopPageEditor";
-import { card } from "@/components/ui";
+import { card, ownerMain } from "@/components/ui";
+import { getOwnerLang } from "@/lib/ownerLangServer";
+import { tr } from "@/lib/ownerLang";
 import { SHOP_PAGE_DEFAULT_PRICE } from "@/lib/addons";
 import { BRAND } from "@/lib/brand";
 import { connectDB } from "@/lib/db";
@@ -11,7 +13,7 @@ import { siteUrl } from "@/lib/site";
 import { plainShopPage } from "@/lib/shopPage";
 import ShopPage from "@/models/ShopPage";
 
-export const metadata = { title: `Shop page · ${BRAND.name}` };
+export const metadata = { title: `Shop · ${BRAND.name}` };
 
 function Teaser({ shop }) {
   const price = Number.isFinite(shop?.shopPagePrice) ? shop.shopPagePrice : SHOP_PAGE_DEFAULT_PRICE;
@@ -50,7 +52,7 @@ export default async function ShopPageDashboard() {
   const { shop } = await getOwnerContext();
   if (!shop?.shopPageEnabled) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-6">
+      <main className={ownerMain}>
         <Teaser shop={shop || {}} />
       </main>
     );
@@ -65,8 +67,9 @@ export default async function ShopPageDashboard() {
   const [menuQr, shopQr] = await Promise.all([qr(menuUrl, "#1c1917"), qr(shopUrl, "#1c1917")]);
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-6">
+    <main className={ownerMain}>
       <ShopPageEditor
+        title={tr(await getOwnerLang()).shopShort}
         shopName={shop.name}
         initial={initial}
         urls={{ shop: shopUrl, menu: menuUrl, shopIg: `${shopUrl}?from=instagram`, shopFb: `${shopUrl}?from=facebook` }}

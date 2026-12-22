@@ -34,7 +34,7 @@ function ShareIcon() {
  * Android/desktop Chrome: an Install button. iPhone/iPad: the Share → Add to
  * Home Screen steps (Apple has no install button). Hidden once installed.
  */
-export default function InstallBanner() {
+export default function InstallBanner({ lift = false }) {
   const [mode, setMode] = useState(null); // "prompt" | "ios" | null
   const [deferred, setDeferred] = useState(null);
 
@@ -76,7 +76,7 @@ export default function InstallBanner() {
   if (!mode) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className={`pointer-events-none fixed inset-x-0 z-40 px-4 ${lift ? "bottom-[4.25rem] pb-3 sm:bottom-0 sm:pb-[max(1rem,env(safe-area-inset-bottom))]" : "bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))]"}`}>
       <div className="pointer-events-auto mx-auto max-w-5xl">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-3 pr-4 shadow-xl ring-1 ring-stone-300 sm:flex-nowrap">
         {/* eslint-disable-next-line @next/next/no-img-element */}

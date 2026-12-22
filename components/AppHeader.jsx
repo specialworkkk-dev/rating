@@ -19,7 +19,7 @@ function shopInitials(name) {
  * - owner: pass `shop` ({ name, logoUrl }) and `badge` (unread complaints)
  * - admin: pass `title` and `links`
  */
-export default function AppHeader({ user, shop = null, title = "", badge = 0, links = [], showBell = true }) {
+export default function AppHeader({ user, shop = null, title = "", badge = 0, links = [], showBell = true, bottomNav = false, lang = "en" }) {
   return (
     <>
     <HeaderShell>
@@ -80,16 +80,17 @@ export default function AppHeader({ user, shop = null, title = "", badge = 0, li
               )}
             </Link>
           )}
-          <AccountMenu name={user.name || ""} email={user.email} role={user.role} />
+          <AccountMenu name={user.name || ""} email={user.email} role={user.role} lang={bottomNav ? lang : null} />
         </div>
       </div>
-      {links.length > 0 && (
+      {links.length > 0 && !bottomNav && (
         <div className="border-t border-stone-100 sm:hidden">
           <NavLinks links={links} variant="tabs" />
         </div>
       )}
     </HeaderShell>
-    <InstallBanner />
+    {bottomNav && <NavLinks links={links} variant="bottom" />}
+    <InstallBanner lift={bottomNav} />
     </>
   );
 }

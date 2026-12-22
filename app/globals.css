@@ -160,7 +160,7 @@ body {
   animation-delay: calc(min(var(--i, 0), 8) * 60ms);
 }
 .nb-shine {
-  position: relative;
+  /* No position here: this rule is outside Tailwind's layers, so it would beat "absolute" on the hero tag. Users add "relative" themselves. */
   overflow: hidden;
 }
 .nb-shine::after {
