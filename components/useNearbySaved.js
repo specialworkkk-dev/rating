@@ -33,10 +33,12 @@ function subscribe(cb) {
 export function useSaved() {
   const ids = useSyncExternalStore(subscribe, read, () => EMPTY);
   const toggle = useCallback((id) => {
+    const adding = !read().includes(id);
     try {
       localStorage.setItem(KEY, JSON.stringify(toggleId(read(), id)));
     } catch {}
     window.dispatchEvent(new Event(EVT));
+    if (adding) window.dispatchEvent(new Event("nb-engaged")); // saving a product is the best moment to suggest installing
   }, []);
   return { ids, has: (id) => ids.includes(id), toggle };
 }
