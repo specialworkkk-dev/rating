@@ -14,11 +14,12 @@ export async function PUT(req, { params }) {
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");
-  const { on } = await readJson(req);
-  if (typeof on !== "boolean") return bad("Nothing to change");
+  const body = await readJson(req);
+  const set = typeof body.on === "boolean" ? { qrPage: body.on } : typeof body.count === "boolean" ? { showCount: body.count } : null;
+  if (!set) return bad("Nothing to change");
   await connectDB();
   if (!(await Shop.exists({ _id: id }))) return bad("Shop not found", 404);
   if (!(await DealsAccess.exists({ _id: id, hash: { $exists: true } }))) return bad("This is only for shops that use the products-only link. Set its password first.");
-  const doc = await DealsAccess.findOneAndUpdate({ _id: id }, { $set: { qrPage: on } }, { upsert: true, new: true }).lean();
-  return Response.json({ ok: true, qrPage: Boolean(doc.qrPage) });
+  const doc = await DealsAccess.findOneAndUpdate({ _id: id }, { $set: set }, { upsert: true, new: true }).lean();
+  return Response.json({ ok: true, qrPage: Boolean(doc.qrPage), showCount: Boolean(doc.showCount) });
 }

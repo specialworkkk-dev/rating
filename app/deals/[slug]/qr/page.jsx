@@ -7,6 +7,7 @@ import QrPoster from "@/components/QrPoster";
 import { card } from "@/components/ui";
 import { connectDB } from "@/lib/db";
 import { shopFromAccessCookie, validSlug } from "@/lib/dealsAccess";
+import { ratingCounts } from "@/lib/dealsRatingCount";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
@@ -30,6 +31,7 @@ export default async function DealsQrPage({ params }) {
   if (!shop) notFound();
   const paused = pauseReason(shop);
   const base = await siteUrl();
+  const counts = !paused && access.showCount ? await ratingCounts(shop._id) : null; // numbers only, when the admin allows it
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
       <div className="flex items-center gap-3">
@@ -40,6 +42,20 @@ export default async function DealsQrPage({ params }) {
       {paused ? (
         <PausedNotice reason={paused} shopName={shop.name} endedAt={shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil} deals />
       ) : (
+        <>
+        {counts && (
+          <section className={`${card} space-y-3`} data-testid="rating-counts">
+            <h2 className="text-lg font-bold">{t.dlRcTitle}</h2>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {[[t.dlRcToday, counts.today], [t.dlRcMonth, counts.month], [t.dlRcAll, counts.all]].map(([label, n]) => (
+                <div key={label} className="rounded-xl bg-stone-100 px-2 py-3">
+                  <p className="text-2xl font-extrabold tabular-nums">{n}</p>
+                  <p className="text-xs text-stone-600">{label}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
         <section className={`${card} space-y-3`}>
           <h2 className="text-lg font-bold">{t.dlQrTitle}</h2>
           <p className="text-sm text-stone-700">{t.dlQrHint}</p>
@@ -50,6 +66,7 @@ export default async function DealsQrPage({ params }) {
             version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${shop.qrSigned ? shop.qrVersion || 1 : 0}-${POSTER_DESIGN}`}
           />
         </section>
+        </>
       )}
       <LangSwitch lang={lang} label={t.language} />
     </main>

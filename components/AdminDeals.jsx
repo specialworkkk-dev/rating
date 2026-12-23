@@ -134,15 +134,15 @@ function AccessPanel({ row, onChange }) {
     }
   }
 
-  async function sendQrPage(on) {
+  async function sendQrPage(on, field = "on") {
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch(`/api/admin/deals/shops/${row.id}/qr-page`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+      const res = await fetch(`/api/admin/deals/shops/${row.id}/qr-page`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: on }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      onChange({ ...a, qrPage: json.qrPage });
-      setMsg({ ok: true, text: json.qrPage ? "Rating QR page switched on for this owner." : "Switched off: the owner sees only the products page." });
+      onChange({ ...a, qrPage: json.qrPage, showCount: json.showCount });
+      setMsg({ ok: true, text: field === "count" ? (json.showCount ? "The owner now sees how many ratings came in." : "The owner no longer sees the rating numbers.") : json.qrPage ? "Rating QR page switched on for this owner." : "Switched off: the owner sees only the products page." });
     } catch (e) {
       setMsg({ ok: false, text: e.message });
     } finally {
@@ -219,6 +219,24 @@ function AccessPanel({ row, onChange }) {
           className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${a.qrPage ? "bg-emerald-600" : "bg-stone-300"}`}
         >
           <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${a.qrPage ? "translate-x-6" : "translate-x-1"}`} />
+        </button>
+      </div>
+      <div className={`flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3 ${a.qrPage ? "" : "opacity-60"}`}>
+        <div className="min-w-0">
+          <p className="font-semibold">Show the owner how many ratings came in</p>
+          <p className="mt-0.5 text-xs text-muted">Only three numbers on the Rating QR page: today, this month and all time. No graph, no stars, no feedback text. Needs the Rating QR page to be on.</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={Boolean(a.showCount)}
+          aria-label="Show the owner how many ratings came in"
+          data-testid="show-count-switch"
+          disabled={busy || !a.qrPage}
+          onClick={() => sendQrPage(!a.showCount, "count")}
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${a.showCount ? "bg-emerald-600" : "bg-stone-300"}`}
+        >
+          <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${a.showCount ? "translate-x-6" : "translate-x-1"}`} />
         </button>
       </div>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
