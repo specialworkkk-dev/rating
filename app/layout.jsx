@@ -4,7 +4,7 @@ import { BRAND } from "@/lib/brand";
 export const metadata = {
   title: BRAND.name,
   description: BRAND.tagline,
-  icons: { icon: "/icon.png?v=2" },
+  icons: { icon: "/icon.png?v=3" },
   // Changes with every deploy; the app's service worker compares it (public/sw.js).
   other: { "rb-build": process.env.NEXT_PUBLIC_BUILD_ID || "dev" },
 };

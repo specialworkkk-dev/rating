@@ -8,7 +8,7 @@ export async function generateMetadata({ params }) {
     title: "Products on discount",
     manifest: `/deals/${slug}/manifest.webmanifest`,
     appleWebApp: { capable: true, title: "My products", statusBarStyle: "default" },
-    icons: { icon: "/icon.png?v=2", apple: "/icons/apple-touch-icon.png?v=2" },
+    icons: { icon: "/icon.png?v=3", apple: "/icons/apple-touch-icon.png?v=3" },
     robots: { index: false, follow: false },
   };
 }

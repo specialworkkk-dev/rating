@@ -9,7 +9,7 @@ export const metadata = {
   description: "See which shops near you have products on discount today, with directions and a call button.",
   manifest: "/nearby.webmanifest",
   appleWebApp: { capable: true, title: "Nearby Deals", statusBarStyle: "default" },
-  icons: { icon: "/icons/nearby-192.png?v=2", apple: "/icons/nearby-apple-touch.png?v=2" },
+  icons: { icon: "/icons/nearby-192.png?v=3", apple: "/icons/nearby-apple-touch.png?v=3" },
 };
 export const viewport = { themeColor: "#fcd34d" };
 

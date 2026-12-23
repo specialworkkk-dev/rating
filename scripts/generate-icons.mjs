@@ -1,8 +1,8 @@
 // Generates every app icon from two vector drawings (no fonts, no photos), so they can be re-made any time:
 //   node scripts/generate-icons.mjs
 //
-// OWNER app (Review Booster): a speech bubble holding a gold star, on a warm amber gradient. "Reviews", at a glance.
-// CONSUMER app (Nearby Deals): a map pin with a % cut out of it, on an emerald gradient. "Discounts near me", at a glance.
+// OWNER app (Review Booster) and CONSUMER app (Nearby Deals): one bold picture each, on a rich gradient. Several designs live
+// in DESIGNS below so they can be compared side by side; `PICK` says which one each app uses.
 //
 // Each icon comes in the three shapes phones ask for:
 //   any       rounded square on transparency (Android install dialog, browser tab, in-app cards)
@@ -10,6 +10,7 @@
 //   apple     full-bleed square (iPhone rounds the corners itself)
 import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 
 const sharp = createRequire(import.meta.url)("sharp");
 
@@ -42,45 +43,74 @@ const bgLayers = (id) => `
     <rect width="512" height="512" fill="url(#${id}-d)"/>
   </g>`;
 
-/** OWNER: speech bubble with a star. Drawn on a 512 grid, centred on (256, 256). */
-function ownerArt() {
-  // Bubble: rounded body plus a tail at the bottom-left, as one white shape.
-  const bubble = "M168 104 H344 A78 78 0 0 1 422 182 V294 A78 78 0 0 1 344 372 H248 L168 442 V372 A78 78 0 0 1 90 294 V182 A78 78 0 0 1 168 104 Z";
-  // Star centred in the body of the bubble (centre 256, 238).
-  const R = 96, r = 41, cx = 256, cy = 242;
-  const pts = Array.from({ length: 10 }, (_, i) => {
-    const a = (-90 + i * 36) * (Math.PI / 180);
+const starPoints = (cx, cy, R, r, n = 5, rot = -90) =>
+  Array.from({ length: n * 2 }, (_, i) => {
+    const a = (rot + i * (180 / n)) * (Math.PI / 180);
     const d = i % 2 ? r : R;
     return `${(cx + d * Math.cos(a)).toFixed(1)},${(cy + d * Math.sin(a)).toFixed(1)}`;
   }).join(" ");
+
+/** A four-point sparkle. */
+const sparkle = (x, y, s, fill = "#fff", op = 1) =>
+  `<path d="M${x} ${y - s} C${x + s * 0.12} ${y - s * 0.28} ${x + s * 0.28} ${y - s * 0.12} ${x + s} ${y} C${x + s * 0.28} ${y + s * 0.12} ${x + s * 0.12} ${y + s * 0.28} ${x} ${y + s} C${x - s * 0.12} ${y + s * 0.28} ${x - s * 0.28} ${y + s * 0.12} ${x - s} ${y} C${x - s * 0.28} ${y - s * 0.12} ${x - s * 0.12} ${y - s * 0.28} ${x} ${y - s} Z" fill="${fill}" opacity="${op}"/>`;
+
+/** OWNER "star": one huge glossy gold star with sparkles. Gold on a deep violet is the strongest contrast there is. */
+function ownerStar() {
+  const cx = 256, cy = 268;
+  const outer = starPoints(cx, cy, 176, 78);
+  const mid = starPoints(cx, cy, 150, 64);
   return `
     <defs>
-      <linearGradient id="ob" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#fff1d6"/></linearGradient>
-      <linearGradient id="os" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#ffc83d"/><stop offset="0.6" stop-color="#f59e0b"/><stop offset="1" stop-color="#e07b00"/></linearGradient>
-      ${shadow("osh", 16, 15, "#7a3300", 0.38)}
-      ${shadow("ost", 5, 5, "#8a3b00", 0.3)}
+      <linearGradient id="gs" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff4b8"/><stop offset="0.35" stop-color="#ffd23d"/><stop offset="0.75" stop-color="#ffa400"/><stop offset="1" stop-color="#ff8200"/></linearGradient>
+      <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe47a"/><stop offset="1" stop-color="#e67700"/></linearGradient>
+      <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      ${shadow("gsh", 20, 18, "#12013d", 0.55)}
     </defs>
-    <g filter="url(#osh)"><path d="${bubble}" fill="url(#ob)" stroke="url(#ob)" stroke-width="6" stroke-linejoin="round"/></g>
-    <g filter="url(#ost)"><polygon points="${pts}" fill="url(#os)" stroke="url(#os)" stroke-width="22" stroke-linejoin="round"/></g>
-    <path d="M168 104 H344 A78 78 0 0 1 422 182" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="3" stroke-linecap="round" transform="translate(0 2)"/>`;
+    <g filter="url(#gsh)">
+      <polygon points="${outer}" fill="url(#gr)" stroke="url(#gr)" stroke-width="30" stroke-linejoin="round"/>
+    </g>
+    <polygon points="${mid}" fill="url(#gs)" stroke="url(#gs)" stroke-width="26" stroke-linejoin="round"/>
+    <polygon points="${starPoints(cx, cy - 8, 108, 46)}" fill="url(#gh)" stroke="url(#gh)" stroke-width="12" stroke-linejoin="round" opacity="0.55"/>
+    ${sparkle(110, 118, 40)}${sparkle(414, 150, 26)}${sparkle(398, 404, 18, "#fff", 0.9)}`;
 }
 
-/** CONSUMER: map pin with a % cut out of its head. */
-function nearbyArt() {
-  const pin = "M256 450 C214 402 134 322 134 226 A122 122 0 0 1 378 226 C378 322 298 402 256 450 Z";
+/** OWNER "bubble": the amber speech bubble, made larger and bolder (the first design, strengthened). */
+function ownerBubble() {
+  const bubble = "M150 82 H362 A92 92 0 0 1 454 174 V292 A92 92 0 0 1 362 384 H262 L160 468 V384 A92 92 0 0 1 58 292 V174 A92 92 0 0 1 150 82 Z";
   return `
     <defs>
-      <linearGradient id="np" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2f8ee"/></linearGradient>
-      ${shadow("nsh", 16, 14, "#022c22", 0.42)}
+      <linearGradient id="bb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffeccb"/></linearGradient>
+      <linearGradient id="bs" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#ffd23d"/><stop offset="0.55" stop-color="#ff9f00"/><stop offset="1" stop-color="#ef6c00"/></linearGradient>
+      ${shadow("bsh", 18, 16, "#6b2500", 0.45)}
+      ${shadow("bst", 6, 6, "#8a3300", 0.35)}
     </defs>
-    <ellipse cx="256" cy="456" rx="64" ry="13" fill="#022c22" opacity="0.28"/>
-    <g filter="url(#nsh)"><path d="${pin}" fill="url(#np)" stroke="url(#np)" stroke-width="6" stroke-linejoin="round"/></g>
-    <g fill="#059669" stroke="none">
-      <circle cx="217" cy="186" r="25"/>
-      <circle cx="295" cy="266" r="25"/>
-    </g>
-    <path d="M300 170 L212 282" stroke="#059669" stroke-width="22" stroke-linecap="round"/>`;
+    <g filter="url(#bsh)"><path d="${bubble}" fill="url(#bb)" stroke="url(#bb)" stroke-width="8" stroke-linejoin="round"/></g>
+    <g filter="url(#bst)"><polygon points="${starPoints(256, 238, 118, 50)}" fill="url(#bs)" stroke="url(#bs)" stroke-width="26" stroke-linejoin="round"/></g>`;
 }
+
+/** CONSUMER "hot": a bold white pin with a big % on a hot coral-to-orange gradient (the colours of a sale). */
+function nearbyHot() {
+  const pin = "M256 456 C206 404 118 324 118 224 A138 138 0 0 1 394 224 C394 324 306 404 256 456 Z";
+  return `
+    <defs>
+      <linearGradient id="hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffe9e0"/></linearGradient>
+      <linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a3c"/><stop offset="1" stop-color="#e11d48"/></linearGradient>
+      ${shadow("hsh", 18, 15, "#4a0412", 0.5)}
+    </defs>
+    <ellipse cx="256" cy="464" rx="70" ry="13" fill="#4a0412" opacity="0.3"/>
+    <g filter="url(#hsh)"><path d="${pin}" fill="url(#hp)" stroke="url(#hp)" stroke-width="6" stroke-linejoin="round"/></g>
+    <g fill="url(#hg)"><circle cx="206" cy="176" r="35"/><circle cx="306" cy="274" r="35"/></g>
+    <path d="M314 158 L198 292" stroke="url(#hg)" stroke-width="31" stroke-linecap="round"/>
+    ${sparkle(420, 112, 34, "#fff", 0.95)}${sparkle(96, 150, 20, "#fff", 0.85)}`;
+}
+
+/** Which design each app uses, and the three colours of its gradient. */
+const DESIGNS = {
+  ownerStar: { art: ownerStar, colours: ["#8b5cf6", "#6d28d9", "#3b0f8c"] },
+  ownerBubble: { art: ownerBubble, colours: ["#ffcf3a", "#ff9800", "#f2590a"] },
+  nearbyHot: { art: nearbyHot, colours: ["#ff9a3d", "#ff4d4f", "#c4123f"] },
+};
+export const PICK = { owner: "ownerStar", nearby: "nearbyHot" };
 
 /** One SVG at 512 × 512. `scale` shrinks the drawing around the centre (for the maskable safe zone). */
 function svg({ id, colours, art, rounded, scale }) {
@@ -91,45 +121,41 @@ function svg({ id, colours, art, rounded, scale }) {
 </svg>`;
 }
 
-const APPS = {
-  owner: {
-    colours: ["#ffd166", "#f59e0b", "#d97706"],
-    art: ownerArt,
+const FILES = {
+  owner: [
     // [file, pixels, shape]
-    files: [
-      ["public/icons/icon-192.png", 192, "any"],
-      ["public/icons/icon-512.png", 512, "any"],
-      ["public/icons/maskable-512.png", 512, "maskable"],
-      ["public/icons/apple-touch-icon.png", 180, "apple"],
-      ["public/icon.png", 128, "any"],
-    ],
-  },
-  nearby: {
-    colours: ["#34d399", "#10b981", "#047857"],
-    art: nearbyArt,
-    files: [
-      ["public/icons/nearby-192.png", 192, "any"],
-      ["public/icons/nearby-512.png", 512, "any"],
-      ["public/icons/nearby-maskable-512.png", 512, "maskable"],
-      ["public/icons/nearby-apple-touch.png", 180, "apple"],
-    ],
-  },
+    ["public/icons/icon-192.png", 192, "any"],
+    ["public/icons/icon-512.png", 512, "any"],
+    ["public/icons/maskable-512.png", 512, "maskable"],
+    ["public/icons/apple-touch-icon.png", 180, "apple"],
+    ["public/icon.png", 128, "any"],
+  ],
+  nearby: [
+    ["public/icons/nearby-192.png", 192, "any"],
+    ["public/icons/nearby-512.png", 512, "any"],
+    ["public/icons/nearby-maskable-512.png", 512, "maskable"],
+    ["public/icons/nearby-apple-touch.png", 180, "apple"],
+  ],
 };
 
-const SHAPES = { any: { rounded: true, scale: 0.96 }, maskable: { rounded: false, scale: 0.8 }, apple: { rounded: false, scale: 0.94 } };
+export const SHAPES = { any: { rounded: true, scale: 0.96 }, maskable: { rounded: false, scale: 0.8 }, apple: { rounded: false, scale: 0.94 } };
+export const designSvg = (name, shape) => svg({ id: name, colours: DESIGNS[name].colours, art: DESIGNS[name].art(), ...SHAPES[shape] });
+export const toPng = (source, px) => sharp(Buffer.from(source), { density: 288 }).resize(px, px).png({ compressionLevel: 9, palette: true, quality: 92, effort: 10, dither: 1 }).toBuffer();
 
-for (const [id, app] of Object.entries(APPS)) {
-  for (const [file, px, shape] of app.files) {
-    const source = svg({ id, colours: app.colours, art: app.art(), ...SHAPES[shape] });
-    await writeFile(file, await sharp(Buffer.from(source), { density: 288 }).resize(px, px).png({ compressionLevel: 9, palette: true, quality: 92, effort: 10, dither: 1 }).toBuffer());
-    console.log("wrote", file);
+// Only when run directly (so a preview script can import the designs without writing the real icons).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  for (const [app, files] of Object.entries(FILES)) {
+    for (const [file, px, shape] of files) {
+      await writeFile(file, await toPng(designSvg(PICK[app], shape), px));
+      console.log("wrote", file);
+    }
   }
-}
 
-// The rating page carries the site icon inside its HTML (one request fewer for customers): a 64 px copy of public/icon.png.
-const small = await sharp("public/icon.png").resize(64, 64).png({ compressionLevel: 9, palette: true }).toBuffer();
-await writeFile(
-  "lib/inlineIcon.js",
-  `// The site icon as a data URI, so the customer rating page doesn't need a\n// separate request for it (every request counts towards Vercel's allowance).\n// Same image as public/icon.png. Regenerate with: node scripts/generate-icons.mjs\nexport const INLINE_ICON = "data:image/png;base64,${small.toString("base64")}";\n`
-);
-console.log("wrote lib/inlineIcon.js", small.length, "bytes");
+  // The rating page carries the site icon inside its HTML (one request fewer for customers): a 64 px copy of public/icon.png.
+  const small = await sharp("public/icon.png").resize(64, 64).png({ compressionLevel: 9, palette: true }).toBuffer();
+  await writeFile(
+    "lib/inlineIcon.js",
+    `// The site icon as a data URI, so the customer rating page doesn't need a\n// separate request for it (every request counts towards Vercel's allowance).\n// Same image as public/icon.png. Regenerate with: node scripts/generate-icons.mjs\nexport const INLINE_ICON = "data:image/png;base64,${small.toString("base64")}";\n`
+  );
+  console.log("wrote lib/inlineIcon.js", small.length, "bytes");
+}
