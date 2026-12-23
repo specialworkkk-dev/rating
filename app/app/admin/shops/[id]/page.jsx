@@ -197,7 +197,7 @@ async function OverviewTab({ doc, shop, range, canRemove }) {
 async function LariTab({ doc, shop }) {
   const now = new Date();
   const [access, live, shared, reacts] = await Promise.all([
-    DealsAccess.findById(doc._id).select("on hash setAt qrPage showCount").lean(),
+    DealsAccess.findById(doc._id).select("on hash setAt qrPage showCount showMessages").lean(),
     Deal.find({ shopId: doc._id, endsAt: { $gte: now } }).sort({ createdAt: -1 }).limit(200).lean(),
     getDealsSettings(),
     shopReactionTotals(),
@@ -215,12 +215,12 @@ async function LariTab({ doc, shop }) {
     hasLocation: Number.isFinite(loc?.lat),
     loc: Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null,
     qrSigned: Boolean(doc.qrSigned),
-    access: { on: Boolean(access?.on), hasPassword: Boolean(access?.hash), setAt: access?.setAt ? access.setAt.toISOString() : null, qrPage: Boolean(access?.qrPage), showCount: Boolean(access?.showCount) },
+    access: { on: Boolean(access?.on), hasPassword: Boolean(access?.hash), setAt: access?.setAt ? access.setAt.toISOString() : null, qrPage: Boolean(access?.qrPage), showCount: Boolean(access?.showCount), showMessages: Boolean(access?.showMessages) },
     deals: live.map(ownerDeal),
     reacts: reacts[shop.id] || { likes: 0, shares: 0, clicks: 0 },
   };
   // The app may show a saved copy of this page first and then bring fresh data; a new key makes the tab start from the fresh data.
-  const key = [row.limit, row.maxDays, row.price, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
+  const key = [row.limit, row.maxDays, row.price, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.showMessages, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
   return <AdminLariTab key={key} initial={row} shared={{ maxDays: shared.maxDays, price: shared.price }} />;
 }
 

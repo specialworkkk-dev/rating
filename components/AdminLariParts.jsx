@@ -75,8 +75,13 @@ export function AccessPanel({ row, onChange }) {
       const res = await fetch(`/api/admin/deals/shops/${row.id}/qr-page`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: on }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      onChange({ ...a, qrPage: json.qrPage, showCount: json.showCount });
-      setMsg({ ok: true, text: field === "count" ? (json.showCount ? "The owner now sees how many ratings came in." : "The owner no longer sees the rating numbers.") : json.qrPage ? "Rating QR page switched on for this owner." : "Switched off: the owner sees only the products page." });
+      onChange({ ...a, qrPage: json.qrPage, showCount: json.showCount, showMessages: json.showMessages });
+      const texts = {
+        count: json.showCount ? "The owner now sees the rating count and stats." : "The owner no longer sees the rating count and stats.",
+        messages: json.showMessages ? "The owner now sees the messages customers wrote." : "The owner no longer sees customer messages.",
+        on: json.qrPage ? "Rating QR poster switched on for this owner." : "Rating QR poster switched off for this owner.",
+      };
+      setMsg({ ok: true, text: texts[field] });
     } catch (e) {
       setMsg({ ok: false, text: e.message });
     } finally {
@@ -128,11 +133,11 @@ export function AccessPanel({ row, onChange }) {
       <p className="text-xs text-muted">You choose the password and tell the owner yourself. It is stored scrambled and can’t be shown again.</p>
       <div className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3">
         <div className="min-w-0">
-          <p className="font-semibold">Rating QR page for this owner</p>
+          <p className="font-semibold">Rating QR poster for this owner</p>
           <p className="mt-0.5 text-xs text-muted">
             {a.qrPage
-              ? "ON: after signing in the owner sees a second page with the shop’s rating QR poster, to view, download and print. Nothing else changes."
-              : "OFF: the owner sees only the products page. Switch on to give them a second page with the rating QR poster (view, download, print)."}
+              ? "ON: the owner’s second page has the shop’s rating QR poster, to view, download and print."
+              : "OFF: no poster. Switch on to let the owner view, download and print the rating QR poster. The count and messages below are separate switches."}
           </p>
           {a.qrPage && !row.qrSigned && (
             <p className="mt-1 text-xs font-semibold text-amber-800">
@@ -145,7 +150,7 @@ export function AccessPanel({ row, onChange }) {
           type="button"
           role="switch"
           aria-checked={Boolean(a.qrPage)}
-          aria-label="Rating QR page for this owner"
+          aria-label="Rating QR poster for this owner"
           data-testid="qr-page-switch"
           disabled={busy || !a.on}
           title={a.on ? "" : "Switch the products-only link on first"}
@@ -155,24 +160,24 @@ export function AccessPanel({ row, onChange }) {
           <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${a.qrPage ? "translate-x-6" : "translate-x-1"}`} />
         </button>
       </div>
-      <div className={`flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3 ${a.qrPage ? "" : "opacity-60"}`}>
-        <div className="min-w-0">
-          <p className="font-semibold">Show the owner how many ratings came in</p>
-          <p className="mt-0.5 text-xs text-muted">Only three numbers on the Rating QR page: today, this month and all time. No graph, no stars, no feedback text. Needs the Rating QR page to be on.</p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={Boolean(a.showCount)}
-          aria-label="Show the owner how many ratings came in"
-          data-testid="show-count-switch"
-          disabled={busy || !a.qrPage}
-          onClick={() => sendQrPage(!a.showCount, "count")}
-          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${a.showCount ? "bg-emerald-600" : "bg-stone-300"}`}
-        >
-          <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${a.showCount ? "translate-x-6" : "translate-x-1"}`} />
-        </button>
-      </div>
+      <ExtraSwitch
+        title="Rating count and stats"
+        text="The owner sees how many ratings came in (today, this month, all time), the average and how many 5, 4, 3, 2 and 1 star ones. Numbers only, no graph."
+        on={a.showCount}
+        busy={busy || !a.on}
+        hint={a.on ? "" : "Switch the products-only link on first"}
+        testid="show-count-switch"
+        onToggle={() => sendQrPage(!a.showCount, "count")}
+      />
+      <ExtraSwitch
+        title="Messages from customers"
+        text="The owner reads the messages customers wrote (customers who give 1 to 3 stars can leave one), newest first, with the name and phone if the customer gave them. Read only."
+        on={a.showMessages}
+        busy={busy || !a.on}
+        hint={a.on ? "" : "Switch the products-only link on first"}
+        testid="show-messages-switch"
+        onToggle={() => sendQrPage(!a.showMessages, "messages")}
+      />
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
     </div>
   );
@@ -230,3 +235,28 @@ export function LocationPanel({ row, onSaved }) {
   );
 }
 
+
+/** One on/off row for something extra the owner can see on the second page. */
+function ExtraSwitch({ title, text, on, busy, hint, testid, onToggle }) {
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3">
+      <div className="min-w-0">
+        <p className="font-semibold">{title}</p>
+        <p className="mt-0.5 text-xs text-muted">{text}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(on)}
+        aria-label={title}
+        data-testid={testid}
+        disabled={busy}
+        title={hint}
+        onClick={onToggle}
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${on ? "bg-emerald-600" : "bg-stone-300"}`}
+      >
+        <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : "translate-x-1"}`} />
+      </button>
+    </div>
+  );
+}

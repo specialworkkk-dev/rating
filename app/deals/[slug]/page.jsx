@@ -56,7 +56,7 @@ export default async function DealsLinkPage({ params }) {
         <DealsInstallChip lang={lang} />
         <DealsSignOut slug={slug} label={t.dlSignOut} />
       </div>
-      {shop.qrPage && <DealsTabs slug={slug} active="products" products={t.dlTabProducts} qr={t.dlTabQr} />}
+      {(shop.qrPage || shop.showCount || shop.showMessages) && <DealsTabs slug={slug} active="products" products={t.dlTabProducts} qr={shop.showCount || shop.showMessages ? t.dlTabRatings : t.dlTabQr} />}
       {paused ? <PausedNotice reason={paused} shopName={shop.name} endedAt={shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil} deals /> : <DealsScreen shop={shop} lang={lang} slug={slug} />}
       <LangSwitch lang={lang} label={t.language} />
       <DealsInstall lang={lang} />

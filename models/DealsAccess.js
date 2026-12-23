@@ -10,7 +10,8 @@ const DealsAccessSchema = new mongoose.Schema(
     hash: String, // bcrypt
     ver: { type: Number, default: 0 }, // changes whenever the password changes or access is switched off: signs everyone out
     setAt: Date,
-    showCount: { type: Boolean, default: false }, // on the QR page the owner also sees how many ratings came in (numbers only)
+    showCount: { type: Boolean, default: false }, // the owner sees how many ratings came in, with the average and the star split (numbers only, no graph)
+    showMessages: { type: Boolean, default: false }, // the owner sees the messages customers wrote (feedback after a 1–3 star rating)
     qrPage: { type: Boolean, default: false }, // the admin lets this owner also see the rating-QR poster page (off: products only)
   },
   { versionKey: false }
