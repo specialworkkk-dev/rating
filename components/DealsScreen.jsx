@@ -4,7 +4,7 @@ import { connectDB } from "@/lib/db";
 import { reactionCounts } from "@/lib/dealReactions";
 import { ownerDeal } from "@/lib/deals";
 import { shopMonthBill } from "@/lib/dealsBilling";
-import { rulesFor } from "@/lib/dealsBillingCore";
+import { dueState, rulesFor } from "@/lib/dealsBillingCore";
 import { DEAL_DEFAULT_DAYS, istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
 import { imageStore } from "@/lib/imageStore";
@@ -31,11 +31,13 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   const rules = rulesFor(shop, settings); // how long a product may stay, and the price per product per day
   const loc = shop.dealsLocation;
   const now = new Date();
+  // One fixed monthly price the admin decided (lari wala): the owner sees just this and its due date, no per-product price.
+  const fee = shop.dealsFee > 0 ? { amount: shop.dealsFee, due: shop.dealsDue || null, ...(dueState(shop.dealsDue, istToday(now)) || {}) } : null;
   const words = Object.fromEntries(Object.entries(t).filter(([k]) => k.startsWith("dl") || k === "cancel"));
   return (
     <DealsManager
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
-      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${deals.map((d) => `${d.id}${d.hidden}${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}`}
+      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${deals.map((d) => `${d.id}${d.hidden}${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}`}
       slug={slug}
       lang={lang}
       limit={shop.dealsLimit}
@@ -48,7 +50,8 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
       maxEnds={istToday(new Date(now.getTime() + (rules.maxDays - 1) * 86400e3))}
       maxDays={rules.maxDays}
       price={rules.price}
-      bill={{ products: bill.products, days: bill.days, paise: bill.paise }}
+      bill={fee ? { products: 0, days: 0, paise: 0 } : { products: bill.products, days: bill.days, paise: bill.paise }}
+      fee={fee}
       w={words}
     />
   );

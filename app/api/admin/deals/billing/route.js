@@ -14,7 +14,7 @@ export async function GET(req) {
   const rs = (paise) => (paise / 100).toFixed(2);
   const lines = detail
     ? [["Month", "Shop", "Product", "Listed on", "Last day", "Days charged", "Price per day (₹)", "Amount (₹)"], ...r.rows.flatMap((row) => row.items.map((i) => [month, row.name, i.name, i.from, i.to, i.days, i.price.toFixed(2), rs(Math.round(i.price * 100) * i.days)]))]
-    : [["Month", "Shop", "Products", "Product-days", "How it adds up", "Amount (₹)"], ...r.rows.map((row) => [month, row.name, row.products, row.days, describe(row), rs(row.paise)]), ["", "Total", r.total.products, r.total.days, "", rs(r.total.paise)]];
+    : [["Month", "Shop", "Products", "Product-days", "How it adds up", "Amount (₹)"], ...r.rows.map((row) => [month, row.name, row.products, row.days, describe(row), rs(row.paise)]), ["", "Total", r.total.products, r.total.days, "", rs(r.total.paise)], ...r.flat.map((f) => [month, f.name, "", "", `Fixed monthly price, next payment due ${f.due || "not set"}`, rs(Math.round(f.fee * 100))])];
   const body = `\uFEFF${lines.map((l) => l.map(csvCell).join(",")).join("\r\n")}\r\n`;
   return new Response(body, {
     headers: {

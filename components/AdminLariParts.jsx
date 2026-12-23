@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { btnSecondary, smallInputClass } from "@/components/ui";
+import { addMonthToKey } from "@/lib/dealsBillingCore";
 
 /** One number the admin sets for a shop (limit, days, or price) with its own Save button. Blank = use the shared rule (days and price only). */
 export function FieldCell({ row, field, value, placeholder = "", min, max, step, label, onSaved }) {
@@ -258,5 +259,59 @@ function ExtraSwitch({ title, text, on, busy, hint, testid, onToggle }) {
         <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : "translate-x-1"}`} />
       </button>
     </div>
+  );
+}
+
+const todayIst = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+
+/** One fixed advertising price per month for a lari wala shop, and when the next payment is due. The owner sees only these two. */
+export function FeePanel({ row, onSaved }) {
+  const [fee, setFee] = useState(row.fee == null ? "" : String(row.fee));
+  const [due, setDue] = useState(row.due || "");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const changed = fee !== (row.fee == null ? "" : String(row.fee)) || due !== (row.due || "");
+  const late = row.fee != null && row.due && row.due < todayIst();
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/deals/shops/${row.id}/fee`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fee, due }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      setFee(json.fee == null ? "" : String(json.fee));
+      setDue(json.due || "");
+      onSaved({ fee: json.fee, due: json.due });
+      setMsg({ ok: true, text: json.fee == null ? "Removed. This shop is billed per product per day again." : "Saved. The owner now sees this price and date in one card." });
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-3 text-sm" data-testid="fee-panel">
+      <h2 className="font-semibold">Monthly advertising price (one fixed amount)</h2>
+      <p className="text-muted">Type the total you agreed with this shop, for example 3000 a month. The owner sees only this amount and the due date, in one card. No per-product or per-day price. Leave it blank to bill per product per day instead.</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1">
+          <span className="block text-xs text-muted">₹ per month</span>
+          <input type="number" min="1" max="1000000" step="1" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="e.g. 3000" className={`${smallInputClass} !w-32`} aria-label="Monthly advertising price" />
+        </label>
+        <label className="space-y-1">
+          <span className="block text-xs text-muted">Next payment due</span>
+          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={`${smallInputClass} !w-40`} aria-label="Next payment due date" />
+        </label>
+        <button type="button" onClick={() => setDue(addMonthToKey(due && due >= todayIst() ? due : todayIst()))} className={`${btnSecondary} !px-3 !py-1.5 !text-xs`} title="Move the date one month on (from the current date, or from today if it has passed)">
+          +1 month
+        </button>
+        <button disabled={busy || !changed} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy ? "…" : "Save"}</button>
+      </div>
+      {late && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">The due date has passed. The owner sees a red “pay now” note. Their products stay on the app. When they pay, press +1 month and Save.</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
+    </form>
   );
 }

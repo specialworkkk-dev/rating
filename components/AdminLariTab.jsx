@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AccessPanel, FieldCell, LocationPanel } from "@/components/AdminLariParts";
+import { AccessPanel, FeePanel, FieldCell, LocationPanel } from "@/components/AdminLariParts";
 import { btnSecondary, card } from "@/components/ui";
 
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -49,7 +49,7 @@ export default function AdminLariTab({ initial, shared }) {
             <FieldCell row={r} field="price" label="Price per product per day" value={r.price} placeholder={String(shared.price ?? 0)} min="0" max="1000" step="0.5" onSaved={(n) => set({ price: n })} />
           </label>
         </div>
-        <p className="text-xs text-muted">Greyed numbers are the rule shared by all shops. Type a number to give this shop its own.</p>
+        <p className="text-xs text-muted">Greyed numbers are the rule shared by all shops. Type a number to give this shop its own.{r.fee != null && <b className="text-amber-800"> This shop has a fixed monthly price below, so the per-product price is not used.</b>}</p>
         <p className="text-sm">
           Live products: <b>{r.deals.length}{r.limit > 0 ? ` / ${r.limit}` : ""}</b> · ❤️ {r.reacts.likes} · ↗️ {r.reacts.shares} · 👆 {r.reacts.clicks}
         </p>
@@ -58,6 +58,12 @@ export default function AdminLariTab({ initial, shared }) {
       <section className={card}>
         <AccessPanel row={r} onChange={(access, limit) => set({ access, ...(limit ? { limit } : {}) })} />
       </section>
+
+      {r.access.hasPassword && (
+        <section className={card}>
+          <FeePanel row={r} onSaved={({ fee, due }) => set({ fee, due })} />
+        </section>
+      )}
 
       {r.access.on && (
         <section className={card}>

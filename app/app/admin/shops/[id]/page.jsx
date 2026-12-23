@@ -211,6 +211,8 @@ async function LariTab({ doc, shop }) {
     limit: doc.dealsLimit || 0,
     maxDays: doc.dealsMaxDays ?? null,
     price: doc.dealsPrice ?? null,
+    fee: doc.dealsFee ?? null,
+    due: doc.dealsDue || null,
     area: loc?.area || "",
     hasLocation: Number.isFinite(loc?.lat),
     loc: Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null,
@@ -220,7 +222,7 @@ async function LariTab({ doc, shop }) {
     reacts: reacts[shop.id] || { likes: 0, shares: 0, clicks: 0 },
   };
   // The app may show a saved copy of this page first and then bring fresh data; a new key makes the tab start from the fresh data.
-  const key = [row.limit, row.maxDays, row.price, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.showMessages, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
+  const key = [row.limit, row.maxDays, row.price, row.fee, row.due, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.showMessages, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
   return <AdminLariTab key={key} initial={row} shared={{ maxDays: shared.maxDays, price: shared.price }} />;
 }
 

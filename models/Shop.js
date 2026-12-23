@@ -55,6 +55,10 @@ const ShopSchema = new mongoose.Schema(
     // Nearby Deals: this shop's own rules. Missing = use the shared ones (Admin → Deals).
     dealsMaxDays: { type: Number, min: 1, max: 60 }, // a product stays listed for at most this many days
     dealsPrice: { type: Number, min: 0, max: 1000 }, // rupees per product per day
+    // Lari wala only: one fixed advertising price per month the admin decided, and when the next payment is due ("YYYY-MM-DD").
+    // When set, the owner sees just this amount and date; the per-product, per-day price is not shown or charged.
+    dealsFee: { type: Number, min: 1, max: 1_000_000 },
+    dealsDue: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     dealsPhoto: { type: String, maxlength: 400 }, // photo of the shop front (so customers know which shop to enter); set by the owner
     dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 } },
     // Admin switch: this shop's rating QR is signed (lib/shopQr.js): only ratings that start from the printed QR count

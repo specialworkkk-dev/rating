@@ -1,0 +1,30 @@
+import mongoose from "mongoose";
+import { connectDB } from "@/lib/db";
+import { cleanDealsFee, cleanDueDay } from "@/lib/dealsBillingCore";
+import { bad, readJson } from "@/lib/http";
+import { requireApiPerm } from "@/lib/session";
+import DealsAccess from "@/models/DealsAccess";
+import Shop from "@/models/Shop";
+
+/**
+ * The admin sets one fixed advertising price per month for a lari wala shop, and when the next payment is due.
+ * Body: { fee, due }. A blank fee removes the flat price (and the date): the shop is billed per product per day again.
+ * The owner then sees only this amount and the date. Only for shops that use the products-only link.
+ */
+export async function PUT(req, { params }) {
+  const { error } = await requireApiPerm("deals");
+  if (error) return error;
+  const { id } = await params;
+  if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");
+  const body = await readJson(req);
+  const fee = cleanDealsFee(body.fee);
+  if (fee === undefined) return bad("The monthly price is a number from ₹1 to ₹10,00,000, or leave it blank to remove it");
+  const due = cleanDueDay(body.due);
+  if (due === undefined) return bad("The due date must be a real date");
+  await connectDB();
+  if (!(await Shop.exists({ _id: id }))) return bad("Shop not found", 404);
+  if (fee != null && !(await DealsAccess.exists({ _id: id, hash: { $exists: true } }))) return bad("This is only for shops that use the products-only link. Set its password first.");
+  const update = fee == null ? { $unset: { dealsFee: "", dealsDue: "" } } : { $set: { dealsFee: fee }, ...(due ? { $set: { dealsFee: fee, dealsDue: due } } : { $unset: { dealsDue: "" } }) };
+  await Shop.updateOne({ _id: id }, update);
+  return Response.json({ ok: true, fee, due: fee == null ? null : due });
+}

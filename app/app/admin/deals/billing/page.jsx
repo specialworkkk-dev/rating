@@ -47,8 +47,28 @@ export default async function DealsBillingPage({ searchParams }) {
         {r.open && <p className="text-xs text-amber-800">This month is not over. Days are counted up to today ({dayName(r.end)}), so the amount grows each day.</p>}
       </section>
 
+      {r.flat.length > 0 && (
+        <section className={`${card} space-y-2`} data-testid="flat-fees">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Fixed monthly prices</h2>
+            <p className="text-lg font-bold">{fmtRs(r.flatTotal)} <span className="text-xs font-normal text-muted">a month</span></p>
+          </div>
+          <ul className="divide-y divide-stone-100 text-sm">
+            {r.flat.map((f) => (
+              <li key={f.shopId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+                <Link href={`/app/admin/shops/${f.shopId}?tab=lari`} className="min-w-0 flex-1 font-medium underline">{f.name}</Link>
+                <span className="font-bold">{fmtRs(Math.round(f.fee * 100))}</span>
+                <span className={f.state === "late" ? "font-semibold text-red-700" : f.state === "soon" || f.state === "today" ? "font-semibold text-amber-800" : "text-muted"}>
+                  {f.due ? `due ${dayName(f.due)}${f.state === "late" ? ` · ${-f.days} day${f.days === -1 ? "" : "s"} late` : f.state === "today" ? " · today" : ""}` : "no due date"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {r.rows.length === 0 ? (
-        <p className="rounded-2xl bg-stone-100 px-4 py-8 text-center text-sm text-muted">No products were listed this month.</p>
+        r.flat.length > 0 ? null : <p className="rounded-2xl bg-stone-100 px-4 py-8 text-center text-sm text-muted">No products were listed this month.</p>
       ) : (
         <ul className="space-y-3">
           {r.rows.map((row) => (

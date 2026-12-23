@@ -114,3 +114,37 @@ test("spreadsheet cells can't run as formulas", () => {
   assert.equal(csvCell(5), "5");
   assert.equal(csvCell(null), "");
 });
+
+import { addMonthToKey, cleanDealsFee, cleanDueDay, dueState } from "../lib/dealsBillingCore.js";
+
+test("flat monthly fee: cleaning, due dates and months", () => {
+  assert.equal(cleanDealsFee("3000"), 3000);
+  assert.equal(cleanDealsFee("₹ 3,000"), 3000);
+  assert.equal(cleanDealsFee(""), null);
+  assert.equal(cleanDealsFee(0), undefined);
+  assert.equal(cleanDealsFee(-5), undefined);
+  assert.equal(cleanDealsFee(2_000_000), undefined);
+  assert.equal(cleanDealsFee("abc"), undefined);
+  assert.equal(cleanDealsFee({}), undefined);
+  assert.equal(cleanDueDay("2027-01-05"), "2027-01-05");
+  assert.equal(cleanDueDay("2027-02-30"), undefined);
+  assert.equal(cleanDueDay("5 Jan"), undefined);
+  assert.equal(cleanDueDay(""), null);
+  assert.equal(addMonthToKey("2026-12-23"), "2027-01-23");
+  assert.equal(addMonthToKey("2027-01-31"), "2027-02-28");
+  assert.equal(addMonthToKey("2028-01-31"), "2028-02-29");
+  assert.equal(addMonthToKey("2026-03-15", 2), "2026-05-15");
+});
+
+test("a due date is ok, soon, today or late", () => {
+  assert.deepEqual(dueState("2026-12-30", "2026-12-23"), { days: 7, state: "ok" });
+  assert.deepEqual(dueState("2026-12-26", "2026-12-23"), { days: 3, state: "soon" });
+  assert.deepEqual(dueState("2026-12-23", "2026-12-23"), { days: 0, state: "today" });
+  assert.deepEqual(dueState("2026-12-20", "2026-12-23"), { days: -3, state: "late" });
+  assert.equal(dueState(null, "2026-12-23"), null);
+});
+
+test("a shop on a flat fee pays nothing per product", () => {
+  assert.equal(rulesFor({ dealsFee: 3000, dealsPrice: 5 }, { price: 2 }).price, 0);
+  assert.equal(rulesFor({ dealsPrice: 5 }, { price: 2 }).price, 5);
+});

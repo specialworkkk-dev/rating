@@ -42,6 +42,8 @@ const fill = (text, vars) => Object.entries(vars).reduce((t, [k, v]) => t.replac
 const mapUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
 const endFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const dueFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const FEE_TONE = { ok: "bg-emerald-50 ring-emerald-200 text-emerald-900", soon: "bg-amber-50 ring-amber-300 text-amber-900", today: "bg-amber-50 ring-amber-300 text-amber-900", late: "bg-red-50 ring-red-300 text-red-900" };
 
 const ZERO = { likes: 0, shares: 0, clicks: 0 };
 const sumStats = (deals) => deals.reduce((t, d) => ({ likes: t.likes + (d.stats?.likes || 0), shares: t.shares + (d.stats?.shares || 0), clicks: t.clicks + (d.stats?.clicks || 0) }), { ...ZERO });
@@ -74,7 +76,7 @@ function Msg({ m }) {
 }
 
 /** Location setup, "x of N used", the add-a-product form and the list. */
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, w, lang = "en", slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -261,6 +263,26 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
 
   return (
     <div className="space-y-5">
+      {fee && (
+        <section className={`space-y-1 rounded-2xl p-4 ring-1 ${FEE_TONE[fee.state] || FEE_TONE.ok}`} data-testid="fee-card" aria-label={w.dlFeeTitle}>
+          <p className="text-xs font-semibold tracking-wide uppercase opacity-80">{w.dlFeeTitle}</p>
+          <p className="text-3xl font-extrabold tabular-nums">
+            {fmtRs(Math.round(fee.amount * 100))} <span className="text-base font-semibold opacity-80">{w.dlFeePer}</span>
+          </p>
+          {fee.due && (
+            <p className="text-sm font-medium" data-testid="fee-due">
+              {fill(w.dlFeeDue, { d: dueFmt.format(new Date(`${fee.due}T00:00:00Z`)) })}
+              {fee.state === "today" && <> · <b>{w.dlFeeToday}</b></>}
+              {fee.state === "soon" && <> · <b>{fill(w.dlFeeSoon, { n: fee.days })}</b></>}
+            </p>
+          )}
+          {fee.state === "late" && (
+            <p role="alert" className="text-sm font-bold" data-testid="fee-late">
+              {fill(w.dlFeeLate, { n: -fee.days })}
+            </p>
+          )}
+        </section>
+      )}
       {canUploadPhoto && (
         <section className={`${card} space-y-3 ${front ? "" : "ring-2 ring-red-300"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
