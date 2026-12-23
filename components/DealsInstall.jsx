@@ -95,7 +95,7 @@ export default function DealsInstall({ lang = "en" }) {
       <div className="w-full max-w-xl rounded-t-3xl bg-white px-5 pt-5 shadow-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/icon-192.png?v=3" alt="" className="size-14 shrink-0 rounded-2xl shadow ring-1 ring-black/5" />
+          <img src="/icons/icon-192.png?v=4" alt="" className="size-14 shrink-0 rounded-2xl shadow ring-1 ring-black/5" />
           <div className="min-w-0">
             <h2 className="text-xl leading-tight font-extrabold">{t.diTitle}</h2>
             <p className="text-sm text-stone-600">{t.diSub}</p>

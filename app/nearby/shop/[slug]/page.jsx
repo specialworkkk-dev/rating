@@ -5,6 +5,9 @@ import { DealTile } from "@/components/NearbyDeal";
 import ShopFront from "@/components/ShopFront";
 import { getShopDeals } from "@/lib/deals";
 import { googleDirectionsUrl } from "@/lib/dealsCore";
+import NearbyShell from "@/components/NearbyShell";
+import { fillNb, nbt, pl } from "@/lib/nearbyLang";
+import { langFromRequest } from "@/lib/nearbyLangServer";
 import { rankShops } from "@/lib/nearbyRank";
 
 export const dynamic = "force-dynamic"; // prices and dates must always be fresh
@@ -12,21 +15,25 @@ export const dynamic = "force-dynamic"; // prices and dates must always be fresh
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const s = await getShopDeals(slug);
-  return s ? { title: `${s.name} · Nearby Deals`, description: `${s.deals.length} product${s.deals.length === 1 ? "" : "s"} on discount at ${s.name}, ${s.area}.` } : { title: "Nearby Deals" };
+  const t = nbt(await langFromRequest());
+  return s ? { title: `${s.name} · Nearby Deals`, description: fillNb(t.metaShopDesc, { n: pl(t, "products", s.deals.length), shop: s.name, area: s.area }) } : { title: "Nearby Deals" };
 }
 
 export default async function NearbyShopPage({ params }) {
   const { slug } = await params;
   const s = await getShopDeals(slug);
   if (!s) notFound();
+  const lang = await langFromRequest();
+  const t = nbt(lang);
   const shop = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, photoUrl: s.photoUrl, lat: s.lat, lng: s.lng, distanceKm: null };
   const deals = rankShops([s])[0].deals; // daily essentials first
   return (
+    <NearbyShell lang={lang}>
     <div className="space-y-4">
       <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-4 pt-4 pb-5 text-white shadow-lg lg:mx-0 lg:mt-3 lg:rounded-[2rem] lg:px-10 lg:py-8">
         <span className="pointer-events-none absolute -top-20 -right-12 size-64 rounded-full bg-amber-400/25 blur-3xl" aria-hidden="true" />
         <span className="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1px)", backgroundSize: "18px 18px" }} />
-        <Link href="/nearby" className="relative inline-block rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 backdrop-blur hover:bg-white/25">‹ All shops</Link>
+        <Link href="/nearby" className="relative inline-block rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 hover:bg-white/25">{t.allShopsBack}</Link>
         <div className="relative mt-4 flex items-center gap-4">
           {s.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -42,18 +49,19 @@ export default async function NearbyShopPage({ params }) {
         {s.address && <p className="relative mt-2 text-sm text-emerald-50/90">{s.address}</p>}
         {s.photoUrl && <ShopFront url={s.photoUrl} name={s.name} className="relative mt-3" />}
         <div className="relative mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
-          <span className="rounded-full bg-white/15 px-3 py-1 text-white ring-1 ring-white/25">🏷️ {deals.length} product{deals.length === 1 ? "" : "s"} on discount</span>
-          {s.bestPercent != null && <span className="rounded-full bg-gradient-to-b from-amber-300 to-amber-400 px-3 py-1 text-emerald-950 shadow-sm">Up to {s.bestPercent}% off</span>}
+          <span className="rounded-full bg-white/15 px-3 py-1 text-white ring-1 ring-white/25">{deals.length === 1 ? t.productsOnDiscOne : fillNb(t.productsOnDiscMany, { n: deals.length })}</span>
+          {s.bestPercent != null && <span className="rounded-full bg-gradient-to-b from-amber-300 to-amber-400 px-3 py-1 text-emerald-950 shadow-sm">{fillNb(t.upTo, { n: s.bestPercent })}</span>}
         </div>
       </section>
       <NearbyShopActions slug={s.slug} directionsUrl={googleDirectionsUrl(s)} phone={s.phone} name={s.name} area={s.area} best={s.bestPercent} />
-      <h2 className="pt-1 text-[19px] font-extrabold tracking-tight lg:text-2xl">On discount now</h2>
+      <h2 className="pt-1 text-[19px] font-extrabold tracking-tight lg:text-2xl">{t.onDiscNow}</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
         {deals.map((d, i) => (
-          <DealTile key={d.id} d={d} shop={shop} wide i={i} />
+          <DealTile key={d.id} d={d} shop={shop} wide i={i} eager={i < 4} />
         ))}
       </div>
-      <p className="text-center text-xs text-stone-500">Prices and offers are set by the shop. Please confirm at the shop.</p>
+      <p className="text-center text-xs text-stone-500">{t.confirmShop}</p>
     </div>
+    </NearbyShell>
   );
 }

@@ -1,7 +1,8 @@
 import DealsManager from "@/components/DealsManager";
 import { card } from "@/components/ui";
 import { connectDB } from "@/lib/db";
-import { reactionCounts } from "@/lib/dealReactions";
+import { reactionRowsOfShop } from "@/lib/dealReactions";
+import { tally } from "@/lib/dealReactionsCore";
 import { ownerDeal } from "@/lib/deals";
 import { shopMonthBill } from "@/lib/dealsBilling";
 import { dueState, rulesFor } from "@/lib/dealsBillingCore";
@@ -25,8 +26,16 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
     );
   }
   await connectDB();
-  const [found, settings, bill] = await Promise.all([Deal.find({ shopId: shop._id, endsAt: { $gte: new Date() } }).sort({ createdAt: -1 }).limit(100).lean(), getDealsSettings(), shopMonthBill(shop._id)]);
-  const counts = await reactionCounts(found.map((d) => String(d._id))); // likes, shares and clicks, per product
+  // Everything the screen needs is asked at the same time (one trip to the database, not three in a row).
+  // A shop on a fixed monthly price shows no per-product bill, so that part is not even worked out.
+  const flat = shop.dealsFee > 0;
+  const [found, settings, bill, reactRows] = await Promise.all([
+    Deal.find({ shopId: shop._id, endsAt: { $gte: new Date() } }).sort({ createdAt: -1 }).limit(100).lean(),
+    getDealsSettings(),
+    flat ? { products: 0, days: 0, paise: 0 } : shopMonthBill(shop._id),
+    reactionRowsOfShop(shop._id),
+  ]);
+  const counts = tally(found.map((d) => String(d._id)), reactRows); // likes, shares and clicks, per product
   const deals = found.map((d) => ({ ...ownerDeal(d), stats: counts[String(d._id)] }));
   const rules = rulesFor(shop, settings); // how long a product may stay, and the price per product per day
   const loc = shop.dealsLocation;

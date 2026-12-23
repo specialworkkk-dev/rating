@@ -1,15 +1,9 @@
-import NearbyApp from "@/components/NearbyApp";
+import NearbyHome from "@/components/NearbyHome";
 
-// The list is loaded by the app from /api/nearby (shared, cached on the server and at the edge), so this page needs no database.
-// The one-line script starts that request the moment the page arrives, while the app's code is still downloading:
-// the list is usually there before the app is ready to show it.
-const EARLY = `window.__nbEarly=fetch("/api/nearby").then(function(r){return r.ok?r.json():null}).catch(function(){return null})`;
+// English. Hindi and Gujarati are separate prebuilt pages (app/nearby/l/[lang]); next.config.mjs sends a visitor to theirs by the language
+// they chose (or their phone's), so every language is served as fast as this one.
+export const revalidate = 30;
 
 export default function NearbyPage() {
-  return (
-    <>
-      <script dangerouslySetInnerHTML={{ __html: EARLY }} />
-      <NearbyApp />
-    </>
-  );
+  return <NearbyHome lang="en" />;
 }

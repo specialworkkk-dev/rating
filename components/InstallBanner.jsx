@@ -80,7 +80,7 @@ export default function InstallBanner({ lift = false }) {
       <div className="pointer-events-auto mx-auto max-w-5xl">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-3 pr-4 shadow-xl ring-1 ring-stone-300 sm:flex-nowrap">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/icon-192.png?v=3" alt="" className="size-11 shrink-0 rounded-xl" />
+        <img src="/icons/icon-192.png?v=4" alt="" className="size-11 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1 basis-48">
           <p className="font-semibold">Install the {BRAND.name} app</p>
           {mode === "ios" ? (

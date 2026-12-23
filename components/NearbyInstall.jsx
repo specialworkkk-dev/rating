@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { copyText } from "@/lib/bannerCaption";
 import { mayNudge, nudgeDelayMs } from "@/lib/nearbyInstall";
 import { installState, useNearbyInstall } from "@/components/useNearbyInstall";
+import { useNb } from "@/components/NbLang";
 
 const OPEN = "nb-install-open";
 
-function ShareGlyph() {
+function ShareGlyph({ label }) {
   return (
-    <svg viewBox="0 0 24 24" className="inline size-5 -translate-y-px align-middle text-emerald-700" aria-label="Share" role="img">
+    <svg viewBox="0 0 24 24" className="inline size-5 -translate-y-px align-middle text-emerald-700" aria-label={label} role="img">
       <path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -17,6 +18,7 @@ function ShareGlyph() {
 
 /** The small "Install app" button in the top bar: works at any time, never snoozed. Hidden once the app is installed. */
 export function InstallChip() {
+  const { t } = useNb();
   const { kind, install } = useNearbyInstall();
   if (!kind || kind === "installed" || kind === "none") return null;
   return (
@@ -25,15 +27,15 @@ export function InstallChip() {
       onClick={() => (kind === "prompt" ? install() : window.dispatchEvent(new Event(OPEN)))}
       className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-400 px-3.5 py-1.5 text-sm font-extrabold text-emerald-950 shadow-md ring-1 ring-amber-200 active:scale-95"
     >
-      <span aria-hidden="true">⬇</span> Install app
+      <span aria-hidden="true">⬇</span> {t.installBtn.replace(/^⬇\s*/, "")}
     </button>
   );
 }
 
 const PERKS = [
-  ["⚡", "Opens in one tap", "straight from your home screen"],
-  ["❤️", "Your saved deals stay handy", "no searching for the link"],
-  ["📍", "Full screen, faster", "like any shopping app"],
+  ["⚡", "perk1", "perk1s"],
+  ["❤️", "perk2", "perk2s"],
+  ["📍", "perk3", "perk3s"],
 ];
 
 /**
@@ -41,6 +43,7 @@ const PERKS = [
  * short time) and then leaves the customer alone: "Not now" hides it 3 days, then 14, then 60.
  */
 export default function NearbyInstall() {
+  const { t } = useNb();
   const { kind, install, openInChrome } = useNearbyInstall();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState(null);
@@ -110,21 +113,21 @@ export default function NearbyInstall() {
   if (thanks) {
     return (
       <div role="status" className="fixed inset-x-4 bottom-20 z-[70] mx-auto max-w-sm rounded-2xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white shadow-xl">
-        🎉 Installed! Find “Nearby Deals” on your home screen.
+        {t.installedOk}
       </div>
     );
   }
   if (!open || !kind || kind === "installed" || kind === "none") return null;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40" role="dialog" aria-modal="true" aria-label="Install Nearby Deals" onClick={(e) => e.target === e.currentTarget && notNow()}>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40" role="dialog" aria-modal="true" aria-label={t.instTitle} onClick={(e) => e.target === e.currentTarget && notNow()}>
       <div className="w-full max-w-xl rounded-t-3xl bg-white px-5 pt-5 shadow-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/nearby-192.png?v=3" alt="" className="size-14 shrink-0 rounded-2xl shadow ring-1 ring-black/5" />
+          <img src="/icons/nearby-192.png?v=4" alt="" className="size-14 shrink-0 rounded-2xl shadow ring-1 ring-black/5" />
           <div className="min-w-0">
-            <h2 className="text-xl leading-tight font-extrabold">Get the Nearby Deals app</h2>
-            <p className="text-sm text-stone-600">Free. No login. Takes 5 seconds.</p>
+            <h2 className="text-xl leading-tight font-extrabold">{t.instTitle}</h2>
+            <p className="text-sm text-stone-600">{t.instSub}</p>
           </div>
         </div>
 
@@ -133,7 +136,7 @@ export default function NearbyInstall() {
             <li key={head} className="flex items-center gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-lg" aria-hidden="true">{icon}</span>
               <p className="text-sm">
-                <b>{head}</b> <span className="text-stone-600">· {sub}</span>
+                <b>{t[head]}</b> <span className="text-stone-600">· {t[sub]}</span>
               </p>
             </li>
           ))}
@@ -141,25 +144,25 @@ export default function NearbyInstall() {
 
         {kind === "ios" && (
           <ol className="mt-4 space-y-2 rounded-2xl bg-emerald-50 p-4 text-sm">
-            <li>1. Tap the <ShareGlyph /> <b>Share</b> button at the bottom (or top) of Safari.</li>
-            <li>2. Scroll down and tap <b>“Add to Home Screen”</b> ➕</li>
-            <li>3. Tap <b>Add</b>. Open it from your home screen.</li>
+            <li>1. {t.iosTap} <ShareGlyph label={t.iosShare} /> <b>{t.iosShare}</b> {t.iosTap2}</li>
+            <li>2. {t.ios2}</li>
+            <li>3. {t.ios3}</li>
           </ol>
         )}
         {kind === "menu" && (
           <ol className="mt-4 space-y-2 rounded-2xl bg-emerald-50 p-4 text-sm">
-            <li>1. Tap the <b>⋮</b> menu at the top right of your browser.</li>
-            <li>2. Tap <b>“Install app”</b> or <b>“Add to Home screen”</b>.</li>
-            <li>3. Tap <b>Install</b>.</li>
+            <li>1. {t.menu1}</li>
+            <li>2. {t.menu2}</li>
+            <li>3. {t.menu3}</li>
           </ol>
         )}
         {kind === "inapp" && (
           <div className="mt-4 space-y-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">
-            <p>You opened this link inside another app (WhatsApp, Instagram…). To install, open it in your phone’s browser first.</p>
+            <p>{t.inapp1}</p>
             {/Android/i.test(typeof navigator === "undefined" ? "" : navigator.userAgent) ? (
-              <button type="button" onClick={openInChrome} className="w-full rounded-xl bg-amber-500 py-2.5 font-bold text-amber-950 active:scale-[0.98]">Open in Chrome</button>
+              <button type="button" onClick={openInChrome} className="w-full rounded-xl bg-amber-500 py-2.5 font-bold text-amber-950 active:scale-[0.98]">{t.openChrome}</button>
             ) : (
-              <p>Tap <b>⋯</b> or the <b>compass</b> icon, then <b>“Open in Safari”</b>.</p>
+              <p>{t.inapp2}</p>
             )}
             <button
               type="button"
@@ -169,18 +172,18 @@ export default function NearbyInstall() {
               }}
               className="w-full rounded-xl bg-white py-2.5 font-semibold ring-1 ring-amber-300"
             >
-              {copied ? "✓ Link copied" : "Copy the link"}
+              {copied ? t.linkCopied : t.copyLink}
             </button>
           </div>
         )}
 
         <div className="mt-5 flex gap-3">
           {kind === "prompt" ? (
-            <button type="button" onClick={accept} className="flex-1 rounded-2xl bg-emerald-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">⬇ Install app</button>
+            <button type="button" onClick={accept} className="flex-1 rounded-2xl bg-emerald-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">{t.installBtn}</button>
           ) : (
-            <button type="button" onClick={() => setOpen(false)} className="flex-1 rounded-2xl bg-emerald-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">Got it</button>
+            <button type="button" onClick={() => setOpen(false)} className="flex-1 rounded-2xl bg-emerald-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">{t.gotIt}</button>
           )}
-          <button type="button" onClick={notNow} className="rounded-2xl px-4 py-3.5 text-base font-semibold text-stone-500 active:bg-stone-100">Not now</button>
+          <button type="button" onClick={notNow} className="rounded-2xl px-4 py-3.5 text-base font-semibold text-stone-500 active:bg-stone-100">{t.notNow}</button>
         </div>
       </div>
     </div>

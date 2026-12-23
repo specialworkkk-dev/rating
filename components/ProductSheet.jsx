@@ -6,9 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ShopFront from "@/components/ShopFront";
 import { OffBadge, Photo, Price, SaveButton, ShareButton, TimeChip } from "@/components/NearbyDeal";
 import { mapsUrl, react, tap, telHref } from "@/components/nearbyTap";
-import { categoryById, fmtKm } from "@/lib/dealsCore";
+import { categoryById } from "@/lib/dealsCore";
+import { fillNb, fmtKmT, nbLocale } from "@/lib/nearbyLang";
+import { useNb } from "@/components/NbLang";
 
-const endFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const endFmts = {};
+const endFmt = (lang) => (endFmts[lang] ||= new Intl.DateTimeFormat(nbLocale(lang), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }));
 
 /** The photo, whole, on a stage that tilts in 3D as a finger moves over it (and sways by itself until touched). */
 function Stage({ d }) {
@@ -43,6 +46,7 @@ function Stage({ d }) {
  * the offer is taken at the shop. Mounted once; any product card opens it with openProduct().
  */
 export default function ProductSheet() {
+  const { t, lang } = useNb();
   const [open, setOpen] = useState(null); // { deal, shop }
   const closeBtn = useRef(null);
   const pushed = useRef(false);
@@ -131,7 +135,7 @@ export default function ProductSheet() {
       <div role="dialog" aria-modal="true" aria-label={d.name} className="nb-sheet relative max-h-[94dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 shadow-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
         <div className="sticky top-0 z-20 flex items-center justify-between px-4 pt-3 pb-1">
           <span className="mx-auto absolute left-1/2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-stone-300" aria-hidden="true" />
-          <button ref={closeBtn} type="button" onClick={close} aria-label="Close" className="grid size-9 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
+          <button ref={closeBtn} type="button" onClick={close} aria-label={t.close} className="grid size-9 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
           <div className="flex gap-2">
             <ShareButton deal={d} shop={s} />
             <SaveButton deal={d} />
@@ -140,21 +144,21 @@ export default function ProductSheet() {
 
         <div className="px-4 pt-2">
           <Stage d={d} />
-          <p className="mt-2 text-center text-[11px] font-semibold tracking-wide text-stone-400 uppercase">Slide your finger on the photo</p>
+          <p className="mt-2 text-center text-[11px] font-semibold tracking-wide text-stone-400 uppercase">{t.slideHint}</p>
         </div>
 
         <div className="space-y-3 px-4 pt-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <TimeChip d={d} />
-              {cat && <span className="rounded-md bg-stone-200/70 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-stone-600 uppercase">{cat.en}</span>}
+              {cat && <span className="rounded-md bg-stone-200/70 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-stone-600 uppercase">{cat[lang] || cat.en}</span>}
             </div>
             <h2 className="mt-1.5 text-xl leading-snug font-extrabold">{d.name}</h2>
             <div className="mt-1">
               <Price d={d} big />
             </div>
             <p className="mt-1 text-sm text-stone-600">
-              Offer valid till <b>{endFmt.format(new Date(d.endsAt))}</b>
+              {t.validTill} <b>{endFmt(lang).format(new Date(d.endsAt))}</b>
             </p>
           </div>
 
@@ -169,10 +173,10 @@ export default function ProductSheet() {
               <b className="block truncate">{s.name}</b>
               <span className="block truncate text-sm text-stone-600">
                 📍 {s.area}
-                {s.distanceKm != null ? ` · ${fmtKm(s.distanceKm)} away` : ""}
+                {s.distanceKm != null ? ` · ${fillNb(t.away, { d: fmtKmT(t, s.distanceKm) })}` : ""}
               </span>
             </span>
-            <span className="shrink-0 text-sm font-bold text-emerald-700">All offers ›</span>
+            <span className="shrink-0 text-sm font-bold text-emerald-700">{t.allOffers}</span>
           </Link>
 
           {s.photoUrl && <ShopFront url={s.photoUrl} name={s.name} />}
@@ -180,27 +184,27 @@ export default function ProductSheet() {
           <p className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-4 py-3 text-[15px] leading-snug font-extrabold text-amber-950">
             <span className="text-2xl" aria-hidden="true">🎁</span>
             <span>
-              Want this offer? Tap <span className="whitespace-nowrap rounded-md bg-emerald-700 px-1.5 py-0.5 text-white">🧭 Directions</span> and walk in today!
+              {t.thisOfferWant} <span className="whitespace-nowrap rounded-md bg-emerald-700 px-1.5 py-0.5 text-white">{t.directions}</span> {t.shopWant2}
             </span>
           </p>
 
           <div className="grid grid-cols-[1.5fr_1fr] gap-2.5">
             {canGo ? (
               <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => tap(s.slug, "directions")} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]">
-                🧭 Directions
+                {t.directions}
               </a>
             ) : (
-              <Link href={`/nearby/shop/${s.slug}`} onClick={(e) => goShop(e, `/nearby/shop/${s.slug}`)} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow">Open shop page</Link>
+              <Link href={`/nearby/shop/${s.slug}`} onClick={(e) => goShop(e, `/nearby/shop/${s.slug}`)} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow">{t.openShop}</Link>
             )}
             {tel ? (
               <a href={tel} onClick={() => tap(s.slug, "call")} className="rounded-2xl bg-white py-3.5 text-center text-base font-extrabold text-emerald-800 shadow-sm ring-2 ring-emerald-700 active:scale-[0.98]">
-                📞 Call
+                {t.call}
               </a>
             ) : (
-              <span className="rounded-2xl bg-stone-200 py-3.5 text-center text-base font-bold text-stone-500">📞 No phone</span>
+              <span className="rounded-2xl bg-stone-200 py-3.5 text-center text-base font-bold text-stone-500">{t.noPhone}</span>
             )}
           </div>
-          <p className="pb-1 text-center text-xs text-stone-500">Prices and offers are set by the shop. Please confirm at the shop.</p>
+          <p className="pb-1 text-center text-xs text-stone-500">{t.confirmShop}</p>
         </div>
       </div>
     </div>

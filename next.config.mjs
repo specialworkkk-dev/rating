@@ -32,6 +32,21 @@ const nextConfig = {
   // serverless functions on Vercel.
   // The owner/admin app moved under /app (so an installed app only claims
   // /app/... links, never customers' /r/... rating links). Old addresses forward.
+  // The Nearby Deals home page is prebuilt once per language. A visitor who chose Hindi or Gujarati (a cookie), or whose phone asks for
+  // one of them and who has not chosen, is served that copy at the same address. Done before any page runs, so it costs no waiting.
+  async rewrites() {
+    const cookie = (v) => [{ type: "cookie", key: "rb_lang", value: `^${v}$` }];
+    const phone = (v) => [{ type: "header", key: "accept-language", value: `^${v}.*` }];
+    const unchosen = [{ type: "cookie", key: "rb_lang" }];
+    return {
+      beforeFiles: [
+        { source: "/nearby", has: cookie("hi"), destination: "/nearby/l/hi" },
+        { source: "/nearby", has: cookie("gu"), destination: "/nearby/l/gu" },
+        { source: "/nearby", missing: unchosen, has: phone("hi"), destination: "/nearby/l/hi" },
+        { source: "/nearby", missing: unchosen, has: phone("gu"), destination: "/nearby/l/gu" },
+      ],
+    };
+  },
   async redirects() {
     return [
       { source: "/login", destination: "/app/login", permanent: false },

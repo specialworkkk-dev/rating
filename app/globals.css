@@ -196,3 +196,10 @@ body {
     animation: none;
   }
 }
+
+/* Hindi and Gujarati: spaced-out or capital-letter styling (made for English) breaks the joined letters, so switch it off. */
+.nb-i18n:lang(hi) *,
+.nb-i18n:lang(gu) * {
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
