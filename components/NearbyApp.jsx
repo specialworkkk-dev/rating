@@ -19,27 +19,27 @@ function Strip({ title, sub, children, onMore }) {
     <section aria-label={title} className="space-y-2.5">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-[19px] leading-tight font-extrabold tracking-tight">{title}</h2>
-          {sub && <p className="text-xs text-stone-500">{sub}</p>}
+          <h2 className="text-[19px] leading-tight font-extrabold tracking-tight lg:text-2xl">{title}</h2>
+          {sub && <p className="text-xs text-stone-500 lg:text-sm">{sub}</p>}
         </div>
         {onMore && (
-          <button type="button" onClick={onMore} className="shrink-0 text-sm font-extrabold text-emerald-700 active:opacity-70">
-            see all ›
+          <button type="button" onClick={onMore} className="shrink-0 rounded-full bg-emerald-50 px-3.5 py-1.5 text-sm font-extrabold text-emerald-800 ring-1 ring-emerald-200 transition hover:bg-emerald-100 active:opacity-70">
+            See all ›
           </button>
         )}
       </div>
-      <div className={`-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 ${noScrollbar}`}>{children}</div>
+      <div className={`-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:px-0 lg:[&>*:nth-child(n+6)]:hidden ${noScrollbar}`}>{children}</div>
     </section>
   );
 }
 
 function Highlight({ emoji, title, sub, tone, onClick, i = 0 }) {
   return (
-    <button type="button" onClick={onClick} style={{ "--i": i }} className={`nb-rise nb-shine relative w-40 shrink-0 snap-start overflow-hidden rounded-2xl p-3.5 text-left text-white shadow-md active:scale-[0.97] ${tone}`}>
+    <button type="button" onClick={onClick} style={{ "--i": i }} className={`nb-rise nb-shine relative w-40 shrink-0 snap-start overflow-hidden rounded-2xl p-3.5 text-left text-white shadow-md ring-1 ring-white/20 transition hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.97] lg:w-auto lg:p-5 ${tone}`}>
       <span className="nb-float absolute -top-3 -right-2 text-6xl opacity-30" aria-hidden="true" style={{ "--d": `${-i * 0.8}s` }}>{emoji}</span>
-      <span className="block text-2xl" aria-hidden="true">{emoji}</span>
-      <span className="mt-1 block text-base leading-tight font-extrabold">{title}</span>
-      <span className="block text-xs opacity-90">{sub}</span>
+      <span className="grid size-10 place-items-center rounded-xl bg-white/20 text-2xl backdrop-blur" aria-hidden="true">{emoji}</span>
+      <span className="mt-2 block text-base leading-tight font-extrabold lg:text-xl">{title}</span>
+      <span className="flex items-center justify-between text-xs opacity-90 lg:text-sm">{sub}<span aria-hidden="true" className="text-base font-black">→</span></span>
     </button>
   );
 }
@@ -55,7 +55,7 @@ function NavIcon({ name }) {
   return <svg viewBox="0 0 24 24" className="size-6 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p}</svg>;
 }
 
-const chip = (on) => `shrink-0 rounded-full px-3.5 py-2 text-sm font-bold ring-1 transition active:scale-95 ${on ? "bg-emerald-700 text-white ring-emerald-700 shadow-sm" : "bg-white text-stone-700 ring-stone-300"}`;
+const chip = (on) => `shrink-0 rounded-full px-3.5 py-2 text-sm font-bold ring-1 transition active:scale-95 ${on ? "bg-emerald-800 text-white ring-emerald-800 shadow-md" : "bg-white text-stone-700 ring-stone-300 hover:bg-stone-50 hover:ring-emerald-500"}`;
 
 /**
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
@@ -182,7 +182,7 @@ export default function NearbyApp() {
       const t = shopTier(s);
       if (grouped && t !== last) {
         rows.push(
-          <h3 key={`h${t}`} className="flex items-center gap-2 pt-1 text-xs font-extrabold tracking-widest text-stone-500 uppercase">
+          <h3 key={`h${t}`} className="flex items-center gap-2 pt-1 text-xs font-extrabold tracking-widest text-stone-500 uppercase lg:col-span-2">
             <span>{["🛒", "🏠", "🍰", "✨"][t]} {TIER_NAMES[t]}</span>
             <span className="h-px flex-1 bg-stone-200" />
           </h3>
@@ -195,33 +195,38 @@ export default function NearbyApp() {
 
   return (
     <div className="space-y-6 pb-28">
-      {/* Banner: a warm header, the 3D tag, where you are, and search */}
-      <section className="relative -mx-4 -mt-4 space-y-3.5 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-amber-300 via-amber-200 to-yellow-50 px-4 pt-5 pb-5 shadow-sm">
-        <span className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-white/30" aria-hidden="true" />
-        <div className="relative flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11px] font-black tracking-[0.18em] text-emerald-800 uppercase">Fresh offers every day</p>
-            <h1 className="mt-1 text-[1.5rem] leading-[1.15] font-black tracking-tight text-stone-900">
-              Essentials &amp; offers
-              <br />
-              near you
-            </h1>
-            <p className="mt-1.5 text-sm text-stone-700">Real discounts from shops around you. Free, no login.</p>
-          </div>
-          <div className="shrink-0 pr-3 pl-2"><NearbyHero3D percent={strips?.bestPercent || null} /></div>
-        </div>
+      {/* Banner: a deep green hero with a gold price tag, the way to find shops near you, and search */}
+      <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-4 pt-4 pb-6 text-white shadow-lg lg:mx-0 lg:mt-3 lg:rounded-[2rem] lg:px-12 lg:py-12">
+        <span className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-amber-400/25 blur-3xl" aria-hidden="true" />
+        <span className="pointer-events-none absolute -bottom-24 -left-10 size-64 rounded-full bg-emerald-400/20 blur-3xl" aria-hidden="true" />
+        <span className="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1px)", backgroundSize: "18px 18px" }} />
+        <div className="relative grid items-center gap-5 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
+          <div className="space-y-3.5 lg:space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-extrabold tracking-[0.14em] text-amber-300 uppercase ring-1 ring-white/15">
+                  <span className="size-1.5 rounded-full bg-amber-300" aria-hidden="true" /> Fresh offers every day
+                </p>
+                <h1 className="mt-3 text-[1.75rem] leading-[1.1] font-black tracking-tight lg:text-6xl lg:leading-[1.05]">
+                  Essentials &amp; offers{" "}
+                  <span className="bg-gradient-to-r from-amber-200 to-amber-400 bg-clip-text text-transparent">near you</span>
+                </h1>
+                <p className="mt-2 text-sm text-emerald-50/90 lg:mt-4 lg:text-lg">Real discounts from shops around you. Free, no login.</p>
+              </div>
+              <div className="shrink-0 pr-3 pl-2 lg:hidden"><NearbyHero3D percent={strips?.bestPercent || null} /></div>
+            </div>
         {loc ? (
-          <p className="relative flex items-center justify-between gap-2 rounded-2xl bg-white/80 px-4 py-2.5 text-sm font-bold text-stone-800 shadow-sm backdrop-blur">
+          <p className="relative flex items-center justify-between gap-2 rounded-2xl bg-white/15 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/25 backdrop-blur">
             <span>📍 {sort === "near" ? "Nearest shops first" : sort === "rec" ? "Essentials first, then nearest" : "Showing how far each shop is"}</span>
-            <button type="button" onClick={forget} className="rounded-lg bg-stone-900/10 px-3 py-1.5 text-xs font-bold">Stop</button>
+            <button type="button" onClick={forget} className="rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/30">Stop</button>
           </p>
         ) : (
-          <button type="button" onClick={locate} disabled={status === "locating"} className="relative flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 py-3 text-base font-extrabold text-white shadow-md active:scale-[0.98] disabled:opacity-70">
+          <button type="button" onClick={locate} disabled={status === "locating"} className="relative flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 py-3.5 text-base font-black text-emerald-950 shadow-lg shadow-black/25 ring-1 ring-amber-200 transition hover:brightness-105 active:scale-[0.98] disabled:opacity-70">
             {status === "locating" ? "Finding where you are…" : "📍 Show shops near me"}
           </button>
         )}
-        {status === "denied" && <p role="alert" className="relative rounded-xl bg-white/80 px-3 py-2 text-sm">Location is blocked, so we can’t sort by distance. You can still search by area below, or allow location for this site in your browser settings.</p>}
-        {status === "error" && <p role="alert" className="relative rounded-xl bg-white/80 px-3 py-2 text-sm">Couldn’t find your location. Try again, or search by area below.</p>}
+        {status === "denied" && <p role="alert" className="relative rounded-xl bg-white/90 px-3 py-2 text-sm text-stone-900">Location is blocked, so we can’t sort by distance. You can still search by area below, or allow location for this site in your browser settings.</p>}
+        {status === "error" && <p role="alert" className="relative rounded-xl bg-white/90 px-3 py-2 text-sm text-stone-900">Couldn’t find your location. Try again, or search by area below.</p>}
         <div className="relative">
           <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 fill-none stroke-stone-500" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input
@@ -235,8 +240,24 @@ export default function NearbyApp() {
             maxLength={60}
             placeholder='Search "milk", "kurti" or an area'
             aria-label="Search an area, shop or product"
-            className="w-full rounded-2xl border-0 bg-white py-3.5 pr-4 pl-11 text-base text-ink shadow-md outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-emerald-600"
+            className="w-full rounded-2xl border-0 bg-white py-3.5 pr-4 pl-11 text-base text-ink shadow-lg shadow-black/20 outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-amber-300 lg:py-4 lg:text-lg"
           />
+        </div>
+        <ul className="relative flex flex-wrap gap-2 text-xs font-bold text-emerald-50" aria-label="Why Nearby Deals">
+              {["Free to use", "No login", "Real local shops"].map((t) => (
+                <li key={t} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/15"><span className="text-amber-300" aria-hidden="true">✓</span>{t}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="relative hidden h-80 place-items-center lg:grid" aria-hidden="true">
+            <div className="-mt-8 scale-[2.1]"><NearbyHero3D percent={strips?.bestPercent || null} /></div>
+            {shops && allDeals.length > 0 && (
+              <div className="absolute inset-x-0 bottom-0 flex justify-center gap-3">
+                <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25 backdrop-blur">🏷️ {allDeals.length} offer{allDeals.length === 1 ? "" : "s"} live</span>
+                <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25 backdrop-blur">🏪 {shops.length} shop{shops.length === 1 ? "" : "s"} near you</span>
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
@@ -278,7 +299,7 @@ export default function NearbyApp() {
         <>
           {/* Offer highlights (only when nothing is being searched) */}
           {!filtering && strips && allDeals.length > 0 && (
-            <div className={`-mx-4 -mt-1 flex snap-x gap-3 overflow-x-auto px-4 pb-2 ${noScrollbar}`}>
+            <div className={`-mx-4 -mt-1 flex snap-x gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:auto-cols-fr lg:grid-flow-col lg:gap-4 lg:overflow-visible lg:px-0 ${noScrollbar}`}>
               {strips.bestPercent > 0 && <Highlight i={0} emoji="🔥" title={`Up to ${strips.bestPercent}% off`} sub="Biggest discounts" tone="bg-gradient-to-br from-rose-600 to-orange-500" onClick={pick("top")} />}
               {strips.endingToday > 0 && <Highlight i={1} emoji="⏰" title={`${strips.endingToday} ending today`} sub="Grab them now" tone="bg-gradient-to-br from-amber-500 to-red-500" onClick={pick("ending")} />}
               {strips.newToday > 0 && <Highlight i={2} emoji="🆕" title={`${strips.newToday} new`} sub="Just added" tone="bg-gradient-to-br from-emerald-600 to-teal-500" onClick={pick("newest")} />}
@@ -289,11 +310,11 @@ export default function NearbyApp() {
           {/* Shop by category: soft coloured tiles, daily essentials first */}
           {cats.length > 0 && (
             <section aria-label="Categories" className="space-y-2.5">
-              <h2 className="text-[19px] font-extrabold tracking-tight">Shop by category</h2>
-              <div className={`-mx-4 grid snap-x auto-cols-[4.9rem] grid-flow-col gap-x-2.5 gap-y-3 overflow-x-auto px-4 pb-1 ${cats.length > 5 ? "grid-rows-2" : "grid-rows-1"} py-1 ${noScrollbar}`} role="group">
+              <h2 className="text-[19px] font-extrabold tracking-tight lg:text-2xl">Shop by category</h2>
+              <div className={`-mx-4 grid snap-x auto-cols-[4.9rem] grid-flow-col gap-x-2.5 gap-y-3 overflow-x-auto px-4 pb-1 ${cats.length > 5 ? "grid-rows-2" : "grid-rows-1"} py-1 lg:mx-0 lg:flex lg:flex-wrap lg:gap-x-5 lg:gap-y-4 lg:overflow-visible lg:px-0 ${noScrollbar}`} role="group">
                 {[{ id: "", emoji: "🛍️", label: "All" }, ...cats.map((c) => ({ id: c.id, emoji: categoryById(c.id)?.emoji || "🏷️", label: categoryById(c.id)?.en || c.id }))].map((c, i) => (
-                  <button key={c.id || "all"} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} style={{ "--i": i }} className="nb-rise flex snap-start flex-col items-center gap-1 active:scale-95">
-                    <span className={`grid size-[4.4rem] place-items-center rounded-2xl bg-gradient-to-b text-[2rem] shadow-sm ring-2 transition ${c.id ? CAT_TINT[c.id] || "from-stone-100 to-white" : "from-stone-100 to-white"} ${category === c.id ? "scale-105 ring-emerald-600" : "ring-transparent"}`} aria-hidden="true">
+                  <button key={c.id || "all"} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} style={{ "--i": i }} className="nb-rise group flex snap-start flex-col items-center gap-1 active:scale-95 lg:w-24">
+                    <span className={`grid size-[4.4rem] place-items-center rounded-2xl bg-gradient-to-b text-[2rem] shadow-sm ring-2 transition group-hover:-translate-y-0.5 group-hover:shadow-md lg:size-24 lg:text-5xl ${c.id ? CAT_TINT[c.id] || "from-stone-100 to-white" : "from-stone-100 to-white"} ${category === c.id ? "scale-105 ring-emerald-600" : "ring-transparent"}`} aria-hidden="true">
                       <span className="drop-shadow-md">{c.emoji}</span>
                     </span>
                     <span className={`text-center text-[11px] leading-tight font-bold ${category === c.id ? "text-emerald-800" : "text-stone-700"}`}>{c.label}</span>
@@ -332,12 +353,12 @@ export default function NearbyApp() {
           {/* The shops */}
           <section ref={listRef} className="scroll-mt-4 space-y-3" aria-label="Shops">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[19px] font-extrabold tracking-tight">{filtering ? `${productCount} product${productCount === 1 ? "" : "s"} in ${result.length} shop${result.length === 1 ? "" : "s"}` : "All shops"}</h2>
+              <h2 className="text-[19px] font-extrabold tracking-tight lg:text-2xl">{filtering ? `${productCount} product${productCount === 1 ? "" : "s"} in ${result.length} shop${result.length === 1 ? "" : "s"}` : "All shops"}</h2>
               {filtering && (
                 <button type="button" onClick={clearAll} className="rounded-full bg-stone-200 px-3 py-1.5 text-xs font-bold text-stone-700">Clear filters ✕</button>
               )}
             </div>
-            <div className={`-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 ${noScrollbar}`} role="group" aria-label="Sort and filter">
+            <div className={`-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 ${noScrollbar}`} role="group" aria-label="Sort and filter">
               {sortChips.map(([k, v]) => (
                 <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSortKey(k)} className={chip(sort === k)}>{v.label}</button>
               ))}
@@ -351,14 +372,14 @@ export default function NearbyApp() {
                 {filtering && <button type="button" onClick={clearAll} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">Show everything</button>}
               </div>
             ) : (
-              <div className="space-y-3.5">{rows}</div>
+              <div className="grid gap-3.5 lg:grid-cols-2 lg:gap-5">{rows}</div>
             )}
           </section>
         </>
       )}
 
       {/* Bottom bar, like a shopping app */}
-      <nav aria-label="App menu" className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/95 shadow-[0_-6px_20px_rgba(0,0,0,0.06)] backdrop-blur" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <nav aria-label="App menu" className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/95 shadow-[0_-6px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:inset-x-auto lg:bottom-5 lg:left-1/2 lg:w-[30rem] lg:-translate-x-1/2 lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-2xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="mx-auto grid max-w-xl grid-cols-4 text-[11px] font-bold text-stone-500">
           {[
             { k: "home", label: "Home", on: tab === "home", act: () => go("home") },

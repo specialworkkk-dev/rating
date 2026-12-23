@@ -23,9 +23,10 @@ export default async function NearbyShopPage({ params }) {
   const deals = rankShops([s])[0].deals; // daily essentials first
   return (
     <div className="space-y-4">
-      <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-b from-amber-300 via-amber-200 to-yellow-50 px-4 pt-4 pb-5 shadow-sm">
-        <span className="pointer-events-none absolute -top-14 -right-10 size-48 rounded-full bg-white/30" aria-hidden="true" />
-        <Link href="/nearby" className="relative inline-block rounded-full bg-white/70 px-3 py-1.5 text-sm font-bold text-stone-800 shadow-sm">‹ All shops</Link>
+      <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-4 pt-4 pb-5 text-white shadow-lg lg:mx-0 lg:mt-3 lg:rounded-[2rem] lg:px-10 lg:py-8">
+        <span className="pointer-events-none absolute -top-20 -right-12 size-64 rounded-full bg-amber-400/25 blur-3xl" aria-hidden="true" />
+        <span className="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1px)", backgroundSize: "18px 18px" }} />
+        <Link href="/nearby" className="relative inline-block rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 backdrop-blur hover:bg-white/25">‹ All shops</Link>
         <div className="relative mt-4 flex items-center gap-4">
           {s.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -34,20 +35,20 @@ export default async function NearbyShopPage({ params }) {
             <span className="grid size-[4.5rem] shrink-0 place-items-center rounded-2xl bg-white text-3xl font-black text-emerald-700 shadow-md ring-2 ring-white" aria-hidden="true">{Array.from(s.name)[0]?.toUpperCase() || "🏪"}</span>
           )}
           <div className="min-w-0">
-            <h1 className="text-2xl leading-tight font-black tracking-tight text-stone-900">{s.name}</h1>
-            <p className="text-sm font-medium text-stone-700">📍 {s.area}</p>
+            <h1 className="text-2xl leading-tight font-black tracking-tight lg:text-4xl">{s.name}</h1>
+            <p className="text-sm font-medium text-emerald-100 lg:text-base">📍 {s.area}</p>
           </div>
         </div>
-        {s.address && <p className="relative mt-2 text-sm text-stone-700">{s.address}</p>}
+        {s.address && <p className="relative mt-2 text-sm text-emerald-50/90">{s.address}</p>}
         {s.photoUrl && <ShopFront url={s.photoUrl} name={s.name} className="relative mt-3" />}
         <div className="relative mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
-          <span className="rounded-full bg-white/80 px-3 py-1 text-stone-800 shadow-sm">🏷️ {deals.length} product{deals.length === 1 ? "" : "s"} on discount</span>
-          {s.bestPercent != null && <span className="rounded-full bg-blue-600 px-3 py-1 text-white shadow-sm">Up to {s.bestPercent}% off</span>}
+          <span className="rounded-full bg-white/15 px-3 py-1 text-white ring-1 ring-white/25">🏷️ {deals.length} product{deals.length === 1 ? "" : "s"} on discount</span>
+          {s.bestPercent != null && <span className="rounded-full bg-gradient-to-b from-amber-300 to-amber-400 px-3 py-1 text-emerald-950 shadow-sm">Up to {s.bestPercent}% off</span>}
         </div>
       </section>
       <NearbyShopActions slug={s.slug} directionsUrl={googleDirectionsUrl(s)} phone={s.phone} name={s.name} area={s.area} best={s.bestPercent} />
-      <h2 className="pt-1 text-[19px] font-extrabold tracking-tight">On discount now</h2>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+      <h2 className="pt-1 text-[19px] font-extrabold tracking-tight lg:text-2xl">On discount now</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
         {deals.map((d, i) => (
           <DealTile key={d.id} d={d} shop={shop} wide i={i} />
         ))}

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PACKS, SHOP_PAGE_DEFAULT_PRICE, WHEEL_DEFAULT_PRICE } from "@/lib/addons";
 import { formatINR } from "@/lib/pricing";
-import { btnSecondary, card, smallInputClass } from "./ui";
+import { btnSecondary, card } from "./ui";
 
 function Switch({ on, busy, label, onClick }) {
   return (

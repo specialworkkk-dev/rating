@@ -131,7 +131,7 @@ export function Price({ d, big = false }) {
   const save = savings(d);
   return (
     <p className="flex flex-wrap items-baseline gap-x-1.5">
-      {d.newPrice != null && <b className={big ? "text-2xl" : "text-[15px]"}>{inr(d.newPrice)}</b>}
+      {d.newPrice != null && <b className={big ? "text-2xl" : "text-base font-extrabold text-stone-900"}>{inr(d.newPrice)}</b>}
       {d.oldPrice != null && <s className={`text-stone-400 ${big ? "text-base" : "text-xs"}`}>{inr(d.oldPrice)}</s>}
       {save != null && big && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">Save {inr(save)}</span>}
     </p>
@@ -146,11 +146,11 @@ export function DealTile({ d, shop, wide = false, i = 0 }) {
   const s = d.shop || shop;
   const full = { ...d, shop: s };
   return (
-    <article style={{ "--i": i }} className={`nb-rise flex flex-col ${wide ? "w-full" : "w-[9.6rem] shrink-0 snap-start"}`}>
+    <article style={{ "--i": i }} className={`nb-rise group flex flex-col rounded-2xl bg-white p-2 shadow-sm ring-1 ring-stone-200 transition hover:-translate-y-0.5 hover:shadow-xl hover:ring-emerald-300 ${wide ? "w-full" : "w-[10.4rem] shrink-0 snap-start lg:w-auto"}`}>
       <button type="button" onClick={() => openProduct(full, s)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: see the full product`}>
-        <div className="relative rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
+        <div className="relative rounded-xl ring-1 ring-stone-100">
           <OffBadge percent={d.percent} />
-          <Photo d={d} className="aspect-square rounded-2xl" />
+          <Photo d={d} className="aspect-square rounded-xl transition duration-300 group-hover:scale-[1.02]" />
           {isNew(d.addedAt) && <span className="absolute right-1.5 bottom-1.5 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-black text-white">NEW</span>}
         </div>
         <div className="mt-1.5">
@@ -164,7 +164,7 @@ export function DealTile({ d, shop, wide = false, i = 0 }) {
           )}
         </div>
       </button>
-      <div className="mt-1.5 flex items-end justify-between gap-1.5">
+      <div className="mt-auto flex items-end justify-between gap-1.5 pt-2">
         <Price d={d} />
         <SavePill deal={d} />
       </div>

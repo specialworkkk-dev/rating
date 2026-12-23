@@ -11,7 +11,7 @@ export function ShopCard({ s, i = 0 }) {
   const info = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, photoUrl: s.photoUrl, lat: s.lat, lng: s.lng, distanceKm: s.distanceKm ?? null };
   const essential = shopTier(s) === 0;
   return (
-    <article style={{ "--i": i }} className="nb-rise overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200">
+    <article style={{ "--i": i }} className="nb-rise flex flex-col overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200 transition hover:shadow-xl hover:ring-emerald-300">
       <Link href={`/nearby/shop/${s.slug}`} className="flex items-center gap-3 p-3.5 active:bg-stone-50">
         {s.logoUrl || s.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -33,7 +33,7 @@ export function ShopCard({ s, i = 0 }) {
         <span className="shrink-0 text-2xl text-stone-300" aria-hidden="true">›</span>
       </Link>
 
-      <div className="flex snap-x gap-2.5 overflow-x-auto px-3.5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex flex-1 snap-x gap-2.5 overflow-x-auto px-3.5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {s.deals.map((d) => (
           <button key={d.id} type="button" onClick={() => openProduct({ ...d, shop: info }, info)} className="w-[6.6rem] shrink-0 snap-start text-left active:scale-[0.97]" aria-label={`${d.name}: see the full product`}>
             <span className="relative block rounded-xl ring-1 ring-stone-200">

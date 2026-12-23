@@ -12,7 +12,7 @@ import { localTemplate, OFFER_TEMPLATES, offerCodeWord } from "@/lib/offerTempla
 import { SAMPLE_PRIZES, WHEEL } from "@/lib/wheelCore";
 import OfferCard from "./OfferCard";
 import ShopHeader from "./ShopHeader";
-import { btnPrimary, btnSecondary, card } from "./ui";
+import { card } from "./ui";
 import { cleanSocialUrl } from "@/lib/socialLinks";
 
 // Emoji tabs for offers, grouped so owners find the right one fast.

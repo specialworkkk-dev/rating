@@ -23,7 +23,7 @@ export function InstallChip() {
     <button
       type="button"
       onClick={() => (kind === "prompt" ? install() : window.dispatchEvent(new Event(OPEN)))}
-      className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-1.5 text-sm font-bold text-white shadow-sm active:scale-95"
+      className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-400 px-3.5 py-1.5 text-sm font-extrabold text-emerald-950 shadow-md ring-1 ring-amber-200 active:scale-95"
     >
       <span aria-hidden="true">⬇</span> Install app
     </button>
