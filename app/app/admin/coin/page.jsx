@@ -1,3 +1,5 @@
+import AdminSubTabs from "@/components/AdminSubTabs";
+import { RBT_TABS } from "@/components/adminTabs";
 import CoinCardMaker from "@/components/CoinCardMaker";
 import CoinCelebrations from "@/components/CoinCelebrations";
 import CoinMilestones from "@/components/CoinMilestones";
@@ -87,6 +89,7 @@ export default async function CoinAdminPage() {
 
   return (
     <div className="space-y-5">
+      <AdminSubTabs tabs={RBT_TABS} />
       <div>
         <h1 className="text-xl font-bold">RBT coin page</h1>
         <p className="text-sm text-muted">A separate public page for the coin community. Off until you switch it on. No emails, wallets or IP addresses are stored.</p>

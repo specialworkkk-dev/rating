@@ -1,3 +1,5 @@
+import AdminSubTabs from "@/components/AdminSubTabs";
+import { RBT_TABS } from "@/components/adminTabs";
 import BurnNowButton from "@/components/BurnNowButton";
 import HeldBurnDays from "@/components/HeldBurnDays";
 import MissedBurnDays from "@/components/MissedBurnDays";
@@ -78,6 +80,7 @@ export default async function TokenPage() {
 
   return (
     <div className="space-y-5">
+      <AdminSubTabs tabs={RBT_TABS} />
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <div>
           <h1 className="text-xl font-bold">Review Booster Token (RBT)</h1>

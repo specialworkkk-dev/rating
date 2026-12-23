@@ -336,6 +336,8 @@ export default function ShopPageEditor({ title = "Shop", shopName, initial, urls
   const [page, setPage] = useState(initial);
   const [status, setStatus] = useState("saved"); // saved | dirty | saving | error
   const [err, setErr] = useState("");
+  const [canRetry, setCanRetry] = useState(false); // the failure was the network or the server, not something the owner typed
+  const [retryTick, setRetryTick] = useState(0); // bumped to try the save again after a failure
   const saved = useRef(JSON.stringify(initial)); // what is already stored
   const seq = useRef(0);
   const today = istNow().date;
@@ -379,11 +381,24 @@ export default function ShopPageEditor({ title = "Shop", shopName, initial, urls
         setErr("");
       } else {
         setStatus("error");
+        setCanRetry(!res || res.status >= 500);
         setErr((await res?.json().catch(() => ({})))?.error || "Couldn’t save. Check your internet.");
       }
     }, 900);
     return () => clearTimeout(t);
-  }, [page]);
+  }, [page, retryTick]);
+
+  // A failed save (a dropped signal, a hiccup) tries again by itself every few seconds and as soon as the phone is back online.
+  useEffect(() => {
+    if (status !== "error" || !canRetry) return;
+    const again = () => setRetryTick((n) => n + 1);
+    const t = setTimeout(again, 6000);
+    window.addEventListener("online", again);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("online", again);
+    };
+  }, [status, canRetry, retryTick]);
 
   const pill = {
     saved: ["Saved ✓", "bg-emerald-50 text-emerald-800 ring-emerald-200"],
@@ -405,8 +420,11 @@ export default function ShopPageEditor({ title = "Shop", shopName, initial, urls
         }
       />
       {err && (
-        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">
-          {err}
+        <p className="flex flex-wrap items-center gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">
+          <span className="min-w-0 flex-1">{err}{canRetry ? " We’ll keep trying." : ""}</span>
+          <button type="button" onClick={() => setRetryTick((n) => n + 1)} className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-red-700 ring-1 ring-red-200">
+            Try again now
+          </button>
         </p>
       )}
       {!hasPhone && (

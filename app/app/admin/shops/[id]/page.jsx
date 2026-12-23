@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddonsPanel from "@/components/AddonsPanel";
+import AdminLariTab from "@/components/AdminLariTab";
 import BillingPanel from "@/components/BillingPanel";
 import CopyButton from "@/components/CopyButton";
 import DeleteShopPanel from "@/components/DeleteShopPanel";
@@ -10,11 +11,20 @@ import OwnerForm from "@/components/OwnerForm";
 import QrPoster from "@/components/QrPoster";
 import SignedQrPanel from "@/components/SignedQrPanel";
 import ShopContactCard from "@/components/ShopContactCard";
+import ShopTabs, { SHOP_TABS } from "@/components/ShopTabs";
+import StatusBadge from "@/components/StatusBadge";
 import ShopForm from "@/components/ShopForm";
 import SpikeWarning from "@/components/SpikeWarning";
 import SuspiciousPanel from "@/components/SuspiciousPanel";
-import { btnSecondary, card } from "@/components/ui";
+import { btnSecondary, card, fmtDate } from "@/components/ui";
 import { requirePageRole } from "@/lib/session";
+import { getDealsSettings } from "@/lib/dealsSettings";
+import { shopReactionTotals } from "@/lib/dealReactions";
+import { ownerDeal } from "@/lib/deals";
+import { isShopActive, pauseReason } from "@/lib/shop";
+import { telHref } from "@/lib/phone";
+import Deal from "@/models/Deal";
+import DealsAccess from "@/models/DealsAccess";
 import { adminShop } from "@/lib/shopInput";
 import { ratingQrUrl } from "@/lib/shopQr";
 import { siteUrl } from "@/lib/site";
@@ -40,31 +50,52 @@ const RANGES = [
 export default async function AdminShopPage({ params, searchParams }) {
   await requirePageRole("admin");
   const { id } = await params;
-  const { created, range: rangeParam } = await searchParams;
+  const { created, range: rangeParam, tab: tabParam } = await searchParams;
   const range = normalizeRange(rangeParam);
   if (!mongoose.isValidObjectId(id)) notFound();
+  const tab = SHOP_TABS.some((t) => t.key === tabParam) ? tabParam : created ? "owner" : "overview"; // a new shop opens on the owner tab
 
   const doc = await Shop.findById(id).lean();
   if (!doc) notFound();
   const owner = doc.ownerId ? await User.findById(doc.ownerId).select("name email").lean() : null;
   const shop = adminShop(doc, owner, await getTermsVersion());
-  const [stats, base, bursts, spike, totals, feedbackCount, series] = await Promise.all([
-    getShopStats(doc._id, sinceFor(range)),
-    siteUrl(),
-    getSuspiciousBursts(doc._id),
-    getShopSpike(doc._id),
-    getTotals(doc._id),
-    Feedback.countDocuments({ shopId: doc._id }),
-    getDailySeries(doc._id, range === "7" ? 7 : 30),
-  ]);
+  const base = await siteUrl();
   const ratingUrl = `${base}/r/${shop.slug}`;
+  const live = isShopActive(doc);
+  const expired = doc.status !== "paused" && !live;
+  const ends = doc.status === "trial" ? doc.trialEndsAt : doc.status === "active" ? doc.paidUntil : null;
+  const posterVersion = `${shop.slug}-${doc.updatedAt?.getTime?.() ?? ""}-${doc.qrSigned ? doc.qrVersion || 1 : 0}-${POSTER_DESIGN}`;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <Link href="/app/admin" className="inline-block text-sm text-stone-600 hover:text-ink">
         ← All shops
       </Link>
-      <h1 className="text-xl font-bold">{shop.name}</h1>
+
+      {/* Always on top: who this is, where it stands, and the things you reach for most. */}
+      <header className={`${card} space-y-3`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="min-w-0 flex-1 text-xl font-bold break-words">{shop.name}</h1>
+          <StatusBadge shop={{ ...shop, status: doc.status, trialEndsAt: doc.trialEndsAt, paidUntil: doc.paidUntil }} />
+        </div>
+        <p className="text-xs text-muted">
+          {doc.status === "paused" ? "Paused" : ends ? `${doc.status === "trial" ? "Trial" : "Paid"} until ${fmtDate(ends)}` : doc.status === "active" ? "Paid, no end date" : "Trial"}
+          {" · "}
+          {shop.owner ? shop.owner.email : "no owner login"}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="min-w-0 rounded-lg bg-stone-100 px-3 py-2 text-sm break-all">{ratingUrl}</code>
+          <CopyButton text={ratingUrl} />
+          <a href={ratingUrl} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+            Open
+          </a>
+          {shop.contact?.phone && (
+            <a href={telHref(shop.contact.phone)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+              📞 Call{shop.contact.name ? ` ${shop.contact.name}` : ""}
+            </a>
+          )}
+        </div>
+      </header>
 
       {created && (
         <p className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-200">
@@ -72,30 +103,76 @@ export default async function AdminShopPage({ params, searchParams }) {
         </p>
       )}
 
-      <section className={`${card} space-y-3`}>
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="rounded-lg bg-stone-100 px-3 py-2 text-sm break-all">{ratingUrl}</code>
-          <CopyButton text={ratingUrl} />
-          <a href={ratingUrl} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
-            Open
-          </a>
-        </div>
-      </section>
+      <ShopTabs shopId={shop.id} active={tab} alerts={{ plan: expired }} />
 
+      {tab === "overview" && <OverviewTab doc={doc} shop={shop} range={range} />}
+
+      {tab === "plan" && (
+        <>
+          <BillingPanel shop={shop} />
+          <AddonsPanel shop={shop} />
+        </>
+      )}
+
+      {tab === "owner" && (
+        <>
+          <ShopContactCard shopId={shop.id} contact={shop.contact} />
+          <OwnerForm
+            shopId={shop.id}
+            owner={shop.owner}
+            rulesAcceptedAt={shop.rulesAcceptedAt}
+            rulesAcceptedVia={shop.rulesAcceptedVia}
+            termsAgreed={shop.termsAgreed}
+            termsAcceptedAt={shop.termsAcceptedAt}
+          />
+          <ShopForm shop={shop} />
+        </>
+      )}
+
+      {tab === "qr" && (
+        <>
+          <SignedQrPanel
+            shopId={shop.id}
+            on={Boolean(doc.qrSigned)}
+            version={doc.qrVersion || 1}
+            hasGoogle={Boolean(doc.googlePlaceId)}
+            signedUrl={`${ratingQrUrl(base, doc, ticketSecret())}${doc.qrSigned ? "&src=nfc" : ""}`}
+          />
+          <QrPoster endpoint={`/api/admin/shops/${shop.id}/qr`} ratingUrl={ratingUrl} version={posterVersion} />
+        </>
+      )}
+
+      {tab === "lari" && <LariTab doc={doc} shop={shop} />}
+
+      {tab === "danger" && <DangerTab doc={doc} shop={shop} />}
+    </div>
+  );
+}
+
+/** Figures, alerts and unusual activity: what you look at to see how the shop is doing. */
+async function OverviewTab({ doc, shop, range }) {
+  const [stats, bursts, spike, series] = await Promise.all([
+    getShopStats(doc._id, sinceFor(range)),
+    getSuspiciousBursts(doc._id),
+    getShopSpike(doc._id),
+    getDailySeries(doc._id, range === "7" ? 7 : 30),
+  ]);
+  return (
+    <>
+      <SpikeWarning spike={spike} variant="admin" />
+      <SuspiciousPanel shopId={shop.id} bursts={bursts} />
       {/* The shop's figures: the same cards and star breakdown its owner sees. */}
       <section id="figures" className="scroll-mt-20 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <div>
             <h2 className="text-lg font-semibold">Ratings &amp; figures</h2>
-            {stats.unreadFeedback > 0 && (
-              <p className="text-xs text-muted">{fmtNum(stats.unreadFeedback)} unread feedback for the owner</p>
-            )}
+            {stats.unreadFeedback > 0 && <p className="text-xs text-muted">{fmtNum(stats.unreadFeedback)} unread feedback for the owner</p>}
           </div>
           <div className="ml-auto flex rounded-xl bg-stone-200/60 p-1 text-sm">
             {RANGES.map((r) => (
               <Link
                 key={r.key}
-                href={`/app/admin/shops/${shop.id}?range=${r.key}#figures`}
+                href={`/app/admin/shops/${shop.id}?tab=overview&range=${r.key}`}
                 scroll={false}
                 replace
                 aria-current={range === r.key ? "page" : undefined}
@@ -108,37 +185,42 @@ export default async function AdminShopPage({ params, searchParams }) {
         </div>
         <StatsCards stats={stats} series={series} narrow />
       </section>
-
-      <SpikeWarning spike={spike} variant="admin" />
-      <ShopContactCard shopId={shop.id} contact={shop.contact} />
-      <SuspiciousPanel shopId={shop.id} bursts={bursts} />
-      <BillingPanel shop={shop} />
-      <AddonsPanel shop={shop} />
-      <SignedQrPanel
-        shopId={shop.id}
-        on={Boolean(doc.qrSigned)}
-        version={doc.qrVersion || 1}
-        hasGoogle={Boolean(doc.googlePlaceId)}
-        signedUrl={`${ratingQrUrl(base, doc, ticketSecret())}${doc.qrSigned ? "&src=nfc" : ""}`}
-      />
-      <QrPoster
-        endpoint={`/api/admin/shops/${shop.id}/qr`}
-        ratingUrl={ratingUrl}
-        version={`${shop.slug}-${doc.updatedAt?.getTime?.() ?? ""}-${doc.qrSigned ? doc.qrVersion || 1 : 0}-${POSTER_DESIGN}`}
-      />
-      <OwnerForm
-        shopId={shop.id}
-        owner={shop.owner}
-        rulesAcceptedAt={shop.rulesAcceptedAt}
-        rulesAcceptedVia={shop.rulesAcceptedVia}
-        termsAgreed={shop.termsAgreed}
-        termsAcceptedAt={shop.termsAcceptedAt}
-      />
-      <ShopForm shop={shop} />
-      <DeleteShopPanel
-        shop={shop}
-        counts={{ ratings: totals.ratings, feedback: feedbackCount, scans: totals.scans + (totals.direct || 0) }}
-      />
-    </div>
+    </>
   );
+}
+
+/** Deals / products-only (lari wala): rules, password link, location and products, all in one place. */
+async function LariTab({ doc, shop }) {
+  const now = new Date();
+  const [access, live, shared, reacts] = await Promise.all([
+    DealsAccess.findById(doc._id).select("on hash setAt qrPage showCount").lean(),
+    Deal.find({ shopId: doc._id, endsAt: { $gte: now } }).sort({ createdAt: -1 }).limit(200).lean(),
+    getDealsSettings(),
+    shopReactionTotals(),
+  ]);
+  const loc = doc.dealsLocation;
+  const row = {
+    id: shop.id,
+    name: shop.name,
+    slug: shop.slug,
+    off: pauseReason(doc, now),
+    limit: doc.dealsLimit || 0,
+    maxDays: doc.dealsMaxDays ?? null,
+    price: doc.dealsPrice ?? null,
+    area: loc?.area || "",
+    hasLocation: Number.isFinite(loc?.lat),
+    loc: Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null,
+    qrSigned: Boolean(doc.qrSigned),
+    access: { on: Boolean(access?.on), hasPassword: Boolean(access?.hash), setAt: access?.setAt ? access.setAt.toISOString() : null, qrPage: Boolean(access?.qrPage), showCount: Boolean(access?.showCount) },
+    deals: live.map(ownerDeal),
+    reacts: reacts[shop.id] || { likes: 0, shares: 0, clicks: 0 },
+  };
+  // The app may show a saved copy of this page first and then bring fresh data; a new key makes the tab start from the fresh data.
+  const key = [row.limit, row.maxDays, row.price, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
+  return <AdminLariTab key={key} initial={row} shared={{ maxDays: shared.maxDays, price: shared.price }} />;
+}
+
+async function DangerTab({ doc, shop }) {
+  const [totals, feedbackCount] = await Promise.all([getTotals(doc._id), Feedback.countDocuments({ shopId: doc._id })]);
+  return <DeleteShopPanel shop={shop} counts={{ ratings: totals.ratings, feedback: feedbackCount, scans: totals.scans + (totals.direct || 0) }} />;
 }

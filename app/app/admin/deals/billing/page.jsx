@@ -1,3 +1,5 @@
+import AdminSubTabs from "@/components/AdminSubTabs";
+import { DEALS_TABS } from "@/components/adminTabs";
 import Link from "next/link";
 import { card } from "@/components/ui";
 import { addMonths, describe, fmtRs, isMonthKey } from "@/lib/dealsBillingCore";
@@ -24,10 +26,8 @@ export default async function DealsBillingPage({ searchParams }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href="/app/admin/deals" className={pill}>‹ Deals</Link>
-        <h1 className="text-xl font-bold">Deals billing</h1>
-      </div>
+      <AdminSubTabs tabs={DEALS_TABS} />
+      <h1 className="text-xl font-bold">Deals billing</h1>
 
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/app/admin/deals/billing?month=${prev}`} className={pill}>‹ {monthName(prev)}</Link>

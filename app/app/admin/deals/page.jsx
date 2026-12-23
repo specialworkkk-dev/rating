@@ -1,4 +1,6 @@
 import AdminDeals from "@/components/AdminDeals";
+import AdminSubTabs from "@/components/AdminSubTabs";
+import { DEALS_TABS } from "@/components/adminTabs";
 import { connectDB } from "@/lib/db";
 import { istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
@@ -56,5 +58,10 @@ export default async function AdminDealsPage() {
   });
   // The app can show a saved copy of this page first and then bring fresh data; a new key makes the table start from the fresh data.
   const key = `${shared.maxDays}|${shared.price}|` + rows.map((r) => `${r.id}:${r.limit}:${r.maxDays}:${r.price}:${r.deals.map((d) => d.id + d.hidden).join()}:${r.reacts.likes}.${r.reacts.shares}.${r.reacts.clicks}:${r.off}:${r.access.on}${r.access.setAt}${r.access.qrPage}${r.access.showCount}:${r.loc?.lat},${r.loc?.lng},${r.loc?.area}:${r.qrSigned}:${Object.values(r.taps).map((t) => t.open + t.directions + t.call).join()}`).join("|");
-  return <AdminDeals key={key} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price }} />;
+  return (
+    <div className="space-y-5">
+      <AdminSubTabs tabs={DEALS_TABS} />
+      <AdminDeals key={key} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price }} />
+    </div>
+  );
 }

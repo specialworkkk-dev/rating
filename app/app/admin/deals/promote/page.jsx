@@ -1,4 +1,5 @@
-import Link from "next/link";
+import AdminSubTabs from "@/components/AdminSubTabs";
+import { DEALS_TABS } from "@/components/adminTabs";
 import NearbyPromo from "@/components/NearbyPromo";
 import { connectDB } from "@/lib/db";
 import { requirePageRole } from "@/lib/session";
@@ -20,10 +21,8 @@ export default async function PromotePage() {
     .lean();
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href="/app/admin/deals" className="rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200">‹ Deals</Link>
-        <h1 className="text-xl font-bold">Share the Deals app</h1>
-      </div>
+      <AdminSubTabs tabs={DEALS_TABS} />
+      <h1 className="text-xl font-bold">Share the Deals app</h1>
       <NearbyPromo origin={origin} shops={shops.map((s) => ({ slug: s.slug, name: s.name, area: s.dealsLocation?.area || "" }))} />
     </div>
   );

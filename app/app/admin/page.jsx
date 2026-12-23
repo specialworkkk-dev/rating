@@ -71,6 +71,20 @@ export default async function AdminHome({ searchParams }) {
   }));
   for (const s of shops) s.category = category(s);
 
+  // Everything that needs the admin to do something, in one box at the top.
+  const names = (list, tab) => list.slice(0, 6).map((s) => ({ id: s.id, name: s.name, href: `/app/admin/shops/${s.id}?tab=${tab}` }));
+  const dueShops = shops.filter((s) => s.category === "due");
+  const burstShops = shops.filter((s) => s.bursts > 0 && s.category !== "paused");
+  const spikeShops = shops.filter((s) => s.spike);
+  const deleteShops = shops.filter((s) => s.deleteBy);
+  const attention = [
+    ...serviceAlerts.map((a) => ({ key: `svc-${a}`, text: a, href: "/app/admin/services", cta: "See Services" })),
+    dueShops.length > 0 && { key: "due", text: `${dueShops.length} ${dueShops.length === 1 ? "shop" : "shops"} with the trial ended or payment due`, href: "/app/admin?status=due", cta: "Show them", shops: names(dueShops, "plan"), more: dueShops.length - 6 },
+    spikeShops.length > 0 && { key: "spike", text: `Google taps jumped on ${spikeShops.length} ${spikeShops.length === 1 ? "shop" : "shops"}`, shops: names(spikeShops, "overview"), more: spikeShops.length - 6 },
+    burstShops.length > 0 && { key: "burst", text: `Unusual rating activity on ${burstShops.length} ${burstShops.length === 1 ? "shop" : "shops"}`, shops: names(burstShops, "overview"), more: burstShops.length - 6 },
+    deleteShops.length > 0 && { key: "delete", text: `${deleteShops.length} stopped ${deleteShops.length === 1 ? "shop is" : "shops are"} due for data deletion`, shops: names(deleteShops, "danger"), more: deleteShops.length - 6 },
+  ].filter(Boolean);
+
   const payingShops = shops.filter((s) => s.status === "active" && s.live);
   const paying = payingShops.length;
   const trials = shops.filter((s) => s.status === "trial" && s.live).length;
@@ -118,20 +132,7 @@ export default async function AdminHome({ searchParams }) {
           ✓ “{String(sp.deleted).slice(0, 100)}” and all its data were deleted.
         </p>
       )}
-      {serviceAlerts.length > 0 && (
-        <Link
-          href="/app/admin/services"
-          className="block rounded-2xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200 hover:ring-amber-400 sm:flex sm:items-center sm:gap-3"
-        >
-          <span className="font-semibold">⚠ Services need attention</span>
-          <ul className="mt-1 list-disc pl-5 sm:mt-0 sm:flex-1">
-            {serviceAlerts.map((a) => (
-              <li key={a}>{a}</li>
-            ))}
-          </ul>
-          <span className="mt-2 inline-block font-semibold underline sm:mt-0">See Services →</span>
-        </Link>
-      )}
+      <NeedsAttention items={attention} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Summary label="Paying shops" value={paying} />
         <Summary label="On trial" value={trials} />
@@ -142,8 +143,6 @@ export default async function AdminHome({ searchParams }) {
           hint={`≈ ${formatINR(mrr / 30)}/day · goal ₹5,000/day`}
         />
       </div>
-
-      <SupportPhoneRow phone={support.phone} changed={support.at ? `${fmtDate(support.at)}${support.by ? ` by ${support.by}` : ""}` : null} />
 
       <div className="flex items-center">
         <h1 className="text-xl font-bold">Shops</h1>
@@ -258,7 +257,42 @@ export default async function AdminHome({ searchParams }) {
         noun={filtered.length === 1 ? "shop" : "shops"}
       />
       <p className="text-xs text-muted">Scans, ratings and Google clicks are for the last 30 days.</p>
+
+      <details className={`${card} group`}>
+        <summary className="cursor-pointer font-semibold">⚙️ Settings</summary>
+        <div className="mt-3">
+          <SupportPhoneRow phone={support.phone} changed={support.at ? `${fmtDate(support.at)}${support.by ? ` by ${support.by}` : ""}` : null} />
+        </div>
+      </details>
     </div>
+  );
+}
+
+/** One box for everything that needs the admin's attention; nothing is shown when all is well. */
+function NeedsAttention({ items }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-label="Needs attention" data-testid="needs-attention" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200">
+      <h2 className="font-semibold">⚠ Needs your attention ({items.length})</h2>
+      <ul className="mt-2 space-y-2">
+        {items.map((a) => (
+          <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0">{a.text}</span>
+            {a.shops?.map((sh) => (
+              <Link key={sh.id} href={sh.href} className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-300 hover:ring-amber-500">
+                {sh.name}
+              </Link>
+            ))}
+            {a.more > 0 && <span className="text-xs">+{a.more} more</span>}
+            {a.href && (
+              <Link href={a.href} className="ml-auto font-semibold underline">
+                {a.cta} →
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
