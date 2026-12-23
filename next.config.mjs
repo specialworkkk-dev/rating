@@ -69,6 +69,17 @@ const nextConfig = {
         source: "/app/:path*",
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
       },
+      // Pictures and fonts that ship with the app: kept by the phone for a week (then refreshed quietly in the background),
+      // instead of being asked about again on every open. Every request saved is one less for the servers to answer.
+      // Icons carry ?v=N in their address, so a new design is fetched at once when N is raised.
+      {
+        source: "/:dir(icons|fonts)/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
+      {
+        source: "/:file(icon.png|rbt-coin.png)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
       {
         // Phones must always fetch the latest service workers (owner app, customer offers and the Nearby Deals app).
         source: "/:file(sw|offers-sw|nearby-sw|deals-sw).js",

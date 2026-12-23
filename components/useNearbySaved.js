@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { react } from "@/components/nearbyTap";
 import { toggleId } from "@/lib/nearbyUi";
 
 // The customer's saved products live on their own phone (no login, nothing sent to us).
@@ -43,6 +44,7 @@ export function useSaved() {
       mem = next;
     }
     window.dispatchEvent(new Event(EVT));
+    react(id, adding ? "like" : "unlike"); // an anonymous +1 / -1 on that product, so its owner can see how many people like it
     if (adding) window.dispatchEvent(new Event("nb-engaged")); // saving a product is the best moment to suggest installing
   }, []);
   return { ids, has: (id) => ids.includes(id), toggle };

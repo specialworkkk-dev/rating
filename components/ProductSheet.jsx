@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ShopFront from "@/components/ShopFront";
 import { OffBadge, Photo, Price, SaveButton, ShareButton, TimeChip } from "@/components/NearbyDeal";
-import { mapsUrl, tap, telHref } from "@/components/nearbyTap";
+import { mapsUrl, react, tap, telHref } from "@/components/nearbyTap";
 import { categoryById, fmtKm } from "@/lib/dealsCore";
 
 const endFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -89,6 +89,7 @@ export default function ProductSheet() {
       if (!deal || !shop) return;
       setOpen({ deal, shop });
       tap(shop.slug, "open");
+      react(deal.id, "click"); // this product was opened
       if (!pushed.current) {
         window.history.pushState({ ...(window.history.state || {}), nbSheet: 1 }, "");
         pushed.current = true;

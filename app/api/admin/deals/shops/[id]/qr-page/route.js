@@ -1,0 +1,24 @@
+import mongoose from "mongoose";
+import { connectDB } from "@/lib/db";
+import { bad, readJson } from "@/lib/http";
+import { requireApiRole } from "@/lib/session";
+import DealsAccess from "@/models/DealsAccess";
+import Shop from "@/models/Shop";
+
+/**
+ * The admin switches the rating-QR page on or off for one shop's products-only link. Body: { on: boolean }.
+ * Does not sign anyone out (unlike a password change): the page simply appears or disappears for the owner.
+ */
+export async function PUT(req, { params }) {
+  const { error } = await requireApiRole("admin");
+  if (error) return error;
+  const { id } = await params;
+  if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");
+  const { on } = await readJson(req);
+  if (typeof on !== "boolean") return bad("Nothing to change");
+  await connectDB();
+  if (!(await Shop.exists({ _id: id }))) return bad("Shop not found", 404);
+  if (!(await DealsAccess.exists({ _id: id, hash: { $exists: true } }))) return bad("This is only for shops that use the products-only link. Set its password first.");
+  const doc = await DealsAccess.findOneAndUpdate({ _id: id }, { $set: { qrPage: on } }, { upsert: true, new: true }).lean();
+  return Response.json({ ok: true, qrPage: Boolean(doc.qrPage) });
+}

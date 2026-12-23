@@ -19,6 +19,8 @@ const FeedbackSchema = new mongoose.Schema(
 );
 
 FeedbackSchema.index({ shopId: 1, isRead: 1, createdAt: -1 });
+// The admin home counts every shop's unread messages in one go (isRead: false, grouped by shop): this lets it read just the index.
+FeedbackSchema.index({ isRead: 1, shopId: 1 });
 FeedbackSchema.index({ shopId: 1, deviceId: 1, createdAt: -1 });
 
 export default mongoose.models.Feedback || mongoose.model("Feedback", FeedbackSchema);

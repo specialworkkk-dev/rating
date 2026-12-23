@@ -2,7 +2,7 @@
 
 import { categoryById, fmtKm } from "@/lib/dealsCore";
 import { endsIn, isNew, savings, shareText } from "@/lib/nearbyUi";
-import { openProduct } from "@/components/nearbyTap";
+import { openProduct, react } from "@/components/nearbyTap";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
 
 export const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -78,6 +78,7 @@ export function ShareButton({ deal, shop, className = "", label = false }) {
         e.preventDefault();
         e.stopPropagation();
         const url = `${location.origin}/nearby/shop/${shop.slug}`;
+        react(deal.id, "share");
         shareOut({ title: `${deal.name} · ${shop.name}`, text: shareText(deal, shop, url), url });
       }}
       className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-white/95 text-sm font-semibold text-stone-700 shadow ring-1 ring-black/5 transition active:scale-95 ${label ? "px-3 py-1.5" : "size-9"} ${className}`}

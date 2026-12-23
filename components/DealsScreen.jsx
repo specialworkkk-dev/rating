@@ -1,6 +1,7 @@
 import DealsManager from "@/components/DealsManager";
 import { card } from "@/components/ui";
 import { connectDB } from "@/lib/db";
+import { reactionCounts } from "@/lib/dealReactions";
 import { ownerDeal } from "@/lib/deals";
 import { shopMonthBill } from "@/lib/dealsBilling";
 import { rulesFor } from "@/lib/dealsBillingCore";
@@ -25,7 +26,8 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   }
   await connectDB();
   const [found, settings, bill] = await Promise.all([Deal.find({ shopId: shop._id, endsAt: { $gte: new Date() } }).sort({ createdAt: -1 }).limit(100).lean(), getDealsSettings(), shopMonthBill(shop._id)]);
-  const deals = found.map(ownerDeal);
+  const counts = await reactionCounts(found.map((d) => String(d._id))); // likes, shares and clicks, per product
+  const deals = found.map((d) => ({ ...ownerDeal(d), stats: counts[String(d._id)] }));
   const rules = rulesFor(shop, settings); // how long a product may stay, and the price per product per day
   const loc = shop.dealsLocation;
   const now = new Date();
@@ -33,7 +35,7 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   return (
     <DealsManager
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
-      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${deals.map((d) => d.id + d.hidden).join()}`}
+      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${deals.map((d) => `${d.id}${d.hidden}${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}`}
       slug={slug}
       lang={lang}
       limit={shop.dealsLimit}

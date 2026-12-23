@@ -1,13 +1,15 @@
 import { getNearby, getNearbyCached } from "@/lib/deals";
 import { bad } from "@/lib/http";
-import { getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
+import { memLimit } from "@/lib/memLimit";
+import { getClientIp, hashIp, ipGroup, MINUTE, tooMany } from "@/lib/rateLimit";
 
 /**
  * Shops with discounted products. The app calls it with no position, so one shared answer serves everyone
  * and the customer's position stays on their phone. (lat, lng and q are still accepted for other callers.)
  */
 export async function GET(req) {
-  const rl = await rateLimit(`nearby:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 90, windowMs: MINUTE });
+  // The answer is shared and cached, so the guard is in memory (no database write per app open).
+  const rl = memLimit(`nearby:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 90, windowMs: MINUTE });
   if (!rl.ok) return tooMany(rl.retryAfter);
   const sp = new URL(req.url).searchParams;
   const has = sp.get("lat") != null && sp.get("lng") != null && sp.get("lat") !== "" && sp.get("lng") !== "";

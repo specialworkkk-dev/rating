@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import { getRawKeepMonths } from "@/lib/dataSettings";
 import { runDailyBurns } from "@/lib/token";
 import { refreshAllDiscounts } from "@/lib/holdDiscount";
+import { ensureIndexes } from "@/lib/ensureIndexes";
 import { deleteUnusedOfferPhotos } from "@/lib/imageStore";
 import { istDay } from "@/lib/linkStats";
 import LinkStat from "@/models/LinkStat";
@@ -83,5 +84,13 @@ export async function GET(req) {
     shopPhotos = { error: String(err?.message || err).slice(0, 200) };
   }
   console.log("[shop-photos]", JSON.stringify(shopPhotos));
-  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, shopPhotos, linkStats });
+  // Last, and best effort: any database index a release added gets built (the servers no longer check this on every start).
+  let indexes;
+  try {
+    indexes = await ensureIndexes();
+  } catch (err) {
+    indexes = { error: String(err?.message || err).slice(0, 200) };
+  }
+  console.log("[indexes]", JSON.stringify(indexes));
+  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, shopPhotos, linkStats, indexes });
 }

@@ -18,6 +18,12 @@ export function tap(slug, kind) {
   fetch("/api/nearby/tap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, kind, d: who() }), keepalive: true }).catch(() => {});
 }
 
+/** kind: "like" | "unlike" | "share" | "click" on ONE product. Counted once per person (a like) or per person per day (click, share). Never blocks or fails the tap. */
+export function react(dealId, kind) {
+  if (typeof dealId !== "string") return;
+  fetch("/api/nearby/react", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dealId, kind, d: who() }), keepalive: true }).catch(() => {});
+}
+
 export const mapsUrl = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 export const telHref = (phone) => (phone ? `tel:${String(phone).replace(/[^\d+]/g, "")}` : null);
 

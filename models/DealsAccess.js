@@ -10,6 +10,7 @@ const DealsAccessSchema = new mongoose.Schema(
     hash: String, // bcrypt
     ver: { type: Number, default: 0 }, // changes whenever the password changes or access is switched off: signs everyone out
     setAt: Date,
+    qrPage: { type: Boolean, default: false }, // the admin lets this owner also see the rating-QR poster page (off: products only)
   },
   { versionKey: false }
 );

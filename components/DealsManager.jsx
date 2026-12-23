@@ -42,6 +42,27 @@ const mapUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
 const endFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
+const ZERO = { likes: 0, shares: 0, clicks: 0 };
+const sumStats = (deals) => deals.reduce((t, d) => ({ likes: t.likes + (d.stats?.likes || 0), shares: t.shares + (d.stats?.shares || 0), clicks: t.clicks + (d.stats?.clicks || 0) }), { ...ZERO });
+
+/** ❤️ likes · ↗ shares · 👆 clicks of one product (or of all). Each is one person once (a click or share: once a day). */
+function Stats({ s = ZERO, w, big = false }) {
+  const items = [
+    ["❤️", s.likes, w.dlStatLikes],
+    ["↗️", s.shares, w.dlStatShares],
+    ["👆", s.clicks, w.dlStatClicks],
+  ];
+  return (
+    <ul className={`flex flex-wrap gap-x-4 gap-y-1 ${big ? "mt-1 text-base" : "mt-1 text-xs"} font-bold text-stone-800`} aria-label={w.dlStatTitle}>
+      {items.map(([icon, n, label]) => (
+        <li key={label} title={label}>
+          <span aria-hidden="true">{icon}</span> <span className="font-medium text-stone-600 capitalize">{label}</span> {n || 0}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Msg({ m }) {
   if (!m) return null;
   return (
@@ -405,6 +426,13 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             {fill(w.dlBillSoFar, { a: rupees(bill.paise), days: bill.days })}
           </p>
         )}
+        {deals.length > 0 && (
+          <div className="rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-200" data-testid="reaction-total">
+            <p className="text-xs font-semibold text-stone-600">{w.dlStatTitle}</p>
+            <Stats s={sumStats(deals)} w={w} big />
+            <p className="mt-1 text-xs text-muted">{w.dlStatHint}</p>
+          </div>
+        )}
         {deals.length === 0 ? (
           <p className="rounded-2xl bg-stone-100 px-4 py-6 text-center text-sm text-muted">{w.dlNone}</p>
         ) : (
@@ -425,6 +453,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
                   <p className="text-xs text-muted">
                     {fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })} · <span suppressHydrationWarning>{daysLeft(d)}</span>
                   </p>
+                  <Stats s={d.stats} w={w} />
                   {d.hidden && <p className="mt-1 text-xs font-medium text-amber-800">{w.dlHidden}</p>}
                 </div>
                 <button type="button" onClick={() => remove(d)} disabled={removing === d.id} className="self-start rounded-lg px-2 py-1 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60" aria-label={`${w.dlRemove} ${d.name}`}>

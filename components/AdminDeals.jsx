@@ -134,6 +134,22 @@ function AccessPanel({ row, onChange }) {
     }
   }
 
+  async function sendQrPage(on) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/deals/shops/${row.id}/qr-page`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      onChange({ ...a, qrPage: json.qrPage });
+      setMsg({ ok: true, text: json.qrPage ? "Rating QR page switched on for this owner." : "Switched off: the owner sees only the products page." });
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -176,8 +192,89 @@ function AccessPanel({ row, onChange }) {
         )}
       </div>
       <p className="text-xs text-muted">You choose the password and tell the owner yourself. It is stored scrambled and can’t be shown again.</p>
+      <div className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3">
+        <div className="min-w-0">
+          <p className="font-semibold">Rating QR page for this owner</p>
+          <p className="mt-0.5 text-xs text-muted">
+            {a.qrPage
+              ? "ON: after signing in the owner sees a second page with the shop’s rating QR poster, to view, download and print. Nothing else changes."
+              : "OFF: the owner sees only the products page. Switch on to give them a second page with the rating QR poster (view, download, print)."}
+          </p>
+          {a.qrPage && !row.qrSigned && (
+            <p className="mt-1 text-xs font-semibold text-amber-800">
+              The signed QR is off for this shop, so the poster has the plain link and its ratings won’t count toward the RBT burn.{" "}
+              <a href={`/app/admin/shops/${row.id}`} className="underline">Switch it on on the shop’s page</a>.
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={Boolean(a.qrPage)}
+          aria-label="Rating QR page for this owner"
+          data-testid="qr-page-switch"
+          disabled={busy || !a.on}
+          title={a.on ? "" : "Switch the products-only link on first"}
+          onClick={() => sendQrPage(!a.qrPage)}
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${a.qrPage ? "bg-emerald-600" : "bg-stone-300"}`}
+        >
+          <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${a.qrPage ? "translate-x-6" : "translate-x-1"}`} />
+        </button>
+      </div>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
     </div>
+  );
+}
+
+/** The admin sets where a shop is, for an owner who can't do it from their phone. */
+function LocationPanel({ row, onSaved }) {
+  const [place, setPlace] = useState("");
+  const [area, setArea] = useState(row.loc?.area || "");
+  const [address, setAddress] = useState(row.loc?.address || "");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      const body = place.trim() ? { place, area, address } : { lat: row.loc?.lat, lng: row.loc?.lng, area, address };
+      const res = await fetch(`/api/admin/deals/shops/${row.id}/location`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      onSaved(json.location);
+      setPlace("");
+      setMsg({ ok: true, text: "Location saved. The shop now shows on the map in the customer app." });
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-3 text-sm">
+      <p>
+        <b>Shop location</b>:{" "}
+        {row.loc ? (
+          <span>
+            📍 {row.loc.area} <span className="text-muted">({row.loc.lat}, {row.loc.lng})</span>{" "}
+            <a href={`https://www.google.com/maps?q=${row.loc.lat},${row.loc.lng}`} target="_blank" rel="noreferrer" className="underline">check on map</a>
+          </span>
+        ) : (
+          <span className="font-semibold text-amber-800">not set yet</span>
+        )}
+      </p>
+      <p className="text-xs text-muted">For an owner who can’t share the location from the phone. In Google Maps open the shop, long-press or search it, copy the link from the address bar (the long one) or the numbers (like 23.0300, 72.5200), and paste it here. Leave the box empty to change only the area name.</p>
+      <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Google Maps link, or 23.0300, 72.5200" maxLength={600} aria-label="Google Maps link or coordinates" data-testid="loc-place" className={`${smallInputClass} w-full`} />
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Area and city, e.g. Satellite, Ahmedabad" maxLength={60} aria-label="Area and city" data-testid="loc-area" className={smallInputClass} />
+        <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address (optional)" maxLength={160} aria-label="Address" className={smallInputClass} />
+      </div>
+      <button type="submit" disabled={busy || (!place.trim() && !row.loc)} className={`${btnSecondary} !px-3 !py-1.5 !text-xs`}>Save location</button>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
+    </form>
   );
 }
 
@@ -262,13 +359,14 @@ export default function AdminDeals({ rows: initial, shared: initialShared }) {
               <th className="px-3 py-2 text-right">Opened</th>
               <th className="px-3 py-2 text-right">Directions</th>
               <th className="px-3 py-2 text-right">Calls</th>
+              <th className="px-3 py-2 text-right" title="Customers who liked, shared or opened this shop’s products (all its products, counted once per person)">❤️ ↗️ 👆 on products</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
             {shown.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-3 py-6 text-center text-muted">No shops yet.</td>
+                <td colSpan={10} className="px-3 py-6 text-center text-muted">No shops yet.</td>
               </tr>
             )}
             {shown.map((r) => {
@@ -297,10 +395,20 @@ export default function AdminDeals({ rows: initial, shared: initialShared }) {
                     <td className="px-3 py-2 text-right font-semibold">{t.open}</td>
                     <td className="px-3 py-2 text-right font-semibold">{t.directions}</td>
                     <td className="px-3 py-2 text-right font-semibold">{t.call}</td>
+                    <td className="px-3 py-2 text-right text-xs font-semibold whitespace-nowrap" data-testid="shop-reactions">
+                      ❤️ {r.reacts.likes} · ↗️ {r.reacts.shares} · 👆 {r.reacts.clicks}
+                    </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
                       <button type="button" onClick={() => toggleTab(r.id, "access")} aria-expanded={open?.id === r.id && open.tab === "access"} className={`${btnSecondary} !px-2.5 !py-1 !text-xs`}>
                         Link{r.access.on ? " ✓" : ""}
                       </button>{" "}
+                      {r.access.on && (
+                        <>
+                          <button type="button" onClick={() => toggleTab(r.id, "location")} aria-expanded={open?.id === r.id && open.tab === "location"} className={`${btnSecondary} !px-2.5 !py-1 !text-xs`}>
+                            Location{r.hasLocation ? " ✓" : ""}
+                          </button>{" "}
+                        </>
+                      )}
                       {r.deals.length > 0 && (
                         <button type="button" onClick={() => toggleTab(r.id, "products")} aria-expanded={open?.id === r.id && open.tab === "products"} className={`${btnSecondary} !px-2.5 !py-1 !text-xs`}>
                           Products
@@ -310,10 +418,12 @@ export default function AdminDeals({ rows: initial, shared: initialShared }) {
                   </tr>
                   {open?.id === r.id && (
                     <tr className="bg-stone-50">
-                      <td colSpan={9} className="px-3 py-3">
+                      <td colSpan={10} className="px-3 py-3">
                         <div className="sticky left-0 w-[calc(100vw-3.5rem)] max-w-3xl">
                         {open.tab === "access" ? (
                           <AccessPanel row={r} onChange={(access, limit) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, access, ...(limit ? { limit } : {}) } : x)))} />
+                        ) : open.tab === "location" ? (
+                          <LocationPanel key={`${r.loc?.lat},${r.loc?.lng}`} row={r} onSaved={(loc) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, loc, hasLocation: true, area: loc.area } : x)))} />
                         ) : (
                         <ul className="space-y-2">
                           {r.deals.map((d) => (

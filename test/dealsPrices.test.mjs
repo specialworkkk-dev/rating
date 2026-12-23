@@ -32,3 +32,17 @@ test("the save uses exactly the same sums as the live preview", () => {
     assert.deepEqual({ oldPrice: saved.oldPrice, newPrice: saved.newPrice, percent: saved.percent }, { oldPrice: live.oldPrice, newPrice: live.newPrice, percent: live.percent });
   }
 });
+
+import { parseMapsPoint } from "../lib/dealsCore.js";
+
+test("parseMapsPoint reads the place out of what an admin pastes", () => {
+  assert.deepEqual(parseMapsPoint("https://www.google.com/maps/place/Shop/@23.0300,72.5200,17z/data=!3m1"), { lat: 23.03, lng: 72.52 });
+  assert.deepEqual(parseMapsPoint("https://www.google.com/maps?q=23.0301,72.5201"), { lat: 23.0301, lng: 72.5201 });
+  assert.deepEqual(parseMapsPoint("https://maps.google.com/?ll=23.1,72.6&z=15"), { lat: 23.1, lng: 72.6 });
+  assert.deepEqual(parseMapsPoint("https://www.google.com/maps/place/X/data=!4m2!3d23.0302!4d72.5202"), { lat: 23.0302, lng: 72.5202 });
+  assert.deepEqual(parseMapsPoint("  23.0303, 72.5203 "), { lat: 23.0303, lng: 72.5203 });
+  assert.deepEqual(parseMapsPoint("23.0303 72.5203"), { lat: 23.0303, lng: 72.5203 });
+  assert.equal(parseMapsPoint("https://maps.app.goo.gl/abc123"), null);
+  assert.equal(parseMapsPoint("hello"), null);
+  assert.equal(parseMapsPoint(null), null);
+});

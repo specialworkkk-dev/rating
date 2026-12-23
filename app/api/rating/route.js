@@ -70,7 +70,7 @@ export async function POST(req) {
   if (!Number.isInteger(n) || n < 1 || n > 5) return bad("stars must be 1–5");
 
   await connectDB();
-  const shop = await Shop.findOne({ slug: body.slug.toLowerCase() }).lean();
+  const shop = await Shop.findOne({ slug: body.slug.toLowerCase() }).select("_id status trialEndsAt paidUntil googlePlaceId").lean(); // only what is used: shop documents are big
   if (!shop) return bad("Shop not found", 404);
   if (!isShopActive(shop)) return bad("This shop's rating page is paused", 403);
 

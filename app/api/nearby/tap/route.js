@@ -2,12 +2,13 @@ import { recordTap } from "@/lib/deals";
 import { DEAL_KINDS } from "@/lib/dealsCore";
 import { SLUG_RE } from "@/lib/shopInput";
 import { bad, readJson } from "@/lib/http";
+import { memLimit } from "@/lib/memLimit";
 import { getClientIp, hashIp, HOUR, ipGroup, rateLimit, tooMany } from "@/lib/rateLimit";
 
 /** A customer opened a shop / asked for directions / called. Body: { slug, kind, d }. Counted once per person per day. */
 export async function POST(req) {
   const ip = hashIp(ipGroup(getClientIp(req)));
-  const rl = await rateLimit(`nearbytap:${ip}`, { limit: 120, windowMs: HOUR });
+  const rl = memLimit(`nearbytap:${ip}`, { limit: 120, windowMs: HOUR }); // quick guard, no database write
   if (!rl.ok) return tooMany(rl.retryAfter);
   const { slug, kind, d } = await readJson(req);
   if (typeof slug !== "string" || slug.length > 60 || !SLUG_RE.test(slug.toLowerCase()) || !DEAL_KINDS.includes(kind)) return bad("Invalid tap");
