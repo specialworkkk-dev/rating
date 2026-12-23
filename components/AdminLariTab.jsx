@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AccessPanel, FeePanel, FieldCell, LocationPanel } from "@/components/AdminLariParts";
+import { AccessPanel, FeePanel, FieldCell, HelpPhonePanel, LocationPanel } from "@/components/AdminLariParts";
 import { btnSecondary, card } from "@/components/ui";
 
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -58,6 +58,12 @@ export default function AdminLariTab({ initial, shared }) {
       <section className={card}>
         <AccessPanel row={r} onChange={(access, limit) => set({ access, ...(limit ? { limit } : {}) })} />
       </section>
+
+      {r.access.hasPassword && (
+        <section className={card}>
+          <HelpPhonePanel row={r} onSaved={(helpPhone) => set({ access: { ...r.access, helpPhone } })} />
+        </section>
+      )}
 
       {r.access.hasPassword && (
         <section className={card}>

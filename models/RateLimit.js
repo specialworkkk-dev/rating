@@ -6,6 +6,7 @@ const RateLimitSchema = new mongoose.Schema(
   {
     _id: String,
     count: { type: Number, default: 0 },
+    until: Date, // only for the products-only sign-in: the box is locked until this moment (see lib/dealsLockout.js)
     expiresAt: { type: Date, required: true, index: { expires: 0 } },
   },
   { versionKey: false }

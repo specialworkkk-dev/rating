@@ -49,6 +49,7 @@ export default function ProductSheet() {
   const { t, lang } = useNb();
   const [open, setOpen] = useState(null); // { deal, shop }
   const closeBtn = useRef(null);
+  const dialog = useRef(null);
   const pushed = useRef(false);
   const router = useRouter();
   const path = usePathname();
@@ -114,13 +115,35 @@ export default function ProductSheet() {
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
+    const opener = document.activeElement; // the card that was tapped: focus goes back to it when this closes
     document.body.style.overflow = "hidden";
     closeBtn.current?.focus();
-    const key = (e) => e.key === "Escape" && close();
+    const key = (e) => {
+      if (e.key === "Escape") return close();
+      if (e.key !== "Tab" || !dialog.current) return;
+      // Keep Tab inside the pop-up (a keyboard or screen-reader user must not wander into the page behind it).
+      const items = [...dialog.current.querySelectorAll('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !dialog.current.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !dialog.current.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener("keydown", key);
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", key);
+      // Back to the card that was tapped. A moment later, because closing steps back in the browser history and the router may move focus to the page just after.
+      if (opener && opener !== document.body) {
+        setTimeout(() => {
+          const now = document.activeElement;
+          if (document.contains(opener) && (!now || now === document.body || now.id === "nb-main")) opener.focus?.({ preventScroll: true });
+        }, 120);
+      }
     };
   }, [open, close]);
 
@@ -132,10 +155,10 @@ export default function ProductSheet() {
 
   return (
     <div className="nb-fade fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div role="dialog" aria-modal="true" aria-label={d.name} className="nb-sheet relative max-h-[94dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 shadow-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={d.name} className="nb-sheet relative max-h-[94dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 shadow-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
         <div className="sticky top-0 z-20 flex items-center justify-between px-4 pt-3 pb-1">
           <span className="mx-auto absolute left-1/2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-stone-300" aria-hidden="true" />
-          <button ref={closeBtn} type="button" onClick={close} aria-label={t.close} className="grid size-9 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
+          <button ref={closeBtn} type="button" onClick={close} aria-label={t.close} className="nb-hit grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
           <div className="flex gap-2">
             <ShareButton deal={d} shop={s} />
             <SaveButton deal={d} />
@@ -144,7 +167,7 @@ export default function ProductSheet() {
 
         <div className="px-4 pt-2">
           <Stage d={d} />
-          <p className="mt-2 text-center text-[11px] font-semibold tracking-wide text-stone-400 uppercase">{t.slideHint}</p>
+          <p className="mt-2 text-center text-[11px] font-semibold tracking-wide text-stone-500 uppercase">{t.slideHint}</p>
         </div>
 
         <div className="space-y-3 px-4 pt-3">

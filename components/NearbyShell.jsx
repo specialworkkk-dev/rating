@@ -1,5 +1,6 @@
 import Link from "next/link";
 import NearbyInstall, { InstallChip } from "@/components/NearbyInstall";
+import NbToast from "@/components/NbToast";
 import NearbyRegister from "@/components/NearbyRegister";
 import { NbLangProvider, NbLangSwitch } from "@/components/NbLang";
 import ProductSheet from "@/components/ProductSheet";
@@ -11,6 +12,9 @@ export default function NearbyShell({ lang, children }) {
   return (
     <NbLangProvider lang={lang}>
       <div lang={lang} className="nb-i18n">
+      <a href="#nb-main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-xl focus:bg-amber-300 focus:px-4 focus:py-2.5 focus:font-bold focus:text-emerald-950 focus:shadow-xl">{t.skipToContent}</a>
+      <noscript><p className="bg-amber-100 px-4 py-3 text-center text-sm font-bold text-amber-950">{t.noscriptMsg}</p></noscript>
+      <NbToast />
       <NearbyRegister />
       <NearbyInstall />
       <ProductSheet />
@@ -29,7 +33,7 @@ export default function NearbyShell({ lang, children }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-xl px-4 py-4 pb-10 lg:max-w-6xl lg:px-6">{children}</main>
+      <main id="nb-main" tabIndex={-1} className="mx-auto max-w-xl px-4 py-4 pb-10 lg:max-w-6xl lg:px-6 outline-none">{children}</main>
       <footer className="mx-auto max-w-xl space-y-2 px-4 pb-28 text-center text-xs text-stone-500 lg:max-w-6xl">
         <NbLangSwitch className="justify-center" />
         <p className="font-semibold text-stone-600">{t.footNote}</p>

@@ -12,6 +12,7 @@ const DealsAccessSchema = new mongoose.Schema(
     setAt: Date,
     showCount: { type: Boolean, default: false }, // the owner sees how many ratings came in, with the average and the star split (numbers only, no graph)
     showMessages: { type: Boolean, default: false }, // the owner sees the messages customers wrote (feedback after a 1–3 star rating)
+    helpPhone: { type: String, trim: true }, // the admin's number shown on the sign-in box after 5 wrong passwords, so the owner can ask for a new one
     qrPage: { type: Boolean, default: false }, // the admin lets this owner also see the rating-QR poster page (off: products only)
   },
   { versionKey: false }

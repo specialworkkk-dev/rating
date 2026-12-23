@@ -5,7 +5,7 @@
 // told to update its figures (or to reload, after a new site version or a
 // logout). Login/logout wipe the saved copies. Without internet, the saved
 // copy (or a friendly offline page) is shown. The admin area (/app/admin) is the exception: always fresh, saved copy only offline.
-const CACHE = "rb-shell-v3";
+const CACHE = "rb-shell-v4";
 const PAGES = "rb-pages-v1";
 const OFFLINE_URL = "/offline.html";
 

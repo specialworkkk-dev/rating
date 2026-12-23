@@ -1,7 +1,7 @@
 // Nearby Deals service worker (scope /nearby/ only). It makes the app installable and shows a
 // friendly page when there is no internet. It never saves or serves old deals: prices must be fresh.
 const OFFLINE_URL = "/offline.html";
-const CACHE = "nb-shell-v1";
+const CACHE = "nb-shell-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add(OFFLINE_URL)));

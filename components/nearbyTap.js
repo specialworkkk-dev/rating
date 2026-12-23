@@ -29,3 +29,9 @@ export const telHref = (phone) => (phone ? `tel:${String(phone).replace(/[^\d+]/
 
 /** Ask the product sheet (mounted once in the layout) to open. `shop` needs slug, name, area, lat, lng, phone. */
 export const openProduct = (deal, shop) => window.dispatchEvent(new CustomEvent("nb-product", { detail: { deal, shop } }));
+
+/** Show a small message at the bottom of the screen (see NbToast). */
+export const toast = (text) => window.dispatchEvent(new CustomEvent("nb-toast", { detail: text }));
+
+/** "smooth" unless the phone asked for less motion. */
+export const scrollBehavior = () => (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");

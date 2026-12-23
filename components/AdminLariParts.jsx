@@ -315,3 +315,44 @@ export function FeePanel({ row, onSaved }) {
     </form>
   );
 }
+
+/** The help phone number shown on the sign-in box after 5 wrong passwords (so an owner who forgot the password can call and ask for a new one). */
+export function HelpPhonePanel({ row, onSaved }) {
+  const saved = row.access.helpPhone || "";
+  const [phone, setPhone] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/deals/shops/${row.id}/help-phone`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      setPhone(json.phone);
+      onSaved(json.phone);
+      setMsg({ ok: true, text: json.phone ? "Saved. The owner sees this number after 5 wrong passwords." : "Removed. After 5 wrong passwords the owner is only told to contact the account manager." });
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-3 text-sm" data-testid="help-phone-panel">
+      <h2 className="font-semibold">Help phone number (if the owner forgets the password)</h2>
+      <p className="text-muted">Any number you choose for this shop, for example yours or your team’s. After the owner types a wrong password 5 times, the sign-in box waits 30 seconds and shows this number with a Call button, so they can ask you for a new password. It disappears again once they sign in.</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1">
+          <span className="block text-xs text-muted">Phone number</span>
+          <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} placeholder="e.g. 98765 43210" className={`${smallInputClass} !w-48`} aria-label="Help phone number" />
+        </label>
+        <button disabled={busy || phone.trim() === saved} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy ? "…" : "Save"}</button>
+      </div>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
+    </form>
+  );
+}

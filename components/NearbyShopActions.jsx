@@ -13,7 +13,7 @@ export default function NearbyShopActions({ slug, directionsUrl, phone, name = "
   const tel = phone ? phone.replace(/[^\d+]/g, "") : "";
   const share = () => {
     const url = `${location.origin}/nearby/shop/${slug}`;
-    shareOut({ title: `${name} · Nearby Deals`, text: shareShopText(t, { name, area }, best, url), url });
+    shareOut({ title: `${name} · Nearby Deals`, text: shareShopText(t, { name, area }, best, url), url, copied: t.toastCopied });
   };
   return (
     <div className="space-y-2.5">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CAT_TINT, DealTile, SavedRow } from "@/components/NearbyDeal";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
+import { scrollBehavior } from "@/components/nearbyTap";
 import { ShopCard } from "@/components/NearbyParts";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
 import { categoryById, distanceKm } from "@/lib/dealsCore";
@@ -27,7 +28,7 @@ function Strip({ title, sub, children, onMore, first = false }) {
           {sub && <p className="text-xs text-stone-500 lg:text-sm">{sub}</p>}
         </div>
         {onMore && (
-          <button type="button" onClick={onMore} className="shrink-0 rounded-full bg-emerald-50 px-3.5 py-1.5 text-sm font-extrabold text-emerald-800 ring-1 ring-emerald-200 transition hover:bg-emerald-100 active:opacity-70">
+          <button type="button" onClick={onMore} className="nb-hit shrink-0 rounded-full bg-emerald-50 px-3.5 py-1.5 text-sm font-extrabold text-emerald-800 ring-1 ring-emerald-200 transition hover:bg-emerald-100 active:opacity-70">
             {t.seeAll}
           </button>
         )}
@@ -59,7 +60,7 @@ function NavIcon({ name }) {
   return <svg viewBox="0 0 24 24" className="size-6 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p}</svg>;
 }
 
-const chip = (on) => `shrink-0 rounded-full px-3.5 py-2 text-sm font-bold ring-1 transition active:scale-95 ${on ? "bg-emerald-800 text-white ring-emerald-800 shadow-md" : "bg-white text-stone-700 ring-stone-300 hover:bg-stone-50 hover:ring-emerald-500"}`;
+const chip = (on) => `shrink-0 min-h-10 rounded-full px-4 py-2 text-sm font-bold ring-1 transition active:scale-95 ${on ? "bg-emerald-800 text-white ring-emerald-800 shadow-md" : "bg-white text-stone-700 ring-stone-300 hover:bg-stone-50 hover:ring-emerald-500"}`;
 
 /**
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
@@ -193,7 +194,7 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
     setSortKey((k) => (k === "near" ? null : k));
   }
 
-  const toList = () => setTimeout(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  const toList = () => setTimeout(() => listRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }), 50);
   const pick = (key) => () => {
     setSortKey(key);
     toList();
@@ -205,7 +206,7 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
   };
   const go = (t) => {
     setTab(t);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const sortChips = Object.entries(SORTS).filter(([k, v]) => !v.needsLocation || loc);
@@ -255,7 +256,7 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
         {loc ? (
           <p className="relative flex items-center justify-between gap-2 rounded-2xl bg-white/15 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/25">
             <span>📍 {sort === "near" ? t.nearestFirst : sort === "rec" ? t.essThenNear : t.showingDist}</span>
-            <button type="button" onClick={forget} className="rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/30">{t.stop}</button>
+            <button type="button" onClick={forget} className="nb-hit rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/30">{t.stop}</button>
           </p>
         ) : (
           <button type="button" onClick={locate} disabled={status === "locating"} className="relative flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 py-3.5 text-base font-black text-emerald-950 shadow-lg shadow-black/25 ring-1 ring-amber-200 transition hover:brightness-105 active:scale-[0.98] disabled:opacity-70">
@@ -275,6 +276,16 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
               setTab("home");
             }}
             maxLength={60}
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur(); // close the phone's keyboard and show what was found
+                toList();
+              }
+            }}
             placeholder={t.searchPh}
             aria-label={t.searchAria}
             className="w-full rounded-2xl border-0 bg-white py-3.5 pr-4 pl-11 text-base text-ink shadow-lg shadow-black/20 outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-amber-300 lg:py-4 lg:text-lg"
@@ -390,9 +401,9 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
           {/* The shops */}
           <section ref={listRef} className="scroll-mt-4 space-y-3" aria-label={t.allShops}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[19px] font-extrabold tracking-tight lg:text-2xl">{filtering ? pl(t, "productsInShops", productCount, { s: pl(t, "inShop", result.length) }) : t.allShops}</h2>
+              <h2 aria-live="polite" className="text-[19px] font-extrabold tracking-tight lg:text-2xl">{filtering ? pl(t, "productsInShops", productCount, { s: pl(t, "inShop", result.length) }) : t.allShops}</h2>
               {filtering && (
-                <button type="button" onClick={clearAll} className="rounded-full bg-stone-200 px-3 py-1.5 text-xs font-bold text-stone-700">{t.clearFilters}</button>
+                <button type="button" onClick={clearAll} className="nb-hit rounded-full bg-stone-200 px-3 py-1.5 text-xs font-bold text-stone-700">{t.clearFilters}</button>
               )}
             </div>
             <div className={`-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 ${noScrollbar}`} role="group" aria-label={t.sortFilterAria}>
@@ -423,13 +434,13 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
       )}
 
       {/* Bottom bar, like a shopping app */}
-      <nav aria-label="App menu" className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white shadow-[0_-6px_20px_rgba(0,0,0,0.06)] lg:inset-x-auto lg:bottom-5 lg:left-1/2 lg:w-[30rem] lg:-translate-x-1/2 lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-2xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <nav aria-label={t.menuAria} className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white shadow-[0_-6px_20px_rgba(0,0,0,0.06)] lg:inset-x-auto lg:bottom-5 lg:left-1/2 lg:w-[30rem] lg:-translate-x-1/2 lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-2xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="mx-auto grid max-w-xl grid-cols-4 text-[11px] font-bold text-stone-500">
           {[
             { k: "home", label: t.navHome, on: tab === "home", act: () => go("home") },
-            { k: "search", label: t.navSearch, on: false, act: () => { setTab("home"); window.scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => searchRef.current?.focus(), 250); } },
+            { k: "search", label: t.navSearch, on: false, act: () => { setTab("home"); window.scrollTo({ top: 0, behavior: scrollBehavior() }); setTimeout(() => searchRef.current?.focus(), 250); } },
             { k: "saved", label: t.navSaved, on: tab === "saved", act: () => go("saved"), badge: shops ? savedDeals.length : saved.ids.length },
-            { k: "share", label: t.navShare, on: false, act: () => shareOut({ title: "Nearby Deals", text: t.shareAppText, url: `${location.origin}/nearby` }) },
+            { k: "share", label: t.navShare, on: false, act: () => shareOut({ title: "Nearby Deals", text: t.shareAppText, url: `${location.origin}/nearby`, copied: t.toastCopied }) },
           ].map((b) => (
             <button key={b.k} type="button" onClick={b.act} aria-current={b.on ? "page" : undefined} className={`relative flex flex-col items-center gap-0.5 py-2.5 active:bg-stone-100 ${b.on ? "text-emerald-700" : ""}`}>
               <NavIcon name={b.k} />

@@ -76,7 +76,7 @@ function Msg({ m }) {
 }
 
 /** Location setup, "x of N used", the add-a-product form and the list. */
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, initialPhone = null, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -100,6 +100,10 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [locating, setLocating] = useState(false);
   const [rough, setRough] = useState(false); // the phone could only place the shop roughly
   const [savingLoc, setSavingLoc] = useState(false);
+  const [phone, setPhone] = useState(initialPhone || ""); // the shop's phone number for the "Call" button (optional; only in the password-link app: initialPhone is null elsewhere)
+  const [savedPhone, setSavedPhone] = useState(initialPhone || "");
+  const [savingPhone, setSavingPhone] = useState(false);
+  const [phoneMsg, setPhoneMsg] = useState(null);
   const [front, setFront] = useState(initialShopPhoto); // photo of the shop front (url)
   const [frontBusy, setFrontBusy] = useState(false);
   const [frontMsg, setFrontMsg] = useState(null);
@@ -167,6 +171,24 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       setLocMsg({ type: "error", text: failText(err) });
     } finally {
       setSavingLoc(false);
+    }
+  }
+
+  async function savePhone(e) {
+    e.preventDefault();
+    setSavingPhone(true);
+    setPhoneMsg(null);
+    try {
+      const res = await api("/api/dashboard/deals/phone", { method: "PUT", headers: jsonH, body: JSON.stringify({ phone }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      setPhone(json.phone);
+      setSavedPhone(json.phone);
+      setPhoneMsg({ type: "ok", text: json.phone ? w.dlPhoneSaved : w.dlPhoneCleared });
+    } catch (err) {
+      setPhoneMsg({ type: "error", text: failText(err) });
+    } finally {
+      setSavingPhone(false);
     }
   }
 
@@ -350,6 +372,20 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         )}
         <Msg m={locMsg} />
       </section>
+
+      {initialPhone !== null && (
+        <section className={`${card} space-y-3`} data-testid="shop-phone">
+          <h2 className="text-lg font-bold">{w.dlPhoneTitle}</h2>
+          <form onSubmit={savePhone} className="space-y-3">
+            <p className="text-sm text-muted">{w.dlPhoneHint}</p>
+            <input type="tel" inputMode="tel" autoComplete="tel" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} placeholder={w.dlPhonePh} aria-label={w.dlPhoneTitle} />
+            <button disabled={savingPhone || phone.trim() === savedPhone} className={btnPrimary}>
+              {savingPhone ? w.dlSaving : w.dlPhoneSave}
+            </button>
+          </form>
+          <Msg m={phoneMsg} />
+        </section>
+      )}
 
       <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">

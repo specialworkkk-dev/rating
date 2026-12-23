@@ -48,7 +48,7 @@ export function SaveButton({ deal, className = "" }) {
         e.stopPropagation();
         toggle(deal.id);
       }}
-      className={`grid size-9 place-items-center rounded-full bg-white/95 shadow ring-1 ring-black/5 transition active:scale-90 ${className}`}
+      className={`nb-hit grid size-10 place-items-center rounded-full bg-white/95 shadow ring-1 ring-black/5 transition active:scale-90 ${className}`}
     >
       <Heart on={on} />
     </button>
@@ -66,7 +66,7 @@ export function SavePill({ deal }) {
       aria-pressed={on}
       aria-label={`${on ? t.unsaveAria : t.saveAria}: ${deal.name}`}
       onClick={() => toggle(deal.id)}
-      className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-extrabold tracking-wide uppercase transition active:scale-90 ${on ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600"}`}
+      className={`nb-hit min-h-9 shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-extrabold tracking-wide uppercase transition active:scale-90 ${on ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600"}`}
     >
       {on ? t.savedOk : t.save}
     </button>
@@ -84,9 +84,9 @@ export function ShareButton({ deal, shop, className = "", label = false }) {
         e.stopPropagation();
         const url = `${location.origin}/nearby/shop/${shop.slug}`;
         react(deal.id, "share");
-        shareOut({ title: `${deal.name} · ${shop.name}`, text: shareDealText(t, deal, shop, url), url });
+        shareOut({ title: `${deal.name} · ${shop.name}`, text: shareDealText(t, deal, shop, url), url, copied: t.toastCopied });
       }}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-white/95 text-sm font-semibold text-stone-700 shadow ring-1 ring-black/5 transition active:scale-95 ${label ? "px-3 py-1.5" : "size-9"} ${className}`}
+      className={`nb-hit inline-flex items-center justify-center gap-1.5 rounded-full bg-white/95 text-sm font-semibold text-stone-700 shadow ring-1 ring-black/5 transition active:scale-95 ${label ? "px-3 py-1.5" : "size-10"} ${className}`}
     >
       <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" />
@@ -138,9 +138,9 @@ export function Price({ d, big = false }) {
   const { t } = useNb();
   const save = savings(d);
   return (
-    <p className="flex flex-wrap items-baseline gap-x-1.5">
+    <p className="tabular-nums flex flex-wrap items-baseline gap-x-1.5">
       {d.newPrice != null && <b className={big ? "text-2xl" : "text-base font-extrabold text-stone-900"}>{inr(d.newPrice)}</b>}
-      {d.oldPrice != null && <s className={`text-stone-400 ${big ? "text-base" : "text-xs"}`}>{inr(d.oldPrice)}</s>}
+      {d.oldPrice != null && <s className={`text-stone-500 ${big ? "text-base" : "text-xs"}`}>{inr(d.oldPrice)}</s>}
       {save != null && big && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">{fillNb(t.youSave, { a: inr(save) })}</span>}
     </p>
   );
@@ -164,7 +164,7 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
         </div>
         <div className="mt-1.5">
           <TimeChip d={d} />
-          <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-[13px] leading-tight font-semibold">{d.name}</p>
+          <p className="mt-1 line-clamp-2 text-[13px] leading-tight font-semibold">{d.name}</p>
           {s && (
             <p className="truncate text-[11px] text-stone-500">
               {s.name}

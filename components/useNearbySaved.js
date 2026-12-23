@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { react } from "@/components/nearbyTap";
+import { react, toast } from "@/components/nearbyTap";
+import { useNb } from "@/components/NbLang";
 import { toggleId } from "@/lib/nearbyUi";
 
 // The customer's saved products live on their own phone (no login, nothing sent to us).
@@ -34,6 +35,7 @@ function subscribe(cb) {
 }
 
 export function useSaved() {
+  const { t } = useNb();
   const ids = useSyncExternalStore(subscribe, read, () => EMPTY);
   const toggle = useCallback((id) => {
     const adding = !read().includes(id);
@@ -44,14 +46,18 @@ export function useSaved() {
       mem = next;
     }
     window.dispatchEvent(new Event(EVT));
+    toast(adding ? t.toastSaved : t.toastRemoved);
     react(id, adding ? "like" : "unlike"); // an anonymous +1 / -1 on that product, so its owner can see how many people like it
     if (adding) window.dispatchEvent(new Event("nb-engaged")); // saving a product is the best moment to suggest installing
-  }, []);
+  }, [t]);
   return { ids, has: (id) => ids.includes(id), toggle };
 }
 
-/** Send a text with the phone's own share sheet (WhatsApp, Telegram…), or open WhatsApp with it. */
-export async function shareOut({ title, text, url }) {
+/**
+ * Send a text with the phone's own share sheet (WhatsApp, Telegram…). Where there is none: on a phone, open WhatsApp with it;
+ * on a computer, copy it (and say so with `copied`), because opening WhatsApp Web unasked is surprising.
+ */
+export async function shareOut({ title, text, url, copied = "" }) {
   try {
     if (navigator.share) {
       await navigator.share({ title, text, url });
@@ -59,6 +65,13 @@ export async function shareOut({ title, text, url }) {
     }
   } catch (e) {
     if (e?.name === "AbortError") return;
+  }
+  if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    try {
+      await navigator.clipboard.writeText(url && !text.includes(url) ? `${text} ${url}` : text);
+      if (copied) toast(copied);
+      return;
+    } catch {}
   }
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
 }

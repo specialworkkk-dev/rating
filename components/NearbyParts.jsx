@@ -44,7 +44,7 @@ export function ShopCard({ s, i = 0 }) {
             </span>
             <span className="mt-1 line-clamp-1 block text-xs font-semibold">{d.name}</span>
             <span className="block text-sm">
-              <b>{inr(d.newPrice)}</b> {d.oldPrice != null && <s className="text-[11px] text-stone-400">{inr(d.oldPrice)}</s>}
+              <b className="tabular-nums">{inr(d.newPrice)}</b> {d.oldPrice != null && <s className="text-[11px] text-stone-500">{inr(d.oldPrice)}</s>}
             </span>
           </button>
         ))}
@@ -52,13 +52,13 @@ export function ShopCard({ s, i = 0 }) {
 
       <div className="grid grid-cols-[1fr_auto] gap-2 px-3.5 pb-3.5">
         {Number.isFinite(s.lat) && Number.isFinite(s.lng) ? (
-          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => tap(s.slug, "directions")} className="rounded-xl bg-emerald-700 py-2.5 text-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]">
+          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => tap(s.slug, "directions")} className="rounded-xl bg-emerald-700 min-h-11 py-3 text-center flex items-center justify-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]">
             {t.directionsGet}
           </a>
         ) : (
           <span />
         )}
-        <Link href={`/nearby/shop/${s.slug}`} className="rounded-xl bg-stone-100 px-4 py-2.5 text-center text-sm font-extrabold text-stone-800 active:scale-[0.98]">
+        <Link href={`/nearby/shop/${s.slug}`} className="rounded-xl bg-stone-100 min-h-11 px-4 py-3 text-center flex items-center justify-center text-sm font-extrabold text-stone-800 active:scale-[0.98]">
           {s.deals.length === 1 ? t.offerOne : fillNb(t.offersN, { n: s.deals.length })}
         </Link>
       </div>

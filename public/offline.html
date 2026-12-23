@@ -33,9 +33,27 @@
         <rect width="40" height="40" rx="11" fill="#f59e0b" />
         <path fill="#fff" d="M20 9.5l3.2 6.5 7.2 1-5.2 5.1 1.2 7.1L20 25.8l-6.4 3.4 1.2-7.1L9.6 17l7.2-1L20 9.5z" />
       </svg>
-      <h1>You’re offline</h1>
-      <p>This page needs the internet to show your latest information. Check your connection and try again.</p>
-      <button type="button" onclick="location.reload()">Try again</button>
+      <h1 id="t">You’re offline</h1>
+      <p id="m">This page needs the internet to show your latest information. Check your connection and try again.</p>
+      <button id="b" type="button" onclick="location.reload()">Try again</button>
     </main>
+    <script>
+      // The words in the phone's language (the one chosen in the app, else the phone's own): English, Hindi or Gujarati.
+      (function () {
+        var T = {
+          hi: ["इंटरनेट बंद है", "ताज़ा जानकारी दिखाने के लिए इस पेज को इंटरनेट चाहिए। कनेक्शन जाँचकर दोबारा कोशिश करें।", "दोबारा कोशिश करें"],
+          gu: ["ઇન્ટરનેટ બંધ છે", "તાજી માહિતી બતાવવા આ પેજને ઇન્ટરનેટ જોઈએ. કનેક્શન તપાસીને ફરી પ્રયાસ કરો.", "ફરી પ્રયાસ કરો"]
+        };
+        var c = (document.cookie.match(/(?:^|; )rb_lang=(\w+)/) || [])[1];
+        var l = c || (navigator.language || "").slice(0, 2).toLowerCase();
+        var x = T[l];
+        if (!x) return;
+        document.documentElement.lang = l;
+        document.getElementById("t").textContent = x[0];
+        document.getElementById("m").textContent = x[1];
+        document.getElementById("b").textContent = x[2];
+        document.title = x[0];
+      })();
+    </script>
   </body>
 </html>

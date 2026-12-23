@@ -46,13 +46,14 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   return (
     <DealsManager
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
-      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${deals.map((d) => `${d.id}${d.hidden}${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}`}
+      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${shop.publicPhone || ""}|${deals.map((d) => `${d.id}${d.hidden}${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}`}
       slug={slug}
       lang={lang}
       limit={shop.dealsLimit}
       initialDeals={deals}
       initialLocation={Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null}
       initialShopPhoto={shop.dealsPhoto || null}
+      initialPhone={slug ? shop.publicPhone || "" : null}
       canUploadPhoto={Boolean(imageStore())}
       defaultEnds={istToday(new Date(now.getTime() + (Math.min(DEAL_DEFAULT_DAYS, rules.maxDays) - 1) * 86400e3))}
       minEnds={istToday(now)}

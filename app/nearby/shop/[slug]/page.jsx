@@ -16,7 +16,17 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const s = await getShopDeals(slug);
   const t = nbt(await langFromRequest());
-  return s ? { title: `${s.name} · Nearby Deals`, description: fillNb(t.metaShopDesc, { n: pl(t, "products", s.deals.length), shop: s.name, area: s.area }) } : { title: "Nearby Deals" };
+  if (!s) return { title: "Nearby Deals" };
+  const title = `${s.name} · Nearby Deals`;
+  const description = fillNb(t.metaShopDesc, { n: pl(t, "products", s.deals.length), shop: s.name, area: s.area });
+  const image = s.photoUrl || s.logoUrl || "/icons/nearby-512.png"; // the picture shown when this page's link is shared
+  return {
+    title,
+    description,
+    alternates: { canonical: `/nearby/shop/${s.slug}` },
+    openGraph: { type: "website", siteName: "Nearby Deals", title, description, url: `/nearby/shop/${s.slug}`, images: [{ url: image, alt: s.name }] },
+    twitter: { card: s.photoUrl || s.logoUrl ? "summary_large_image" : "summary", title, description, images: [image] },
+  };
 }
 
 export default async function NearbyShopPage({ params }) {
@@ -27,8 +37,19 @@ export default async function NearbyShopPage({ params }) {
   const t = nbt(lang);
   const shop = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, photoUrl: s.photoUrl, lat: s.lat, lng: s.lng, distanceKm: null };
   const deals = rankShops([s])[0].deals; // daily essentials first
+  // For Google: this is a local shop with an address and a phone (structured data, as on any business listing).
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "Store",
+    name: s.name,
+    ...(s.photoUrl || s.logoUrl ? { image: s.photoUrl || s.logoUrl } : {}),
+    ...(s.phone ? { telephone: s.phone } : {}),
+    address: { "@type": "PostalAddress", ...(s.address ? { streetAddress: s.address } : {}), addressLocality: s.area, addressCountry: "IN" },
+    ...(Number.isFinite(s.lat) && Number.isFinite(s.lng) ? { geo: { "@type": "GeoCoordinates", latitude: s.lat, longitude: s.lng } } : {}),
+  };
   return (
     <NearbyShell lang={lang}>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
     <div className="space-y-4">
       <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-4 pt-4 pb-5 text-white shadow-lg lg:mx-0 lg:mt-3 lg:rounded-[2rem] lg:px-10 lg:py-8">
         <span className="pointer-events-none absolute -top-20 -right-12 size-64 rounded-full bg-amber-400/25 blur-3xl" aria-hidden="true" />

@@ -203,3 +203,70 @@ body {
   letter-spacing: normal !important;
   text-transform: none !important;
 }
+
+/* Nearby Deals polish (international accessibility and reading standards). Everything is scoped to the customer app (.nb-i18n). */
+.nb-i18n {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+/* A clear keyboard focus ring on everything you can tap (WCAG 2.2 "focus appearance"): green on light, gold on the dark bars. */
+.nb-i18n :focus-visible {
+  outline: 3px solid #047857;
+  outline-offset: 2px;
+}
+.nb-i18n .nb-dark :focus-visible,
+.nb-i18n header :focus-visible {
+  outline-color: #fcd34d;
+}
+.nb-i18n a,
+.nb-i18n button,
+.nb-i18n input,
+.nb-i18n [role="button"] {
+  touch-action: manipulation; /* no 300 ms tap delay, no accidental double-tap zoom */
+}
+/* A tap area of at least 44 px even where the button looks smaller (Apple and Google guidance), without changing how it looks. */
+.nb-hit {
+  position: relative;
+}
+.nb-hit::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.nb-i18n :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+.nb-i18n .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+/* Hindi and Gujarati have marks above and below the line: give them room so nothing is cut off. */
+.nb-i18n:lang(hi) :is(h1, h2, h3),
+.nb-i18n:lang(gu) :is(h1, h2, h3) {
+  line-height: 1.38 !important;
+}
+.nb-i18n:lang(hi) :is(.leading-tight, .leading-snug, .leading-none),
+.nb-i18n:lang(gu) :is(.leading-tight, .leading-snug, .leading-none) {
+  line-height: 1.45 !important;
+}
+/* The toast (small message at the bottom). */
+@keyframes nb-toast {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.nb-toast {
+  animation: nb-toast 0.25s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-toast {
+    animation: none;
+  }
+  .nb-i18n * {
+    scroll-behavior: auto !important;
+  }
+}

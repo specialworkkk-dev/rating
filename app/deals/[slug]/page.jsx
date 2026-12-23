@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import DealsInstall, { DealsInstallChip } from "@/components/DealsInstall";
 import DealsLogin from "@/components/DealsLogin";
@@ -9,6 +10,7 @@ import PausedNotice from "@/components/PausedNotice";
 import PlanEndingPopup from "@/components/PlanEndingPopup";
 import { connectDB } from "@/lib/db";
 import { shopFromAccessCookie, validSlug } from "@/lib/dealsAccess";
+import { failKey, loginHelpState } from "@/lib/dealsLockout";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { planEnding } from "@/lib/planEnding";
@@ -34,10 +36,12 @@ export default async function DealsLinkPage({ params }) {
     const found = await Shop.findOne({ slug }).select("_id name").lean();
     const access = found ? await DealsAccess.findById(found._id).select("on").lean() : null;
     if (!access?.on) notFound(); // a shop without this link looks like any other missing page
+    // A page opened again after wrong tries still knows: the 30-second wait that is running, and the help number once 5 were made.
+    const initial = await loginHelpState(failKey(await headers(), slug), found._id);
     return (
       <main className="grid min-h-dvh place-items-center px-4 py-10">
         <div className="w-full space-y-5">
-          <DealsLogin slug={slug} shopName={found.name} w={words} />
+          <DealsLogin slug={slug} shopName={found.name} w={words} initial={initial} />
           <div className="mx-auto max-w-sm">
             <LangSwitch lang={lang} label={t.language} />
           </div>

@@ -36,7 +36,7 @@ export function NbLangSwitch({ compact = false, className = "" }) {
           lang={l.id}
           onClick={() => pick(l.id)}
           aria-pressed={lang === l.id}
-          className={`rounded-full font-bold transition active:scale-95 ${compact ? "px-2.5 py-1 text-xs" : "px-4 py-2 text-sm"} ${lang === l.id ? "bg-amber-300 text-emerald-950" : compact ? "bg-white/10 text-white hover:bg-white/20" : "bg-white text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50"}`}
+          className={`rounded-full font-bold transition active:scale-95 ${compact ? "nb-hit min-h-8 px-3 py-1 text-xs" : "min-h-10 px-4 py-2 text-sm"} ${lang === l.id ? "bg-amber-300 text-emerald-950" : compact ? "bg-white/10 text-white hover:bg-white/20" : "bg-white text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50"}`}
         >
           {compact ? l.short : l.label}
         </button>
