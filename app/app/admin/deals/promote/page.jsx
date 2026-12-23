@@ -1,8 +1,8 @@
 import AdminSubTabs from "@/components/AdminSubTabs";
-import { DEALS_TABS } from "@/components/adminTabs";
+import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
 import NearbyPromo from "@/components/NearbyPromo";
 import { connectDB } from "@/lib/db";
-import { requirePageRole } from "@/lib/session";
+import { requirePagePerm } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
 import Shop from "@/models/Shop";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** The admin makes an advertisement picture (with a QR code and the link) for the Nearby Deals app, and sends it. */
 export default async function PromotePage() {
-  await requirePageRole("admin");
+  const me = await requirePagePerm("deals");
   await connectDB();
   const origin = await siteUrl();
   const shops = await Shop.find({ dealsLimit: { $gt: 0 }, "dealsLocation.lat": { $exists: true } })
@@ -21,7 +21,7 @@ export default async function PromotePage() {
     .lean();
   return (
     <div className="space-y-5">
-      <AdminSubTabs tabs={DEALS_TABS} />
+      <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
       <h1 className="text-xl font-bold">Share the Deals app</h1>
       <NearbyPromo origin={origin} shops={shops.map((s) => ({ slug: s.slug, name: s.name, area: s.dealsLocation?.area || "" }))} />
     </div>

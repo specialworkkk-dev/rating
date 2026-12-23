@@ -3,12 +3,12 @@ import { connectDB } from "@/lib/db";
 import { revalidateTag } from "next/cache";
 import { getServiceSetting, SERVICES_TAG } from "@/lib/services";
 import { SERVICES } from "@/lib/servicePlans";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import ServiceSetting from "@/models/ServiceSetting";
 
 /** Change a service's plan, monthly cost and limit (admin only). */
 export async function PATCH(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("services");
   if (error) return error;
   const { id } = await params;
   const service = SERVICES[id];

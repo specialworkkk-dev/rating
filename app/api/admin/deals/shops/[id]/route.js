@@ -4,7 +4,7 @@ import { connectDB } from "@/lib/db";
 import { cleanDealsLimit, DEALS_LIMIT_MAX, DEAL_MAX_DAYS } from "@/lib/dealsCore";
 import { cleanDealsDays, cleanDealsPrice, PRICE_MAX } from "@/lib/dealsBillingCore";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import Shop from "@/models/Shop";
 
 /**
@@ -15,7 +15,7 @@ import Shop from "@/models/Shop";
  * A new days limit or price applies to products listed after the change; products already listed keep theirs.
  */
 export async function PATCH(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("deals");
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");

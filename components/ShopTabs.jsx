@@ -10,11 +10,13 @@ export const SHOP_TABS = [
 ];
 
 /** The tab bar of one shop's admin page. Each tab is its own address (?tab=…), so it can be bookmarked and only that tab's data is loaded. */
-export default function ShopTabs({ shopId, active, alerts = {} }) {
+export default function ShopTabs({ shopId, active, allowed = null, alerts = {} }) {
+  const tabs = allowed ? SHOP_TABS.filter((t) => allowed.includes(t.key)) : SHOP_TABS;
+  if (tabs.length < 2) return null; // one tab only: nothing to switch between
   return (
     <nav aria-label="Shop sections" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
       <ul className="flex w-max min-w-full gap-1 rounded-2xl bg-stone-200/60 p-1 text-sm">
-        {SHOP_TABS.map((t) => (
+        {tabs.map((t) => (
           <li key={t.key} className="flex-1">
             <Link
               href={`/app/admin/shops/${shopId}?tab=${t.key}`}

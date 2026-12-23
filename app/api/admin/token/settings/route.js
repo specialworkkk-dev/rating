@@ -1,6 +1,6 @@
 import { bad, readJson } from "@/lib/http";
 import { refreshAllDiscounts } from "@/lib/holdDiscount";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { getTokenSettings, setTokenSwitch, SWITCH_KEYS } from "@/lib/tokenSettings";
 
 /**
@@ -8,7 +8,7 @@ import { getTokenSettings, setTokenSwitch, SWITCH_KEYS } from "@/lib/tokenSettin
  * "Lawyer & CA approved" can only be switched on by typing APPROVED.
  */
 export async function PATCH(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("token");
   if (error) return error;
   const { key, on, confirm } = await readJson(req);
   if (!SWITCH_KEYS.includes(key)) return bad("Unknown switch");

@@ -1,11 +1,11 @@
 import AdminSubTabs from "@/components/AdminSubTabs";
-import { DEALS_TABS } from "@/components/adminTabs";
+import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
 import Link from "next/link";
 import { card } from "@/components/ui";
 import { addMonths, describe, fmtRs, isMonthKey } from "@/lib/dealsBillingCore";
 import { monthReport } from "@/lib/dealsBillingReport";
 import { istToday } from "@/lib/dealsCore";
-import { requirePageRole } from "@/lib/session";
+import { requirePagePerm } from "@/lib/session";
 
 export const metadata = { title: "Deals billing · Admin · Review Booster" };
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ const pill = "rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-sto
 
 /** What each shop owes for Nearby Deals: products × days × price, for any month. Payment is collected outside the app. */
 export default async function DealsBillingPage({ searchParams }) {
-  await requirePageRole("admin");
+  const me = await requirePagePerm("deals_billing");
   const q = await searchParams;
   const thisMonth = istToday().slice(0, 7);
   const month = isMonthKey(q?.month) && q.month <= thisMonth ? q.month : thisMonth;
@@ -26,7 +26,7 @@ export default async function DealsBillingPage({ searchParams }) {
 
   return (
     <div className="space-y-5">
-      <AdminSubTabs tabs={DEALS_TABS} />
+      <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
       <h1 className="text-xl font-bold">Deals billing</h1>
 
       <div className="flex flex-wrap items-center gap-2">

@@ -2,14 +2,14 @@ import { randomBytes } from "node:crypto";
 import { bad } from "@/lib/http";
 import { imageMatches } from "@/lib/imageSniff";
 import { imageStore, putImage } from "@/lib/imageStore";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg" };
 
 /** The admin uploads a shop logo. Stored wherever photos are kept (Cloudflare R2, or Cloudinary if that is what is set up). Returns { url }. */
 export async function POST(req) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("shops_edit");
   if (error) return error;
 
   if (!imageStore()) {

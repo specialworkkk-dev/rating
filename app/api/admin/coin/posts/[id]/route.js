@@ -2,12 +2,12 @@ import mongoose from "mongoose";
 import { refreshPosts } from "@/lib/coinPosts";
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import CoinPost from "@/models/CoinPost";
 
 /** Admin: hide / show or pin / unpin a post. Body: { hidden?, pinned? }. */
 export async function PATCH(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("coin");
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid id");
@@ -25,7 +25,7 @@ export async function PATCH(req, { params }) {
 
 /** Admin: delete a post for good. */
 export async function DELETE(_req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("coin");
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid id");

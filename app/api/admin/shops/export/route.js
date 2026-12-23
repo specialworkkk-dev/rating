@@ -1,6 +1,6 @@
 import { connectDB } from "@/lib/db";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { isShopActive } from "@/lib/shop";
 import { shopsWorkbook } from "@/lib/shopExport";
 import { adminShop } from "@/lib/shopInput";
@@ -15,7 +15,7 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("exports");
   if (error) return error;
   const rl = await rateLimit(`shopexport:${user.email}`, { limit: 30, windowMs: HOUR, failClosed: true });
   if (!rl.ok) return tooMany(rl.retryAfter);

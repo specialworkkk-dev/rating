@@ -71,7 +71,7 @@ export default function AccountMenu({ name, email, role, lang = null }) {
           </div>
           <div className="px-4 pb-3">
             <span className="inline-flex rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-600">
-              {role === "admin" ? "Administrator" : t.shopOwner}
+              {role === "admin" ? "Administrator" : role === "staff" ? "Team member" : t.shopOwner}
             </span>
           </div>
           {lang && (
@@ -94,7 +94,7 @@ export default function AccountMenu({ name, email, role, lang = null }) {
           )}
           <div className="border-t border-stone-100 p-1.5">
             <a
-              href={role === "admin" ? "/app/admin/password" : "/app/dashboard/password"}
+              href={role === "admin" || role === "staff" ? "/app/admin/password" : "/app/dashboard/password"}
               role="menuitem"
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-stone-50"
             >

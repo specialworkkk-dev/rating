@@ -4,7 +4,7 @@ import { clearNearbyCache } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
 import { checkPassword } from "@/lib/dealsAccessCore";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import DealsAccess from "@/models/DealsAccess";
 import Shop from "@/models/Shop";
 
@@ -18,7 +18,7 @@ const STARTING_LIMIT = 5;
  * so the limit is raised to a starting number (the admin can change it in the table). The answer says so: { limit } is set only then.
  */
 export async function PUT(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("deals");
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");

@@ -1,5 +1,5 @@
 import AdminSubTabs from "@/components/AdminSubTabs";
-import { RBT_TABS } from "@/components/adminTabs";
+import { RBT_TABS, visibleTabs } from "@/components/adminTabs";
 import CoinCardMaker from "@/components/CoinCardMaker";
 import CoinCelebrations from "@/components/CoinCelebrations";
 import CoinMilestones from "@/components/CoinMilestones";
@@ -14,7 +14,7 @@ import { readCardLog, readCoinSettings } from "@/lib/coinSettings";
 import { telegramStatus } from "@/lib/telegramSend";
 import { connectDB } from "@/lib/db";
 import { fmtNum } from "@/lib/format";
-import { requirePageRole } from "@/lib/session";
+import { requirePagePerm } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
 import CoinInterest from "@/models/CoinInterest";
 import CoinPost from "@/models/CoinPost";
@@ -43,7 +43,7 @@ function Figure({ label, value, hint }) {
 }
 
 export default async function CoinAdminPage() {
-  await requirePageRole("admin");
+  const me = await requirePagePerm("coin");
   await connectDB();
   const days = lastSevenDays();
   const [settings, apiBase, totals, perDay, latest, postRows, scanTotal, cardLog, scanCtx] = await Promise.all([
@@ -89,7 +89,7 @@ export default async function CoinAdminPage() {
 
   return (
     <div className="space-y-5">
-      <AdminSubTabs tabs={RBT_TABS} />
+      <AdminSubTabs tabs={visibleTabs(me, RBT_TABS)} />
       <div>
         <h1 className="text-xl font-bold">RBT coin page</h1>
         <p className="text-sm text-muted">A separate public page for the coin community. Off until you switch it on. No emails, wallets or IP addresses are stored.</p>

@@ -21,7 +21,7 @@ export async function POST(req) {
 
   const { current, next } = await readJson(req);
   if (typeof current !== "string" || !current) return bad("Enter your current password");
-  const min = me.role === "admin" ? MIN_ADMIN_PASSWORD : MIN_PASSWORD;
+  const min = me.role === "admin" || me.role === "staff" ? MIN_ADMIN_PASSWORD : MIN_PASSWORD;
   if (typeof next !== "string" || next.length < min) return bad(`The new password must be at least ${min} characters`);
   if (next.length > 200) return bad("That password is too long");
   // bcrypt only reads the first 72 bytes, so a longer one would be silently cut (a Hindi or Gujarati letter is 3 bytes).

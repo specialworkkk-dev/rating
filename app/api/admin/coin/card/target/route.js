@@ -1,11 +1,11 @@
 import { cleanChatTarget } from "@/lib/coinCards";
 import { readCoinSettings, saveTgChat } from "@/lib/coinSettings";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 
 /** Admin: save which Telegram channel cards are posted to. Body: { chat } ("@name", "t.me/name" or a numeric id; empty clears it). */
 export async function PUT(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("coin");
   if (error) return error;
   const body = await readJson(req);
   const raw = typeof body.chat === "string" ? body.chat.trim() : "";

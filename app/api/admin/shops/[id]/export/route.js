@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { bad } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { getTotals, recomputeMonths, ROLLUP_VERSION } from "@/lib/totals";
 import Feedback from "@/models/Feedback";
 import Shop from "@/models/Shop";
@@ -31,7 +31,7 @@ const csv = (rows) => "﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n"
 const avg = (stars, n) => (n ? (stars / n).toFixed(1) : "");
 
 export async function GET(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("exports");
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");

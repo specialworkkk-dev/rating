@@ -1,11 +1,11 @@
 import { describe, csvCell, isMonthKey } from "@/lib/dealsBillingCore";
 import { monthReport } from "@/lib/dealsBillingReport";
 import { istToday } from "@/lib/dealsCore";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 
 /** The month's bill as a spreadsheet. ?month=YYYY-MM (default this month). ?detail=1 gives one line per product instead of per shop. */
 export async function GET(req) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("deals_billing");
   if (error) return error;
   const url = new URL(req.url);
   const month = isMonthKey(url.searchParams.get("month")) ? url.searchParams.get("month") : istToday().slice(0, 7);

@@ -48,7 +48,7 @@ function Field({ label, hint, children }) {
   );
 }
 
-export default function ShopForm({ shop }) {
+export default function ShopForm({ shop, canPlan = true }) {
   const router = useRouter();
   const editing = Boolean(shop);
   const [f, setF] = useState({
@@ -104,7 +104,7 @@ export default function ShopForm({ shop }) {
     const res = await fetch(editing ? `/api/admin/shops/${shop.id}` : "/api/admin/shops", {
       method: editing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(editing ? f : { ...f, monthlyPrice: Number(f.monthlyPrice) }),
+      body: JSON.stringify(editing ? f : canPlan ? { ...f, monthlyPrice: Number(f.monthlyPrice) } : (({ monthlyPrice, ...rest }) => rest)(f)), // eslint-disable-line no-unused-vars
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
@@ -194,7 +194,7 @@ export default function ShopForm({ shop }) {
         </div>
       </Field>
 
-      {!editing && (
+      {!editing && canPlan && (
         <Field label="Monthly price" hint="What this shop will pay after the free trial. You can change it any time.">
           <span className="flex w-48 items-center rounded-lg border border-stone-300 bg-white focus-within:border-brand-500">
             <span className="pl-3 text-sm text-muted">₹</span>

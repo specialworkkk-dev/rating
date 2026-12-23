@@ -1,10 +1,10 @@
 import { bad, readJson } from "@/lib/http";
 import { cleanOrigin, cleanTelegramUrl, readCoinSettings, saveCoinSettings } from "@/lib/coinSettings";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 
 /** Admin: save the coin page settings. Body: { enabled, telegramUrl, origin }. */
 export async function PATCH(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("coin");
   if (error) return error;
   const body = await readJson(req);
   if (typeof body.enabled !== "boolean") return bad("enabled must be true or false");

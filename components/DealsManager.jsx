@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import OwnerProductCard from "@/components/OwnerProductCard";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
-import { categoryById, DEAL_CATEGORIES, istToday, workOutPrices } from "@/lib/dealsCore";
+import { DEAL_CATEGORIES, istToday, workOutPrices } from "@/lib/dealsCore";
 import { withPhotoImage } from "@/lib/readPhoto";
 
 class PhotoReadError extends Error {}
@@ -269,7 +270,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           <p className="text-sm text-muted">{w.dlFrontHint}</p>
           {front ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={front} alt="Your shop" className="aspect-[16/10] w-full rounded-2xl object-cover ring-1 ring-stone-200" />
+            <img src={front} alt="Your shop" className="aspect-[16/10] w-full rounded-2xl bg-stone-100 object-contain ring-1 ring-stone-200" />
           ) : (
             <div className="grid aspect-[16/10] w-full place-items-center rounded-2xl bg-stone-100 text-5xl text-stone-400" aria-hidden="true">🏪</div>
           )}
@@ -346,9 +347,9 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             <div className="flex items-center gap-3">
               {photo?.url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo.url} alt="Product" className="size-24 rounded-2xl object-cover ring-1 ring-stone-200" />
+                <img src={photo.url} alt="Product" className="size-28 rounded-2xl bg-stone-100 object-contain ring-1 ring-stone-200" />
               ) : (
-                <div className="grid size-24 place-items-center rounded-2xl bg-stone-100 text-3xl text-stone-400" aria-hidden="true">📷</div>
+                <div className="grid size-28 place-items-center rounded-2xl bg-stone-100 text-3xl text-stone-400" aria-hidden="true">📷</div>
               )}
               {canUploadPhoto ? (
                 <label className={`${btnSecondary} cursor-pointer focus-within:ring-2 focus-within:ring-brand-500`}>
@@ -436,30 +437,9 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         {deals.length === 0 ? (
           <p className="rounded-2xl bg-stone-100 px-4 py-6 text-center text-sm text-muted">{w.dlNone}</p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="grid gap-4 sm:grid-cols-2">
             {deals.map((d) => (
-              <li key={d.id} className={`${card} flex gap-3 !p-3`}>
-                {d.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={d.imageUrl} alt="" className="size-20 shrink-0 rounded-xl object-cover" />
-                ) : (
-                  <div className="grid size-20 shrink-0 place-items-center rounded-xl bg-stone-100 text-2xl" aria-hidden="true">🏷️</div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{d.category && categoryById(d.category) ? `${categoryById(d.category).emoji} ` : ""}{d.name}</p>
-                  <p className="text-sm">
-                    {d.newPrice != null && <b>{inr(d.newPrice)}</b>} {d.oldPrice != null && <s className="text-muted">{inr(d.oldPrice)}</s>} {d.percent != null && <span className="font-semibold text-emerald-700">{fill(w.dlOff, { n: d.percent })}</span>}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })} · <span suppressHydrationWarning>{daysLeft(d)}</span>
-                  </p>
-                  <Stats s={d.stats} w={w} />
-                  {d.hidden && <p className="mt-1 text-xs font-medium text-amber-800">{w.dlHidden}</p>}
-                </div>
-                <button type="button" onClick={() => remove(d)} disabled={removing === d.id} className="self-start rounded-lg px-2 py-1 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60" aria-label={`${w.dlRemove} ${d.name}`}>
-                  {w.dlRemove}
-                </button>
-              </li>
+              <OwnerProductCard key={d.id} d={d} w={w} endLabel={fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })} daysLeft={daysLeft(d)} onRemove={() => remove(d)} removing={removing === d.id} />
             ))}
           </ul>
         )}

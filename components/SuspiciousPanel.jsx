@@ -6,7 +6,7 @@ import { card, fmtDateTime } from "./ui";
 
 const STAR_COLORS = { 5: "#16a34a", 4: "#65a30d", 3: "#f59e0b", 2: "#f97316", 1: "#ef4444" };
 
-export default function SuspiciousPanel({ shopId, bursts }) {
+export default function SuspiciousPanel({ shopId, bursts, canRemove = true }) {
   const router = useRouter();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
@@ -58,7 +58,8 @@ export default function SuspiciousPanel({ shopId, bursts }) {
                 ) : null
               )}
             </div>
-            <button
+            {canRemove && (
+              <button
               type="button"
               disabled={busy === b.ipHash + b.hour}
               onClick={() => remove(b)}
@@ -66,6 +67,7 @@ export default function SuspiciousPanel({ shopId, bursts }) {
             >
               {busy === b.ipHash + b.hour ? "Removing…" : "Remove"}
             </button>
+            )}
           </li>
         ))}
       </ul>

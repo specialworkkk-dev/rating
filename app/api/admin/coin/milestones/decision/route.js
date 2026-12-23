@@ -1,13 +1,13 @@
 import { approveMilestone, dismissMilestone, setMilestoneAutoPublish } from "@/lib/coinMilestones";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 
 /**
  * Admin: decide a milestone that is waiting for approval.
  * Body: { action: "approve" | "dismiss", id } or { action: "auto", on: boolean }.
  */
 export async function POST(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("coin");
   if (error) return error;
   const body = await readJson(req);
   if (body.action === "auto") {

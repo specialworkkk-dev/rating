@@ -1,6 +1,6 @@
 import { bad, readJson } from "@/lib/http";
 import { isDayKey } from "@/lib/burnWindow";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { decideHeldDay, resolveMissedDay, runDailyBurns } from "@/lib/token";
 
 export const maxDuration = 60;
@@ -11,7 +11,7 @@ export const maxDuration = 60;
  * With { day, action: "approve" | "skip_held", ratings? }: decide a day HELD as unusually big (approve may lower the count).
  */
 export async function POST(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("token");
   if (error) return error;
   const body = await readJson(req);
   if (body.day === undefined && body.action === undefined) {

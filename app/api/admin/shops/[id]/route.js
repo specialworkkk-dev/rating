@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { can, shopPatchNeeds } from "@/lib/permissions";
+import { requireApiPerm } from "@/lib/session";
 import { clearShopCache } from "@/lib/shopCache";
 import { deleteShopAndData } from "@/lib/deleteShop";
 import { addMonths, adminShop, parseShopInput } from "@/lib/shopInput";
@@ -9,7 +10,7 @@ import Shop from "@/models/Shop";
 import User from "@/models/User";
 
 export async function PATCH(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("shops_edit", "plan");
   if (error) return error;
 
   const { id } = await params;
@@ -18,6 +19,9 @@ export async function PATCH(req, { params }) {
   if (!shop) return bad("Shop not found", 404);
 
   const body = await readJson(req);
+  // A team member may change only what they have the permission for: contact and identity need "shops_edit",
+  // anything about plan, payment, prices or add-ons needs "plan".
+  if (!shopPatchNeeds(body).every((perm) => can(user, perm))) return Response.json({ error: "You don’t have permission to change that." }, { status: 403 });
   const oldSlug = shop.slug;
 
   // Shortcut for "customer paid": activate and extend from today or the
@@ -50,7 +54,7 @@ export async function PATCH(req, { params }) {
 
 /** Permanently delete a shop and all its data. Body: { confirm: "<the shop's link name>" }. */
 export async function DELETE(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("delete");
   if (error) return error;
 
   const { id } = await params;

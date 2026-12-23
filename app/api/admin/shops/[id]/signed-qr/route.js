@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { clearShopCache } from "@/lib/shopCache";
 import Shop from "@/models/Shop";
 
@@ -12,7 +12,7 @@ import Shop from "@/models/Shop";
  * Ratings and feedback are never blocked either way.
  */
 export async function PATCH(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("qr");
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");

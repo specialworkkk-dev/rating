@@ -2,7 +2,7 @@ import { cardTexts, cleanCaption, cleanCardFields, findHypeWords, isCardSize, pn
 import { readCoinSettings } from "@/lib/coinSettings";
 import { bad } from "@/lib/http";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { logCardPost, sendCardToChannel } from "@/lib/telegramSend";
 
 export const maxDuration = 30;
@@ -16,7 +16,7 @@ const MAX_BYTES = 8 * 1024 * 1024; // Telegram accepts up to 10 MB
  *   silent  "1" to post without a notification sound
  */
 export async function POST(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("coin");
   if (error) return error;
   const limit = await rateLimit(`card-send:${user.email}`, { limit: 20, windowMs: HOUR });
   if (!limit.ok) return tooMany(limit.retryAfter);

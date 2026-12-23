@@ -1,11 +1,11 @@
 import { cleanMilestones } from "@/lib/coinMilestonesCore";
 import { readCoinSettings, saveMilestones } from "@/lib/coinSettings";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 
 /** Admin: save the whole-app milestones. Body: { on: boolean, milestones: [{ id?, scans, title, message, kind, bonusRbt, txUrl }] }. */
 export async function PUT(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("coin");
   if (error) return error;
   const body = await readJson(req);
   if (typeof body.on !== "boolean") return bad("on must be true or false");

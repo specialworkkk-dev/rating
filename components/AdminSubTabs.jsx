@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 /** A row of tabs under the top menu, for the pages that belong together (Deals / Billing / Share app, Token / Coin page). */
 export default function AdminSubTabs({ tabs }) {
   const pathname = usePathname();
+  if (tabs.length < 2) return null; // one page only: nothing to switch between
   return (
     <nav aria-label="Section pages" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
       <ul className="flex w-max min-w-full gap-1 rounded-2xl bg-stone-200/60 p-1 text-sm">

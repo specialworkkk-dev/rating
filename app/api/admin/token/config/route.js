@@ -1,7 +1,7 @@
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
 import { refreshAllDiscounts } from "@/lib/holdDiscount";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { changedFields, cleanTokenCfg } from "@/lib/tokenCfgCore";
 import { NETWORKS, tokenConfig } from "@/lib/token";
 import { getTokenSettings, saveTokenCfg } from "@/lib/tokenSettings";
@@ -16,7 +16,7 @@ const CONFIRM_CHANGE = "CHANGE TOKEN";
  * The burn wallet's private key is never accepted here: it lives only in Vercel.
  */
 export async function PUT(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("token");
   if (error) return error;
   const body = await readJson(req);
   const { value, error: problem } = cleanTokenCfg(body.cfg);

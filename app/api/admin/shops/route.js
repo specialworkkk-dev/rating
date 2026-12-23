@@ -1,6 +1,7 @@
 import { bad, readJson } from "@/lib/http";
 import { getTermsVersion } from "@/lib/tokenSettings";
-import { requireApiRole } from "@/lib/session";
+import { can, shopEditFieldsOnly } from "@/lib/permissions";
+import { requireApiPerm } from "@/lib/session";
 import { clearShopCache } from "@/lib/shopCache";
 import { adminShop, parseShopInput } from "@/lib/shopInput";
 import Shop from "@/models/Shop";
@@ -9,7 +10,7 @@ import User from "@/models/User";
 const TRIAL_DAYS = 15;
 
 export async function GET() {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("shops_view");
   if (error) return error;
 
   const shops = await Shop.find().sort({ createdAt: -1 }).lean();
@@ -22,10 +23,12 @@ export async function GET() {
 }
 
 export async function POST(req) {
-  const { error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("shops_edit");
   if (error) return error;
 
-  const parsed = parseShopInput(await readJson(req));
+  // Someone without "Plan & payment" adds the shop with the standard price and trial: price, status and add-ons are ignored.
+  const body = await readJson(req);
+  const parsed = parseShopInput(can(user, "plan") ? body : shopEditFieldsOnly(body));
   if (parsed.error) return bad(parsed.error);
   const data = parsed.data;
 

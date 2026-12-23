@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import DealsAccess from "@/models/DealsAccess";
 import Shop from "@/models/Shop";
 
@@ -10,7 +10,7 @@ import Shop from "@/models/Shop";
  * Does not sign anyone out (unlike a password change): the page simply appears or disappears for the owner.
  */
 export async function PUT(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("deals");
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");

@@ -4,7 +4,7 @@
 // at the same moment a fresh copy is fetched. When it arrives the page is
 // told to update its figures (or to reload, after a new site version or a
 // logout). Login/logout wipe the saved copies. Without internet, the saved
-// copy (or a friendly offline page) is shown.
+// copy (or a friendly offline page) is shown. The admin area (/app/admin) is the exception: always fresh, saved copy only offline.
 const CACHE = "rb-shell-v3";
 const PAGES = "rb-pages-v1";
 const OFFLINE_URL = "/offline.html";
@@ -58,6 +58,27 @@ self.addEventListener("fetch", (event) => {
   const appPage = url.pathname.startsWith("/app/") && !url.pathname.startsWith("/app/login");
   if (!appPage) {
     event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
+    return;
+  }
+
+  // The admin area always loads fresh: what an admin sees (and is allowed to see) must never be an old copy.
+  // A saved copy is used only when there is no internet.
+  if (url.pathname.startsWith("/app/admin")) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(PAGES);
+        const key = pageKey(req.url);
+        try {
+          const res = await fetch(req);
+          const html = (res.headers.get("content-type") || "").includes("text/html");
+          if (res.ok && !res.redirected && res.type === "basic" && html) await cache.put(key, res.clone());
+          else if (res.redirected || res.status === 401 || res.status === 403) await cache.delete(key);
+          return res;
+        } catch {
+          return (await cache.match(key)) || caches.match(OFFLINE_URL);
+        }
+      })()
+    );
     return;
   }
 

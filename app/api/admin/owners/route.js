@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { bad, clean, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { isValidEmail } from "@/lib/shopInput";
 import Shop from "@/models/Shop";
 import User from "@/models/User";
@@ -11,7 +11,7 @@ import User from "@/models/User";
  * (change name / email, or reset the password).
  */
 export async function POST(req) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("shops_edit");
   if (error) return error;
 
   const body = await readJson(req);

@@ -1,10 +1,10 @@
 import PasswordForm from "@/components/PasswordForm";
-import { requirePageRole } from "@/lib/session";
+import { requireTeamMember } from "@/lib/session";
 
 export const metadata = { title: "Change password · Admin" };
 
 export default async function AdminPasswordPage() {
-  const user = await requirePageRole("admin");
+  const user = await requireTeamMember();
   return (
     <div className="mx-auto max-w-md space-y-4 py-2">
       <div>

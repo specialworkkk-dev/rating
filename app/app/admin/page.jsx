@@ -4,7 +4,8 @@ import Pagination from "@/components/Pagination";
 import StatusBadge from "@/components/StatusBadge";
 import SupportPhoneRow from "@/components/SupportPhoneRow";
 import { btnPrimary, btnSecondary, card, fmtDate } from "@/components/ui";
-import { requirePageRole } from "@/lib/session";
+import { can } from "@/lib/permissions";
+import { requirePagePerm } from "@/lib/session";
 import { fmtNum } from "@/lib/format";
 import { formatINR } from "@/lib/pricing";
 import { phoneDigits, telHref } from "@/lib/phone";
@@ -46,7 +47,7 @@ const SORTERS = {
 };
 
 export default async function AdminHome({ searchParams }) {
-  await requirePageRole("admin");
+  const me = await requirePagePerm("shops_view");
 
   const [docs, activity, bursts, spikes, serviceAlerts, termsVersion, support] = await Promise.all([
     Shop.find().sort({ createdAt: -1 }).lean(),
@@ -78,7 +79,7 @@ export default async function AdminHome({ searchParams }) {
   const spikeShops = shops.filter((s) => s.spike);
   const deleteShops = shops.filter((s) => s.deleteBy);
   const attention = [
-    ...serviceAlerts.map((a) => ({ key: `svc-${a}`, text: a, href: "/app/admin/services", cta: "See Services" })),
+    ...(can(me, "services") ? serviceAlerts : []).map((a) => ({ key: `svc-${a}`, text: a, href: "/app/admin/services", cta: "See Services" })),
     dueShops.length > 0 && { key: "due", text: `${dueShops.length} ${dueShops.length === 1 ? "shop" : "shops"} with the trial ended or payment due`, href: "/app/admin?status=due", cta: "Show them", shops: names(dueShops, "plan"), more: dueShops.length - 6 },
     spikeShops.length > 0 && { key: "spike", text: `Google taps jumped on ${spikeShops.length} ${spikeShops.length === 1 ? "shop" : "shops"}`, shops: names(spikeShops, "overview"), more: spikeShops.length - 6 },
     burstShops.length > 0 && { key: "burst", text: `Unusual rating activity on ${burstShops.length} ${burstShops.length === 1 ? "shop" : "shops"}`, shops: names(burstShops, "overview"), more: burstShops.length - 6 },
@@ -147,14 +148,16 @@ export default async function AdminHome({ searchParams }) {
       <div className="flex items-center">
         <h1 className="text-xl font-bold">Shops</h1>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {shops.length > 0 && (
+          {shops.length > 0 && can(me, "exports") && (
             <a href="/api/admin/shops/export" download className={btnSecondary} title="Every shop with status, plan end date, price, phone numbers and last 30 days of activity, as an Excel file">
               ⬇ Download list (Excel)
             </a>
           )}
-          <Link href="/app/admin/shops/new" className={btnPrimary}>
-            + Add shop
-          </Link>
+          {can(me, "shops_edit") && (
+            <Link href="/app/admin/shops/new" className={btnPrimary}>
+              + Add shop
+            </Link>
+          )}
         </div>
       </div>
 
@@ -258,12 +261,14 @@ export default async function AdminHome({ searchParams }) {
       />
       <p className="text-xs text-muted">Scans, ratings and Google clicks are for the last 30 days.</p>
 
+      {can(me, "settings") && (
       <details className={`${card} group`}>
         <summary className="cursor-pointer font-semibold">⚙️ Settings</summary>
         <div className="mt-3">
           <SupportPhoneRow phone={support.phone} changed={support.at ? `${fmtDate(support.at)}${support.by ? ` by ${support.by}` : ""}` : null} />
         </div>
       </details>
+      )}
     </div>
   );
 }

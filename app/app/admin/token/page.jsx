@@ -1,5 +1,5 @@
 import AdminSubTabs from "@/components/AdminSubTabs";
-import { RBT_TABS } from "@/components/adminTabs";
+import { RBT_TABS, visibleTabs } from "@/components/adminTabs";
 import BurnNowButton from "@/components/BurnNowButton";
 import HeldBurnDays from "@/components/HeldBurnDays";
 import MissedBurnDays from "@/components/MissedBurnDays";
@@ -15,7 +15,7 @@ import { connectDB } from "@/lib/db";
 import Shop from "@/models/Shop";
 import { card } from "@/components/ui";
 import { fmtNum } from "@/lib/format";
-import { requirePageRole } from "@/lib/session";
+import { requirePagePerm } from "@/lib/session";
 import { explorerAddress, explorerTx, getTokenStatus, heldDays, INITIAL_SUPPLY, NETWORKS } from "@/lib/token";
 import Rating from "@/models/Rating";
 
@@ -61,7 +61,7 @@ function Figure({ label, value, hint }) {
 }
 
 export default async function TokenPage() {
-  await requirePageRole("admin");
+  const me = await requirePagePerm("token");
   await connectDB();
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [{ config: c, chain, burns, error, missed }, settings, hold, linked, discounted, held, ticketStats] = await Promise.all([
@@ -80,7 +80,7 @@ export default async function TokenPage() {
 
   return (
     <div className="space-y-5">
-      <AdminSubTabs tabs={RBT_TABS} />
+      <AdminSubTabs tabs={visibleTabs(me, RBT_TABS)} />
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <div>
           <h1 className="text-xl font-bold">Review Booster Token (RBT)</h1>

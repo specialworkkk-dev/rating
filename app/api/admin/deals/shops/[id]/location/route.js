@@ -3,7 +3,7 @@ import { clearNearbyCache } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
 import { cleanLocation, parseMapsPoint } from "@/lib/dealsCore";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import DealsAccess from "@/models/DealsAccess";
 import Shop from "@/models/Shop";
 
@@ -12,7 +12,7 @@ import Shop from "@/models/Shop";
  * Body: { place, area, address? } where `place` is a Google Maps link or "lat, lng"; or { lat, lng, area, address? }.
  */
 export async function PUT(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("deals");
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");

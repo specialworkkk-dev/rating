@@ -1,12 +1,12 @@
 import AdminDeals from "@/components/AdminDeals";
 import AdminSubTabs from "@/components/AdminSubTabs";
-import { DEALS_TABS } from "@/components/adminTabs";
+import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
 import { connectDB } from "@/lib/db";
 import { istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
 import { shopReactionTotals } from "@/lib/dealReactions";
 import { ownerDeal, tapTotals } from "@/lib/deals";
-import { requirePageRole } from "@/lib/session";
+import { requirePagePerm } from "@/lib/session";
 import Deal from "@/models/Deal";
 import DealsAccess from "@/models/DealsAccess";
 import { pauseReason } from "@/lib/shop";
@@ -16,7 +16,7 @@ export const metadata = { title: "Deals · Admin · Review Booster" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminDealsPage() {
-  await requirePageRole("admin");
+  const me = await requirePagePerm("deals");
   await connectDB();
   const now = new Date();
   const [shops, live, t7, t30, tAll, accessDocs, shared, reacts] = await Promise.all([
@@ -60,7 +60,7 @@ export default async function AdminDealsPage() {
   const key = `${shared.maxDays}|${shared.price}|` + rows.map((r) => `${r.id}:${r.limit}:${r.maxDays}:${r.price}:${r.deals.map((d) => d.id + d.hidden).join()}:${r.reacts.likes}.${r.reacts.shares}.${r.reacts.clicks}:${r.off}:${r.access.on}${r.access.setAt}${r.access.qrPage}${r.access.showCount}:${r.loc?.lat},${r.loc?.lng},${r.loc?.area}:${r.qrSigned}:${Object.values(r.taps).map((t) => t.open + t.directions + t.call).join()}`).join("|");
   return (
     <div className="space-y-5">
-      <AdminSubTabs tabs={DEALS_TABS} />
+      <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
       <AdminDeals key={key} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price }} />
     </div>
   );

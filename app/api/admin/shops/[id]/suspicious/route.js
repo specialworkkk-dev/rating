@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { bad, readJson } from "@/lib/http";
 import { revalidateTag } from "next/cache";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 import { BURSTS_TAG } from "@/lib/stats";
 import Feedback from "@/models/Feedback";
 import { bumpPeriods, bumpTotals, istDayKey, moodOf } from "@/lib/totals";
@@ -11,7 +11,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /** Remove the ratings in one flagged burst (one network, one hour) and their feedback. */
 export async function DELETE(req, { params }) {
-  const { error } = await requireApiRole("admin");
+  const { error } = await requireApiPerm("delete");
   if (error) return error;
 
   const { id } = await params;

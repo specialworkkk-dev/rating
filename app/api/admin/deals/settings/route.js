@@ -2,11 +2,11 @@ import { cleanDealsDays, cleanDealsPrice, PRICE_MAX } from "@/lib/dealsBillingCo
 import { DEAL_MAX_DAYS } from "@/lib/dealsCore";
 import { saveDealsSettings } from "@/lib/dealsSettings";
 import { bad, readJson } from "@/lib/http";
-import { requireApiRole } from "@/lib/session";
+import { requireApiPerm } from "@/lib/session";
 
 /** The rules shared by all shops. Body: { maxDays, price } (blank = the default: 60 days, free). Applies to products listed after the change. */
 export async function PUT(req) {
-  const { user, error } = await requireApiRole("admin");
+  const { user, error } = await requireApiPerm("deals");
   if (error) return error;
   const body = await readJson(req);
   const maxDays = cleanDealsDays(body.maxDays);

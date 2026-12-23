@@ -6,7 +6,7 @@ import { fmtFull, fmtNum } from "@/lib/format";
 import { formatINR } from "@/lib/pricing";
 import { BACKUP_EVERY_DAYS, getMongoUsage, getVercelUsage } from "@/lib/services";
 import { fmtBytes, SERVICES } from "@/lib/servicePlans";
-import { requirePageRole } from "@/lib/session";
+import { requirePagePerm } from "@/lib/session";
 
 export const metadata = { title: "Services · Admin · Review Booster" };
 
@@ -16,7 +16,7 @@ const pct = (p) => (p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`);
 const approx = (n) => fmtNum(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n));
 
 export default async function ServicesPage() {
-  await requirePageRole("admin");
+  await requirePagePerm("services");
   const [vercel, mongo] = await Promise.all([getVercelUsage(), getMongoUsage()]);
   const totalCost = vercel.cost + mongo.cost;
   const allFree = vercel.free && mongo.free;

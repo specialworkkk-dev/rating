@@ -17,7 +17,8 @@ import ShopForm from "@/components/ShopForm";
 import SpikeWarning from "@/components/SpikeWarning";
 import SuspiciousPanel from "@/components/SuspiciousPanel";
 import { btnSecondary, card, fmtDate } from "@/components/ui";
-import { requirePageRole } from "@/lib/session";
+import { can, SHOP_TAB_PERMS } from "@/lib/permissions";
+import { requirePagePerm } from "@/lib/session";
 import { getDealsSettings } from "@/lib/dealsSettings";
 import { shopReactionTotals } from "@/lib/dealReactions";
 import { ownerDeal } from "@/lib/deals";
@@ -48,12 +49,15 @@ const RANGES = [
 ];
 
 export default async function AdminShopPage({ params, searchParams }) {
-  await requirePageRole("admin");
+  const me = await requirePagePerm(Object.values(SHOP_TAB_PERMS)); // any one of the tabs is enough to open the shop
   const { id } = await params;
   const { created, range: rangeParam, tab: tabParam } = await searchParams;
   const range = normalizeRange(rangeParam);
   if (!mongoose.isValidObjectId(id)) notFound();
-  const tab = SHOP_TABS.some((t) => t.key === tabParam) ? tabParam : created ? "owner" : "overview"; // a new shop opens on the owner tab
+  // Only the tabs this person may use; a tab they may not open falls back to the first they may.
+  const allowed = SHOP_TABS.filter((t) => can(me, SHOP_TAB_PERMS[t.key])).map((t) => t.key);
+  const wanted = SHOP_TABS.some((t) => t.key === tabParam) ? tabParam : created ? "owner" : "overview"; // a new shop opens on the owner tab
+  const tab = allowed.includes(wanted) ? wanted : allowed[0];
 
   const doc = await Shop.findById(id).lean();
   if (!doc) notFound();
@@ -103,9 +107,9 @@ export default async function AdminShopPage({ params, searchParams }) {
         </p>
       )}
 
-      <ShopTabs shopId={shop.id} active={tab} alerts={{ plan: expired }} />
+      <ShopTabs shopId={shop.id} active={tab} allowed={allowed} alerts={{ plan: expired }} />
 
-      {tab === "overview" && <OverviewTab doc={doc} shop={shop} range={range} />}
+      {tab === "overview" && <OverviewTab doc={doc} shop={shop} range={range} canRemove={can(me, "delete")} />}
 
       {tab === "plan" && (
         <>
@@ -150,7 +154,7 @@ export default async function AdminShopPage({ params, searchParams }) {
 }
 
 /** Figures, alerts and unusual activity: what you look at to see how the shop is doing. */
-async function OverviewTab({ doc, shop, range }) {
+async function OverviewTab({ doc, shop, range, canRemove }) {
   const [stats, bursts, spike, series] = await Promise.all([
     getShopStats(doc._id, sinceFor(range)),
     getSuspiciousBursts(doc._id),
@@ -160,7 +164,7 @@ async function OverviewTab({ doc, shop, range }) {
   return (
     <>
       <SpikeWarning spike={spike} variant="admin" />
-      <SuspiciousPanel shopId={shop.id} bursts={bursts} />
+      <SuspiciousPanel shopId={shop.id} bursts={bursts} canRemove={canRemove} />
       {/* The shop's figures: the same cards and star breakdown its owner sees. */}
       <section id="figures" className="scroll-mt-20 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
