@@ -39,8 +39,11 @@ async function shrinkPhoto(file) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
-    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // a see-through PNG or screenshot would turn black as a JPEG
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("That file isn’t a photo we can read."))), "image/jpeg", 0.82));
   });
 }
 
@@ -525,6 +528,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
               <button type="button" onClick={() => setConfirming(true)} disabled={disabled || text.trim().length < 3 || left <= 0} className={`w-full ${big} bg-emerald-600 text-white shadow-md disabled:opacity-40`}>
                 🔔 {t.sendOffer}
               </button>
+              {left <= 0 && !disabled && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">{t.offLimit}</p>}
               <div className="flex gap-3">
                 <button type="button" onClick={() => setStep(2)} className={backBtn}>
                   ‹ {t.back}

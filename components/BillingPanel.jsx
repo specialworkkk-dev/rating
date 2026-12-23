@@ -83,7 +83,7 @@ export default function BillingPanel({ shop }) {
             <span className="pr-3 text-sm text-muted">/ month</span>
           </span>
         </label>
-        <button type="submit" disabled={busy || !priceChanged} className={btnSecondary}>
+        <button type="submit" disabled={busy || !priceChanged || price.trim() === ""} className={btnSecondary}>
           Save price
         </button>
         <p className="w-full text-xs text-muted">
@@ -155,7 +155,7 @@ export default function BillingPanel({ shop }) {
             <span className="text-xs font-medium text-muted">Offers per month</span>
             <input type="number" min={1} max={100} step={1} inputMode="numeric" required value={offersLimit} onChange={(e) => setOffersLimit(e.target.value)} className="mt-1 block w-24 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm tabular-nums outline-none focus:border-brand-500" />
           </label>
-          <button type="submit" disabled={busy || !offersChanged} className={btnSecondary}>
+          <button type="submit" disabled={busy || !offersChanged || offersPrice.trim() === "" || offersLimit.trim() === ""} className={btnSecondary}>
             Save
           </button>
         </form>
@@ -198,7 +198,13 @@ export default function BillingPanel({ shop }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => patch({ status: shop.paidUntil ? "active" : "trial" })}
+            onClick={() => {
+              const next = shop.paidUntil ? "active" : "trial";
+              const end = next === "active" ? shop.paidUntil : shop.trialEndsAt;
+              // Resuming a shop whose dates are over would change nothing: it would still be off. Say what to do instead.
+              if (end && new Date(end) <= new Date()) return setError(`The ${next === "active" ? "paid-until" : "trial"} date (${fmtDate(end)}) is over, so the shop would still be off. Use “Mark paid” or set a new date under “Edit dates manually”.`);
+              patch({ status: next });
+            }}
             className={btnSecondary}
           >
             Resume

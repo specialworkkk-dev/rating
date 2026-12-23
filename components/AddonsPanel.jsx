@@ -94,7 +94,7 @@ export default function AddonsPanel({ shop }) {
           className="flex flex-wrap items-end gap-3"
         >
           <PriceField label={`Price (usually ${formatINR(SHOP_PAGE_DEFAULT_PRICE)})`} value={shopPagePrice} onChange={setShopPagePrice} />
-          <button type="submit" disabled={busy || shopPagePrice === String(shop.shopPagePrice)} className={btnSecondary}>
+          <button type="submit" disabled={busy || shopPagePrice.trim() === "" || shopPagePrice === String(shop.shopPagePrice)} className={btnSecondary}>
             Save
           </button>
         </form>
@@ -120,7 +120,7 @@ export default function AddonsPanel({ shop }) {
           className="flex flex-wrap items-end gap-3"
         >
           <PriceField label={`Price (usually ${formatINR(WHEEL_DEFAULT_PRICE)})`} value={wheelPrice} onChange={setWheelPrice} />
-          <button type="submit" disabled={busy || wheelPrice === String(shop.wheelPrice)} className={btnSecondary}>
+          <button type="submit" disabled={busy || wheelPrice.trim() === "" || wheelPrice === String(shop.wheelPrice)} className={btnSecondary}>
             Save
           </button>
         </form>

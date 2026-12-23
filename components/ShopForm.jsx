@@ -2,12 +2,41 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { withPhotoImage } from "@/lib/readPhoto";
 import { googleReviewUrl } from "@/lib/shop";
 import { slugify } from "@/lib/shopInput";
 import { btnPrimary, btnSecondary, card, smallInputClass as input } from "./ui";
 
 const PLACE_ID_FINDER =
   "https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder";
+
+/** A logo picked on the phone, as a small picture (PNG keeps see-through areas). An SVG, or a picture that is already small, is sent as it is. */
+async function smallLogo(file, max = 600) {
+  if (file.type === "image/svg+xml" || (file.size < 300_000 && file.type === "image/png")) return file;
+  return withPhotoImage(file, async (img) => {
+    const w0 = img.naturalWidth || img.width;
+    const h0 = img.naturalHeight || img.height;
+    if (!(w0 > 0 && h0 > 0)) throw new Error("That file isn’t a picture we can read.");
+    const scale = Math.min(1, max / Math.max(w0, h0));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(w0 * scale));
+    canvas.height = Math.max(1, Math.round(h0 * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("That file isn’t a picture we can read.");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = (type, q) => new Promise((resolve) => canvas.toBlob(resolve, type, q));
+    let out = await blob("image/png");
+    if (!out || out.type !== "image/png" || out.size > 1_500_000) {
+      // A photo-like logo is smaller as JPEG (white behind any see-through part).
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      out = await blob("image/jpeg", 0.88);
+    }
+    if (!out) throw new Error("That file isn’t a picture we can read.");
+    return new File([out], out.type === "image/png" ? "logo.png" : "logo.jpg", { type: out.type });
+  });
+}
 
 function Field({ label, hint, children }) {
   return (
@@ -46,17 +75,26 @@ export default function ShopForm({ shop }) {
 
   async function upload(e) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     setUploading(true);
     setMsg(null);
-    const body = new FormData();
-    body.append("file", file);
-    const res = await fetch("/api/admin/upload", { method: "POST", body }).catch(() => null);
-    const json = await res?.json().catch(() => ({}));
-    setUploading(false);
-    e.target.value = "";
-    if (!res?.ok) return setMsg({ type: "error", text: json?.error || "Upload failed" });
-    setF((prev) => ({ ...prev, logoUrl: json.url }));
+    try {
+      // A phone photo is several MB: make it a small picture first (a logo never needs more), so the upload is quick and under the limit.
+      const ready = await smallLogo(file);
+      const body = new FormData();
+      body.append("file", ready);
+      const res = await fetch("/api/admin/upload", { method: "POST", body });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || (res.status === 413 ? "That picture is too big. Try a smaller one." : "Upload failed. Please try again."));
+      setF((prev) => ({ ...prev, logoUrl: json.url }));
+      // The new logo is only in this form until it is saved.
+      setMsg({ type: "ok", text: editing ? "Logo uploaded. Tap “Save changes” to use it." : "Logo uploaded. It is used when you create the shop." });
+    } catch (err) {
+      setMsg({ type: "error", text: err instanceof TypeError ? "Couldn’t reach the server. Check the internet and try again." : err.message || "Upload failed" });
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function save(e) {

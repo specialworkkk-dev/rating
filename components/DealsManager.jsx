@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
-import { categoryById, DEAL_CATEGORIES, istToday } from "@/lib/dealsCore";
+import { categoryById, DEAL_CATEGORIES, istToday, workOutPrices } from "@/lib/dealsCore";
 import { withPhotoImage } from "@/lib/readPhoto";
 
 class PhotoReadError extends Error {}
@@ -100,6 +100,12 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   };
   const used = deals.length;
   const full = used >= limit;
+  // The same sums the server does when saving, shown while the owner types, so nobody has to work out a percentage.
+  const typedPrice = ["oldPrice", "newPrice", "percent"].some((k) => String(f[k]).trim() !== "");
+  const calc = typedPrice ? workOutPrices(f) : null;
+  const calcOk = calc && !calc.error ? calc : null;
+  const calcBad = calc?.error && calc.code !== "none" ? w[`dlE_${calc.code}`] : null;
+  const workedOut = (k) => (calcOk && String(f[k]).trim() === "" && calcOk[k] != null ? String(calcOk[k]) : null); // a box the owner left empty that we filled in
 
   function useMyLocation() {
     setLocMsg(null);
@@ -349,17 +355,27 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             <div className="grid grid-cols-3 gap-2">
               <label className="block text-sm font-medium">
                 {w.dlOld}
-                <input className={`${inputClass} mt-1`} inputMode="decimal" value={f.oldPrice} onChange={set("oldPrice")} placeholder="1000" />
+                <input className={`${inputClass} mt-1`} inputMode="decimal" value={f.oldPrice} onChange={set("oldPrice")} placeholder={workedOut("oldPrice") || "1000"} />
               </label>
               <label className="block text-sm font-medium">
                 {w.dlNew}
-                <input className={`${inputClass} mt-1`} inputMode="decimal" value={f.newPrice} onChange={set("newPrice")} placeholder="700" />
+                <input className={`${inputClass} mt-1`} inputMode="decimal" value={f.newPrice} onChange={set("newPrice")} placeholder={workedOut("newPrice") || "700"} />
               </label>
               <label className="block text-sm font-medium">
                 {w.dlPct}
-                <input className={`${inputClass} mt-1`} inputMode="numeric" value={f.percent} onChange={set("percent")} placeholder="30" />
+                <input className={`${inputClass} mt-1`} inputMode="numeric" value={f.percent} onChange={set("percent")} placeholder={workedOut("percent") || "30"} />
               </label>
             </div>
+            {calcOk && (calcOk.newPrice != null || calcOk.percent != null) && (
+              <div className="space-y-1 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm ring-1 ring-emerald-200" data-testid="price-preview" aria-live="polite">
+                <p className="text-xs font-semibold text-emerald-900">{w.dlSeeAs}</p>
+                <p>
+                  {calcOk.newPrice != null && <b className="text-lg">{inr(calcOk.newPrice)}</b>} {calcOk.oldPrice != null && <s className="text-muted">{inr(calcOk.oldPrice)}</s>} {calcOk.percent != null && <span className="font-semibold text-emerald-700">{fill(w.dlOff, { n: calcOk.percent })}</span>}
+                </p>
+                {(workedOut("percent") || workedOut("newPrice")) && <p className="text-xs text-emerald-900">{fill(w.dlCalcNote, { what: workedOut("percent") ? w.dlWhatPct : w.dlWhatNew })}</p>}
+              </div>
+            )}
+            {calcBad && <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">{calcBad}</p>}
             <p className="text-xs text-muted">{w.dlPriceHint}</p>
             <label className="block text-sm font-medium">
               {w.dlUntil}

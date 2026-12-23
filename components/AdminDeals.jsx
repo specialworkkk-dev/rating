@@ -124,9 +124,9 @@ function AccessPanel({ row, onChange }) {
       const res = await fetch(`/api/admin/deals/shops/${row.id}/access`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      onChange(json.access);
+      onChange(json.access, json.limit);
       setPw("");
-      setMsg({ ok: true, text: okText });
+      setMsg({ ok: true, text: json.limit ? `${okText} The product limit was 0, so it is now ${json.limit}: change it in the table if you want a different number.` : okText });
     } catch (e) {
       setMsg({ ok: false, text: e.message });
     } finally {
@@ -148,6 +148,16 @@ function AccessPanel({ row, onChange }) {
         <b>Products-only link</b>: {a.on ? <span className="font-semibold text-emerald-700">ON</span> : <span className="font-semibold text-stone-500">OFF</span>}
         {a.setAt ? <span className="text-muted"> · password set {fmt.format(new Date(a.setAt))}</span> : null}
       </p>
+      {(row.off === "trial_ended" || row.off === "payment_due") && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
+          This shop’s {row.off === "trial_ended" ? "free trial" : "paid period"} has ended, so the owner can’t add products and customers don’t see the ones already listed. Extend the plan on the shop’s page.
+        </p>
+      )}
+      {a.on && !(row.limit > 0) && (
+        <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+          The product limit is 0, so the owner can sign in but can’t add any product. Set the Product limit in the table (for example 5) and save it.
+        </p>
+      )}
       <p className="text-muted">For a shop with no owner login, for example one that isn’t on Google. The owner opens the link, types this password, and sees only the page for adding discounted products. Nothing else.</p>
       <div className="flex flex-wrap items-center gap-2">
         <input readOnly value={link} className={`${smallInputClass} min-w-[12rem] flex-1`} aria-label="Link to give the owner" onFocus={(e) => e.target.select()} />
@@ -270,11 +280,12 @@ export default function AdminDeals({ rows: initial, shared: initialShared }) {
                       <p className="font-medium text-ink">{r.name}</p>
                       <p className="text-xs text-muted">
                         {r.hasLocation ? `📍 ${r.area}` : r.limit > 0 ? "⚠ no location yet" : "no location"}
-                        {r.status === "paused" ? " · paused" : ""}
+                        {r.off === "paused" ? " · paused" : ""}
+                        {r.off === "trial_ended" || r.off === "payment_due" ? <span className="font-semibold text-red-700"> · ⚠ plan ended</span> : null}
                       </p>
                     </td>
                     <td className="px-3 py-2">
-                      <FieldCell row={r} field="dealsLimit" label="Product limit" value={r.limit} min="0" max="50" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, limit: n } : x)))} />
+                      <FieldCell key={r.limit} row={r} field="dealsLimit" label="Product limit" value={r.limit} min="0" max="50" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, limit: n } : x)))} />
                     </td>
                     <td className="px-3 py-2">
                       <FieldCell row={r} field="maxDays" label="Days limit" value={r.maxDays} placeholder={String(shared.maxDays ?? 60)} min="1" max="60" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, maxDays: n } : x)))} />
@@ -302,7 +313,7 @@ export default function AdminDeals({ rows: initial, shared: initialShared }) {
                       <td colSpan={9} className="px-3 py-3">
                         <div className="sticky left-0 w-[calc(100vw-3.5rem)] max-w-3xl">
                         {open.tab === "access" ? (
-                          <AccessPanel row={r} onChange={(access) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, access } : x)))} />
+                          <AccessPanel row={r} onChange={(access, limit) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, access, ...(limit ? { limit } : {}) } : x)))} />
                         ) : (
                         <ul className="space-y-2">
                           {r.deals.map((d) => (

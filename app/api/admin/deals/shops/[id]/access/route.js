@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
+import { clearNearbyCache } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
 import { checkPassword } from "@/lib/dealsAccessCore";
 import { bad, readJson } from "@/lib/http";
@@ -7,10 +8,14 @@ import { requireApiRole } from "@/lib/session";
 import DealsAccess from "@/models/DealsAccess";
 import Shop from "@/models/Shop";
 
+const STARTING_LIMIT = 5;
+
 /**
  * The admin sets, changes or switches off a shop's "products only" password link.
  * Body: { password?: string, on?: boolean }. A new password switches access on. Any change of password or switching off
  * signs everyone out of that link.
+ * Letting someone in while the shop's product limit is still 0 would leave them on a page that says "ask your account manager",
+ * so the limit is raised to a starting number (the admin can change it in the table). The answer says so: { limit } is set only then.
  */
 export async function PUT(req, { params }) {
   const { error } = await requireApiRole("admin");
@@ -21,7 +26,8 @@ export async function PUT(req, { params }) {
   const { on } = body;
   const password = typeof body.password === "string" ? body.password.trim() : body.password; // the owner's phone may add a space at the end, so spaces at the ends never count
   await connectDB();
-  if (!(await Shop.exists({ _id: id }))) return bad("Shop not found", 404);
+  const shop = await Shop.findById(id).select("dealsLimit").lean();
+  if (!shop) return bad("Shop not found", 404);
   const current = await DealsAccess.findById(id).lean();
 
   const set = {};
@@ -37,5 +43,11 @@ export async function PUT(req, { params }) {
   } else return bad("Nothing to change");
 
   const doc = await DealsAccess.findOneAndUpdate({ _id: id }, { $set: set, $inc: { ver: 1 } }, { upsert: true, new: true }).lean();
-  return Response.json({ ok: true, access: { on: Boolean(doc.on), hasPassword: Boolean(doc.hash), setAt: doc.setAt || null } });
+  let limit;
+  if (doc.on && doc.hash && !(shop.dealsLimit > 0)) {
+    await Shop.updateOne({ _id: id, $or: [{ dealsLimit: { $lte: 0 } }, { dealsLimit: null }, { dealsLimit: { $exists: false } }] }, { $set: { dealsLimit: STARTING_LIMIT } });
+    clearNearbyCache();
+    limit = STARTING_LIMIT;
+  }
+  return Response.json({ ok: true, access: { on: Boolean(doc.on), hasPassword: Boolean(doc.hash), setAt: doc.setAt || null }, ...(limit ? { limit } : {}) });
 }

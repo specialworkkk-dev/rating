@@ -12,7 +12,9 @@ export async function POST(req) {
   const { user, error } = await requireApiRole("owner");
   if (error) return error;
   const { code, mark } = await readJson(req);
-  const c = typeof code === "string" ? code.trim().toUpperCase().replace(/\s+/g, "") : "";
+  let c = typeof code === "string" ? code.trim().toUpperCase().replace(/\s+/g, "") : "";
+  if (/^[A-Z0-9]{6}$/.test(c)) c = `SW-${c}`; // staff often type only the six letters and digits
+  if (/^SW[A-Z0-9]{6}$/.test(c)) c = `SW-${c.slice(2)}`; // or forget the dash
   if (!/^SW-[A-Z0-9]{6}$/.test(c)) return bad("A prize code looks like SW-AB12CD");
   await connectDB();
   let spin = await WheelSpin.findOne({ code: c, shopId: user.shopId }).lean();

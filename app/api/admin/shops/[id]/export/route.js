@@ -24,7 +24,7 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
 /** One CSV cell. Text that starts like a formula is neutralised so a spreadsheet never runs it. */
 function cell(v) {
   let s = v == null ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/^[=+\-@\t\r]/.test(s) && !/^\+[\d ]+$/.test(s)) s = `'${s}`; // a plain "+91 98765 43210" is safe and should stay as it is
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 const csv = (rows) => "﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
