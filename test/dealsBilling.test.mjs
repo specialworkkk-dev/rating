@@ -148,3 +148,24 @@ test("a shop on a flat fee pays nothing per product", () => {
   assert.equal(rulesFor({ dealsFee: 3000, dealsPrice: 5 }, { price: 2 }).price, 0);
   assert.equal(rulesFor({ dealsPrice: 5 }, { price: 2 }).price, 5);
 });
+
+import { overdueCsv, overdueRows, overdueWorkbook, totalFee } from "../lib/dealsOverdueCore.js";
+
+test("overdue list: only late fixed-price shops, most late first, with a total", () => {
+  const shops = [
+    { _id: "a", name: "Late 3", slug: "a", dealsFee: 3000, dealsDue: "2026-12-20", contactPhone: "99" },
+    { _id: "b", name: "Late 10", slug: "b", dealsFee: 1500.5, dealsDue: "2026-12-13" },
+    { _id: "c", name: "Today", slug: "c", dealsFee: 100, dealsDue: "2026-12-23" },
+    { _id: "d", name: "Future", slug: "d", dealsFee: 100, dealsDue: "2026-12-30" },
+    { _id: "e", name: "No fee", slug: "e", dealsDue: "2026-12-01" },
+    { _id: "f", name: "No date", slug: "f", dealsFee: 100 },
+  ];
+  const rows = overdueRows(shops, "2026-12-23");
+  assert.deepEqual(rows.map((r) => [r.name, r.daysLate]), [["Late 10", 10], ["Late 3", 3]]);
+  assert.equal(totalFee(rows), 4500.5);
+  const csv = overdueCsv([{ ...rows[0], name: "=SUM(A1)" }, rows[1]]);
+  assert.ok(csv.includes("'=SUM(A1)"), "formula text is neutralised");
+  assert.ok(csv.includes("Total,,,,4500.50"));
+  const x = overdueWorkbook(rows);
+  assert.equal(x.subarray(0, 2).toString(), "PK");
+});
