@@ -1,5 +1,9 @@
+import RenewButtons from "./RenewButtons";
 import UnavailableIcon from "./UnavailableIcon";
 import { fmtDate } from "./ui";
+import { tr } from "@/lib/ownerLang";
+import { getOwnerLang } from "@/lib/ownerLangServer";
+import { getSupportPhone } from "@/lib/supportPhone";
 
 const COPY = {
   paused: {
@@ -17,7 +21,8 @@ const COPY = {
 };
 
 /** Owner dashboard state when the shop is paused, its trial ended, or payment is due. */
-export default function PausedNotice({ reason, shopName, endedAt, deals = false }) {
+export default async function PausedNotice({ reason, shopName, endedAt, deals = false }) {
+  const [t, phone] = await Promise.all([getOwnerLang().then(tr), getSupportPhone()]);
   const copy = deals ? { ...(COPY[reason] || COPY.paused), body: "Your products aren’t shown to customers right now." } : COPY[reason] || COPY.paused;
   return (
     <section className="mx-auto flex max-w-lg flex-col items-center rounded-3xl bg-white px-6 py-12 text-center shadow-sm ring-1 ring-stone-200">
@@ -38,7 +43,14 @@ export default function PausedNotice({ reason, shopName, endedAt, deals = false 
           </li>
         )}
       </ul>
-      <p className="mt-6 text-sm text-muted">To continue, please contact your account manager.</p>
+      {reason === "paused" ? (
+        <p className="mt-6 text-sm text-muted">{t.peContact}</p>
+      ) : (
+        <div className="mt-6 w-full space-y-3">
+          <p className="text-sm text-muted">{t.peContact}</p>
+          <RenewButtons phone={phone} shopName={shopName} t={t} />
+        </div>
+      )}
     </section>
   );
 }

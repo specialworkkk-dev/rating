@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { chromeIntentUrl, countVisit, detectInstall, dismiss, markDone, readState } from "@/lib/nearbyInstall";
 
-const KEY = "nb_inst";
+// Where this phone remembers "Not now" / "installed". Each app (customers, lari wala) keeps its own, so one never silences the other.
+let KEY = "nb_inst";
 
 // The browser's install button arrives as an event, maybe before any screen is ready: keep it here for everyone.
 let deferred = null;
@@ -38,7 +39,8 @@ const save = (s) => {
 const standalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
 /** What can be offered on this phone, and the actions. `kind`: installed | prompt | ios | inapp | menu | none | null (not known yet). */
-export function useNearbyInstall() {
+export function useNearbyInstall(storageKey = "nb_inst") {
+  KEY = storageKey;
   const [kind, setKind] = useState(null);
   const [waited, setWaited] = useState(false);
 

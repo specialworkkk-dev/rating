@@ -2,6 +2,7 @@ import Link from "next/link";
 import AdminShopFilters from "@/components/AdminShopFilters";
 import Pagination from "@/components/Pagination";
 import StatusBadge from "@/components/StatusBadge";
+import SupportPhoneRow from "@/components/SupportPhoneRow";
 import { btnPrimary, btnSecondary, card, fmtDate } from "@/components/ui";
 import { requirePageRole } from "@/lib/session";
 import { fmtNum } from "@/lib/format";
@@ -12,6 +13,7 @@ import { adminShop } from "@/lib/shopInput";
 import { getSpikesByShop } from "@/lib/spike";
 import { DELETE_REMINDER_DAYS, DELETE_WITHIN_DAYS, inactiveSince } from "@/lib/deleteShop";
 import { getServiceAlerts } from "@/lib/services";
+import { getSupportInfo } from "@/lib/supportPhone";
 import { getTermsVersion } from "@/lib/tokenSettings";
 import { getActivityByShop, getBurstCountsByShop } from "@/lib/stats";
 import Shop from "@/models/Shop";
@@ -46,13 +48,14 @@ const SORTERS = {
 export default async function AdminHome({ searchParams }) {
   await requirePageRole("admin");
 
-  const [docs, activity, bursts, spikes, serviceAlerts, termsVersion] = await Promise.all([
+  const [docs, activity, bursts, spikes, serviceAlerts, termsVersion, support] = await Promise.all([
     Shop.find().sort({ createdAt: -1 }).lean(),
     getActivityByShop(30),
     getBurstCountsByShop(),
     getSpikesByShop(),
     getServiceAlerts(),
     getTermsVersion(),
+    getSupportInfo(),
   ]);
   const owners = await User.find({ _id: { $in: docs.map((s) => s.ownerId).filter(Boolean) } })
     .select("name email")
@@ -139,6 +142,8 @@ export default async function AdminHome({ searchParams }) {
           hint={`≈ ${formatINR(mrr / 30)}/day · goal ₹5,000/day`}
         />
       </div>
+
+      <SupportPhoneRow phone={support.phone} changed={support.at ? `${fmtDate(support.at)}${support.by ? ` by ${support.by}` : ""}` : null} />
 
       <div className="flex items-center">
         <h1 className="text-xl font-bold">Shops</h1>

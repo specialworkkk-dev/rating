@@ -25,6 +25,10 @@ const AppSettingSchema = new mongoose.Schema(
     origin: String,
     coinChangedAt: Date,
     coinChangedBy: String,
+    // _id "support": the phone shops call or WhatsApp to renew (Admin → Shops). Shown in the "plan ends soon" pop-up.
+    supportPhone: String,
+    supportChangedAt: Date,
+    supportChangedBy: String,
     // _id "deals": Nearby Deals rules shared by all shops (a shop can have its own).
     dealsMaxDays: Number,
     dealsPrice: Number,

@@ -1,14 +1,18 @@
 import { notFound, redirect } from "next/navigation";
+import DealsInstall, { DealsInstallChip } from "@/components/DealsInstall";
 import DealsLogin from "@/components/DealsLogin";
 import DealsScreen from "@/components/DealsScreen";
 import DealsSignOut from "@/components/DealsSignOut";
 import LangSwitch from "@/components/LangSwitch";
 import PausedNotice from "@/components/PausedNotice";
+import PlanEndingPopup from "@/components/PlanEndingPopup";
 import { connectDB } from "@/lib/db";
 import { shopFromAccessCookie, validSlug } from "@/lib/dealsAccess";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
+import { planEnding } from "@/lib/planEnding";
 import { pauseReason } from "@/lib/shop";
+import { getSupportPhone } from "@/lib/supportPhone";
 import DealsAccess from "@/models/DealsAccess";
 import Shop from "@/models/Shop";
 
@@ -42,14 +46,19 @@ export default async function DealsLinkPage({ params }) {
   }
 
   const paused = pauseReason(shop);
+  const ending = paused ? null : planEnding(shop);
+  const supportPhone = ending ? await getSupportPhone() : "";
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
       <div className="flex items-center gap-3">
         <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">🏷️ {shop.name}</h1>
+        <DealsInstallChip lang={lang} />
         <DealsSignOut slug={slug} label={t.dlSignOut} />
       </div>
       {paused ? <PausedNotice reason={paused} shopName={shop.name} endedAt={shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil} deals /> : <DealsScreen shop={shop} lang={lang} slug={slug} />}
       <LangSwitch lang={lang} label={t.language} />
+      <DealsInstall lang={lang} />
+      {ending && <PlanEndingPopup ending={ending} phone={supportPhone} shopName={shop.name} shopKey={String(shop._id)} lang={lang} deals />}
     </main>
   );
 }
