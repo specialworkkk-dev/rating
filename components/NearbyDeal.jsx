@@ -3,6 +3,7 @@
 import { categoryById } from "@/lib/dealsCore";
 import { endsLabel, fillNb, fmtKmT, shareDealText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
+import { useState } from "react";
 import { endsIn, isNew, savings } from "@/lib/nearbyUi";
 import { openProduct, react } from "@/components/nearbyTap";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
@@ -25,9 +26,9 @@ export const CAT_TINT = {
 
 const TONE = { red: "bg-red-600 text-white", amber: "bg-amber-400 text-amber-950", calm: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200" };
 
-function Heart({ on }) {
+function Heart({ on, pop = 0 }) {
   return (
-    <svg viewBox="0 0 24 24" className={`size-5 transition ${on ? "scale-110 fill-rose-500 stroke-rose-500" : "fill-none stroke-stone-600"}`} strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={`size-5 transition ${on ? "fill-rose-500 stroke-rose-500" : "fill-none stroke-stone-600"}${on && pop ? " nb-pop" : ""}`} strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 5 6.3 5c2 0 3.5 1 4.2 2.2h3C14.2 6 15.7 5 17.7 5 21 5 23.1 8.4 21.6 11.8 19.5 16.4 12 21 12 21z" />
     </svg>
   );
@@ -38,6 +39,7 @@ export function SaveButton({ deal, className = "" }) {
   const { t } = useNb();
   const { has, toggle } = useSaved();
   const on = has(deal.id);
+  const [pop, setPop] = useState(0); // counts the taps that SAVED it, so the heart pops only then (not when the page opens already saved)
   return (
     <button
       type="button"
@@ -46,11 +48,12 @@ export function SaveButton({ deal, className = "" }) {
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (!on) setPop((n) => n + 1);
         toggle(deal.id);
       }}
       className={`nb-hit grid size-10 place-items-center rounded-full bg-white/95 shadow ring-1 ring-black/5 transition active:scale-90 ${className}`}
     >
-      <Heart on={on} />
+      <Heart on={on} pop={pop} />
     </button>
   );
 }
@@ -60,13 +63,17 @@ export function SavePill({ deal }) {
   const { t } = useNb();
   const { has, toggle } = useSaved();
   const on = has(deal.id);
+  const [pop, setPop] = useState(0);
   return (
     <button
       type="button"
       aria-pressed={on}
       aria-label={`${on ? t.unsaveAria : t.saveAria}: ${deal.name}`}
-      onClick={() => toggle(deal.id)}
-      className={`nb-hit min-h-9 shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-extrabold tracking-wide uppercase transition active:scale-90 ${on ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600"}`}
+      onClick={() => {
+        if (!on) setPop((n) => n + 1);
+        toggle(deal.id);
+      }}
+      className={`nb-hit min-h-9 shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-extrabold tracking-wide uppercase transition active:scale-90 ${on ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600"}${on && pop ? " nb-pop" : ""}`}
     >
       {on ? t.savedOk : t.save}
     </button>
@@ -101,7 +108,7 @@ export function OffBadge({ percent, className = "" }) {
   const { t } = useNb();
   if (percent == null) return null;
   return (
-    <span className={`absolute top-0 left-2 z-10 rounded-b-lg bg-blue-600 px-2 pt-1.5 pb-1 text-center text-[10px] leading-[1.05] font-black tracking-wide text-white uppercase shadow [clip-path:polygon(0_0,100%_0,100%_100%,50%_86%,0_100%)] ${className}`}>
+    <span className={`nb-badge-in absolute top-0 left-2 z-10 rounded-b-lg bg-blue-600 px-2 pt-1.5 pb-1 text-center text-[10px] leading-[1.05] font-black tracking-wide text-white uppercase shadow [clip-path:polygon(0_0,100%_0,100%_100%,50%_86%,0_100%)] ${className}`}>
       <span className="block text-sm">{percent}%</span>{t.off}
     </span>
   );
@@ -155,18 +162,18 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
   const s = d.shop || shop;
   const full = { ...d, shop: s };
   return (
-    <article style={{ "--i": i }} className={`${i < 6 ? "nb-rise " : ""}group flex flex-col rounded-2xl bg-white p-2 shadow-sm ring-1 ring-stone-200 transition hover:-translate-y-0.5 hover:shadow-xl hover:ring-emerald-300 ${wide ? "w-full" : "w-[11.75rem] shrink-0 snap-start lg:w-auto"}`}>
+    <article style={{ "--i": i }} className={`${i < 6 ? "nb-rise " : ""}nb-card group flex flex-col p-2 ${wide ? "w-full" : "w-[11.75rem] shrink-0 snap-start lg:w-auto"}`}>
       <button type="button" onClick={() => openProduct(full, s)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
-        <div className="relative rounded-xl ring-1 ring-stone-100">
+        <div className="nb-photo relative ring-1 ring-stone-100">
           <OffBadge percent={d.percent} />
-          <Photo d={d} eager={eager} first={eager && i === 0} fill zoom pad="p-1" className="aspect-[4/5] rounded-xl" />
+          <Photo d={d} eager={eager} first={eager && i === 0} fill zoom pad="p-1" className="nb-photo aspect-[4/5]" />
           {isNew(d.addedAt) && <span suppressHydrationWarning className="absolute right-1.5 bottom-1.5 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-black text-white">{t.newBadge}</span>}
         </div>
         <div className="mt-1.5">
           <TimeChip d={d} />
-          <p className="mt-1 line-clamp-2 min-h-[2.35rem] text-sm leading-snug font-semibold">{d.name}</p>
+          <p className="nb-t-body mt-1 line-clamp-2 min-h-[2.55rem] font-semibold">{d.name}</p>
           {s && (
-            <p className="truncate text-[11px] text-stone-500">
+            <p className="nb-t-meta truncate">
               {s.name}
               {s.distanceKm != null ? ` · ${fmtKmT(t, s.distanceKm)}` : ""}
             </p>
@@ -185,10 +192,10 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
 export function SavedRow({ d }) {
   const { t } = useNb();
   return (
-    <div className="flex gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200">
+    <div className="nb-card flex gap-3 p-3">
       <button type="button" onClick={() => openProduct(d, d.shop)} className="relative w-28 shrink-0" aria-label={`${d.name}: ${t.seeFull}`}>
         <OffBadge percent={d.percent} />
-        <Photo d={d} className="aspect-square rounded-xl" />
+        <Photo d={d} className="nb-photo aspect-square" />
       </button>
       <div className="flex min-w-0 flex-1 flex-col">
         <button type="button" onClick={() => openProduct(d, d.shop)} className="min-w-0 text-left">

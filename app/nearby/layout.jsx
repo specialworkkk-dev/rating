@@ -1,4 +1,5 @@
 import { preconnect } from "react-dom";
+import NbNav from "@/components/NbNav";
 
 const DESC = "See which shops near you have products on discount today, with directions and a call button.";
 
@@ -31,5 +32,10 @@ function photoOrigin() {
 export default function NearbyLayout({ children }) {
   const origin = photoOrigin();
   if (origin) preconnect(origin);
-  return <div className="min-h-dvh bg-stone-50">{children}</div>;
+  return (
+    <div className="min-h-dvh bg-stone-50">
+      <NbNav />
+      {children}
+    </div>
+  );
 }

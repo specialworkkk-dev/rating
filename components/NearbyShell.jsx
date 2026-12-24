@@ -1,6 +1,7 @@
 import Link from "next/link";
 import NearbyInstall, { InstallChip } from "@/components/NearbyInstall";
 import NbToast from "@/components/NbToast";
+import PullToRefresh from "@/components/PullToRefresh";
 import NearbyRegister from "@/components/NearbyRegister";
 import { NbLangProvider, NbLangSwitch } from "@/components/NbLang";
 import ProductSheet from "@/components/ProductSheet";
@@ -18,9 +19,10 @@ export default function NearbyShell({ lang, children }) {
       <NearbyRegister />
       <NearbyInstall />
       <ProductSheet />
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-emerald-950 text-white shadow-md">
+      <PullToRefresh />
+      <header style={{ viewTransitionName: "nb-header" }} className="sticky top-0 z-30 border-b border-white/10 bg-emerald-950 text-white shadow-md">
         <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5 lg:max-w-6xl lg:px-6">
-          <Link href="/nearby" className="flex min-w-0 items-center gap-2.5 text-lg font-black tracking-tight">
+          <Link href="/nearby" data-nav="back" className="flex min-w-0 items-center gap-2.5 text-lg font-black tracking-tight">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-lg shadow-md ring-1 ring-amber-200/60" aria-hidden="true">🏷️</span>
             <span className="min-w-0 leading-none">
               Nearby Deals

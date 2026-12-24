@@ -9,6 +9,7 @@ import { mapsUrl, react, tap, telHref } from "@/components/nearbyTap";
 import { categoryById } from "@/lib/dealsCore";
 import { fillNb, fmtKmT, nbLocale } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
+import { beginNav } from "@/components/NbNav";
 
 const endFmts = {};
 const endFmt = (lang) => (endFmts[lang] ||= new Intl.DateTimeFormat(nbLocale(lang), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }));
@@ -50,6 +51,7 @@ export default function ProductSheet() {
   const [open, setOpen] = useState(null); // { deal, shop }
   const closeBtn = useRef(null);
   const dialog = useRef(null);
+  const overlay = useRef(null);
   const pushed = useRef(false);
   const router = useRouter();
   const path = usePathname();
@@ -61,19 +63,23 @@ export default function ProductSheet() {
   }, [path]);
 
   // To the shop page: step back out of the sheet's history entry first, so "back" from the shop page is one tap.
+  const toShop = (url) => {
+    beginNav("forward");
+    router.push(url);
+  };
   const goShop = (e, url) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return; // "open in a new tab" keeps working
     e.preventDefault();
     if (url === path) return close(); // already on that shop's page: just close the sheet
     if (!pushed.current || !window.history.state?.nbSheet) {
       pushed.current = false;
-      return router.push(url);
+      return toShop(url);
     }
     let timer;
     const once = () => {
       clearTimeout(timer);
       window.removeEventListener("popstate", once);
-      router.push(url);
+      toShop(url);
     };
     window.addEventListener("popstate", once);
     timer = setTimeout(() => window.removeEventListener("popstate", once), 400); // no pop came: don't leave a trap for a later Back
@@ -147,6 +153,76 @@ export default function ProductSheet() {
     };
   }, [open, close]);
 
+  // Swipe down to close, like a phone's own sheets: from the top of the sheet (or from its grab bar), the sheet follows the
+  // finger; let go past about a third of the way, or flick it, and it closes; otherwise it springs back.
+  const isOpen = Boolean(open);
+  useEffect(() => {
+    const box = dialog.current;
+    const back = overlay.current;
+    if (!isOpen || !box || !back) return;
+    let y0 = null;
+    let atTop = false;
+    let fromBar = false;
+    let t0 = 0;
+    let dy = 0;
+    let drag = false;
+    const shade = (k) => (back.style.backgroundColor = `rgba(28, 25, 23, ${(0.6 * (1 - k)).toFixed(3)})`);
+    const settle = (ms) => (box.style.transition = `transform ${ms}ms cubic-bezier(0.2, 0.9, 0.2, 1)`);
+    const start = (e) => {
+      if (e.touches.length !== 1) return (y0 = null);
+      y0 = e.touches[0].clientY;
+      t0 = performance.now();
+      atTop = box.scrollTop <= 0;
+      fromBar = Boolean(e.target.closest?.("[data-sheet-bar]"));
+      dy = 0;
+      drag = false;
+    };
+    const move = (e) => {
+      if (y0 == null) return;
+      dy = e.touches[0].clientY - y0;
+      if (!drag) {
+        if (dy < 10 || !(atTop || fromBar) || (!fromBar && box.scrollTop > 0)) return;
+        drag = true;
+        box.style.animation = "none"; // the opening animation would otherwise keep holding the sheet in place
+        box.style.transition = "none";
+      }
+      if (e.cancelable) e.preventDefault();
+      const k = Math.max(0, dy - 10);
+      box.style.transform = `translateY(${k}px)`;
+      shade(Math.min(1, k / (box.offsetHeight || 600)));
+    };
+    const end = () => {
+      if (y0 == null || !drag) return (y0 = null);
+      y0 = null;
+      const k = Math.max(0, dy - 10);
+      const fast = k / Math.max(1, performance.now() - t0) > 0.6; // a flick
+      if (k > 110 || (k > 40 && fast)) {
+        settle(200);
+        box.style.transform = "translateY(100%)";
+        shade(1);
+        setTimeout(close, 190);
+      } else {
+        settle(250);
+        box.style.transform = "";
+        shade(0);
+        setTimeout(() => {
+          box.style.transition = "";
+          back.style.backgroundColor = "";
+        }, 260);
+      }
+    };
+    box.addEventListener("touchstart", start, { passive: true });
+    box.addEventListener("touchmove", move, { passive: false });
+    box.addEventListener("touchend", end, { passive: true });
+    box.addEventListener("touchcancel", end, { passive: true });
+    return () => {
+      box.removeEventListener("touchstart", start);
+      box.removeEventListener("touchmove", move);
+      box.removeEventListener("touchend", end);
+      box.removeEventListener("touchcancel", end);
+    };
+  }, [isOpen, close]);
+
   if (!open) return null;
   const { deal: d, shop: s } = open;
   const cat = d.category ? categoryById(d.category) : null;
@@ -154,9 +230,9 @@ export default function ProductSheet() {
   const canGo = Number.isFinite(s.lat) && Number.isFinite(s.lng);
 
   return (
-    <div className="nb-fade fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && close()}>
+    <div ref={overlay} className="nb-fade fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && close()}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-label={d.name} className="nb-sheet relative max-h-[94dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 shadow-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
-        <div className="sticky top-0 z-20 flex items-center justify-between px-4 pt-3 pb-1">
+        <div data-sheet-bar className="sticky top-0 z-20 flex items-center justify-between px-4 pt-3 pb-1">
           <span className="mx-auto absolute left-1/2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-stone-300" aria-hidden="true" />
           <button ref={closeBtn} type="button" onClick={close} aria-label={t.close} className="nb-hit grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
           <div className="flex gap-2">

@@ -5,6 +5,7 @@ import OwnerProductCard from "@/components/OwnerProductCard";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
 import { DEAL_CATEGORIES, istToday, workOutPrices } from "@/lib/dealsCore";
+import { fmtWeekday } from "@/lib/dealsHours";
 import { withPhotoImage } from "@/lib/readPhoto";
 
 class PhotoReadError extends Error {}
@@ -76,7 +77,7 @@ function Msg({ m }) {
 }
 
 /** Location setup, "x of N used", the add-a-product form and the list. */
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, initialPhone = null, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -104,6 +105,10 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [savedPhone, setSavedPhone] = useState(initialPhone || "");
   const [savingPhone, setSavingPhone] = useState(false);
   const [phoneMsg, setPhoneMsg] = useState(null);
+  const [hours, setHours] = useState(initialHours); // opening hours (optional): { open, close, closedDay } as typed
+  const [savedHours, setSavedHours] = useState(initialHours);
+  const [savingHours, setSavingHours] = useState(false);
+  const [hoursMsg, setHoursMsg] = useState(null);
   const [front, setFront] = useState(initialShopPhoto); // photo of the shop front (url)
   const [frontBusy, setFrontBusy] = useState(false);
   const [frontMsg, setFrontMsg] = useState(null);
@@ -189,6 +194,27 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       setPhoneMsg({ type: "error", text: failText(err) });
     } finally {
       setSavingPhone(false);
+    }
+  }
+
+  async function saveHours(e, clear = false) {
+    e?.preventDefault();
+    const body = clear ? { open: "", close: "", closedDay: "" } : hours;
+    if (!clear && (!hours.open || !hours.close) && (hours.open || hours.close || hours.closedDay !== "")) return setHoursMsg({ type: "error", text: w.dlHoursBoth });
+    setSavingHours(true);
+    setHoursMsg(null);
+    try {
+      const res = await api("/api/dashboard/deals/hours", { method: "PUT", headers: jsonH, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      const next = json.hours ? { open: json.hours.open, close: json.hours.close, closedDay: json.hours.closedDay == null ? "" : json.hours.closedDay } : { open: "", close: "", closedDay: "" };
+      setHours(next);
+      setSavedHours(next);
+      setHoursMsg({ type: "ok", text: json.hours ? w.dlHoursSaved : w.dlHoursCleared });
+    } catch (err) {
+      setHoursMsg({ type: "error", text: failText(err) });
+    } finally {
+      setSavingHours(false);
     }
   }
 
@@ -386,6 +412,36 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           <Msg m={phoneMsg} />
         </section>
       )}
+
+      <section className={`${card} space-y-3`} data-testid="shop-hours">
+        <h2 className="text-lg font-bold">{w.dlHoursTitle}</h2>
+        <form onSubmit={saveHours} className="space-y-3">
+          <p className="text-sm text-muted">{w.dlHoursHint}</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block text-sm font-medium text-stone-700">{w.dlHoursOpen}
+              <input type="time" className={`${inputClass} mt-1`} value={hours.open} onChange={(e) => setHours((h) => ({ ...h, open: e.target.value }))} data-testid="hours-open" />
+            </label>
+            <label className="block text-sm font-medium text-stone-700">{w.dlHoursClose}
+              <input type="time" className={`${inputClass} mt-1`} value={hours.close} onChange={(e) => setHours((h) => ({ ...h, close: e.target.value }))} data-testid="hours-close" />
+            </label>
+            <label className="block text-sm font-medium text-stone-700">{w.dlHoursClosedDay}
+              <select className={`${inputClass} mt-1`} value={hours.closedDay} onChange={(e) => setHours((h) => ({ ...h, closedDay: e.target.value }))} data-testid="hours-day">
+                <option value="">{w.dlHoursNoDay}</option>
+                {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{fmtWeekday(d, lang, true)}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button disabled={savingHours || JSON.stringify(hours) === JSON.stringify(savedHours)} className={btnPrimary} data-testid="hours-save">
+              {savingHours ? w.dlSaving : w.dlHoursSave}
+            </button>
+            {(savedHours.open || savedHours.close) && (
+              <button type="button" disabled={savingHours} onClick={() => saveHours(null, true)} className={btnSecondary}>{w.dlHoursClear}</button>
+            )}
+          </div>
+        </form>
+        <Msg m={hoursMsg} />
+      </section>
 
       <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">

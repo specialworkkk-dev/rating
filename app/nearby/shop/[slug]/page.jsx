@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import NearbyShopActions from "@/components/NearbyShopActions";
 import { DealTile } from "@/components/NearbyDeal";
+import NearbyHours from "@/components/NearbyHours";
 import ShopFront from "@/components/ShopFront";
 import { getShopDeals } from "@/lib/deals";
 import { googleDirectionsUrl } from "@/lib/dealsCore";
@@ -45,6 +46,7 @@ export default async function NearbyShopPage({ params }) {
     ...(s.photoUrl || s.logoUrl ? { image: s.photoUrl || s.logoUrl } : {}),
     ...(s.phone ? { telephone: s.phone } : {}),
     address: { "@type": "PostalAddress", ...(s.address ? { streetAddress: s.address } : {}), addressLocality: s.area, addressCountry: "IN" },
+    ...(s.hours ? { openingHoursSpecification: [{ "@type": "OpeningHoursSpecification", dayOfWeek: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].filter((_, i) => i !== s.hours.x), opens: s.hours.o, closes: s.hours.c }] } : {}),
     ...(Number.isFinite(s.lat) && Number.isFinite(s.lng) ? { geo: { "@type": "GeoCoordinates", latitude: s.lat, longitude: s.lng } } : {}),
   };
   return (
@@ -54,7 +56,7 @@ export default async function NearbyShopPage({ params }) {
       <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-4 pt-4 pb-5 text-white shadow-lg lg:mx-0 lg:mt-3 lg:rounded-[2rem] lg:px-10 lg:py-8">
         <span className="pointer-events-none absolute -top-20 -right-12 size-64 rounded-full bg-amber-400/25 blur-3xl" aria-hidden="true" />
         <span className="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1px)", backgroundSize: "18px 18px" }} />
-        <Link href="/nearby" className="relative inline-block rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 hover:bg-white/25">{t.allShopsBack}</Link>
+        <Link href="/nearby" data-nav="back" className="relative inline-block rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 hover:bg-white/25">{t.allShopsBack}</Link>
         <div className="relative mt-4 flex items-center gap-4">
           {s.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -65,6 +67,7 @@ export default async function NearbyShopPage({ params }) {
           <div className="min-w-0">
             <h1 className="text-2xl leading-tight font-black tracking-tight lg:text-4xl">{s.name}</h1>
             <p className="text-sm font-medium text-emerald-100 lg:text-base">📍 {s.area}</p>
+            <NearbyHours hours={s.hours} tone="dark" className="mt-1" />
           </div>
         </div>
         {s.address && <p className="relative mt-2 text-sm text-emerald-50/90">{s.address}</p>}

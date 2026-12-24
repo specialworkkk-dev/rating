@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAT_TINT, DealTile, SavedRow } from "@/components/NearbyDeal";
+import CountText from "@/components/CountText";
+import { HomeSkeleton, SavedSkeleton } from "@/components/NbSkeleton";
 import NearbyAds from "@/components/NearbyAds";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
@@ -27,8 +29,8 @@ function Strip({ title, sub, children, onMore, first = false }) {
     <section aria-label={title} className={`space-y-2.5 ${first ? "" : "[contain-intrinsic-size:auto_400px] [content-visibility:auto]"}`}>
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-[19px] leading-tight font-extrabold tracking-tight lg:text-2xl">{title}</h2>
-          {sub && <p className="text-xs text-stone-500 lg:text-sm">{sub}</p>}
+          <h2 className="nb-t-title">{title}</h2>
+          {sub && <p className="nb-t-meta lg:text-sm">{sub}</p>}
         </div>
         {onMore && (
           <button type="button" onClick={onMore} className="nb-hit shrink-0 rounded-full bg-emerald-50 px-3.5 py-1.5 text-sm font-extrabold text-emerald-800 ring-1 ring-emerald-200 transition hover:bg-emerald-100 active:opacity-70">
@@ -41,12 +43,12 @@ function Strip({ title, sub, children, onMore, first = false }) {
   );
 }
 
-function Highlight({ emoji, title, sub, tone, onClick, i = 0 }) {
+function Highlight({ emoji, title, sub, tone, onClick, i = 0, fromZero = false }) {
   return (
-    <button type="button" onClick={onClick} className={`nb-shine relative w-40 shrink-0 snap-start overflow-hidden rounded-2xl p-3.5 text-left text-white shadow-md ring-1 ring-white/20 transition hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.97] lg:w-auto lg:p-5 ${tone}`}>
+    <button type="button" onClick={onClick} className={`nb-shine relative w-40 shrink-0 snap-start overflow-hidden rounded-[var(--nb-r-card)] p-3.5 text-left text-white shadow-[var(--nb-sh-2)] ring-1 ring-white/20 transition hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.97] lg:w-auto lg:p-5 ${tone}`}>
       <span className="nb-float absolute -top-3 -right-2 text-6xl opacity-30" aria-hidden="true" style={{ "--d": `${-i * 0.8}s` }}>{emoji}</span>
       <span className="grid size-10 place-items-center rounded-xl bg-white/20 text-2xl" aria-hidden="true">{emoji}</span>
-      <span className="mt-2 block text-base leading-tight font-extrabold lg:text-xl">{title}</span>
+      <span className="mt-2 block text-base leading-tight font-extrabold lg:text-xl"><CountText text={title} fromZero={fromZero} /></span>
       <span className="flex items-center justify-between text-xs opacity-90 lg:text-sm">{sub}<span aria-hidden="true" className="text-base font-black">→</span></span>
     </button>
   );
@@ -63,7 +65,7 @@ function NavIcon({ name }) {
   return <svg viewBox="0 0 24 24" className="size-6 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p}</svg>;
 }
 
-const chip = (on) => `shrink-0 min-h-10 rounded-full px-4 py-2 text-sm font-bold ring-1 transition active:scale-95 ${on ? "bg-emerald-800 text-white ring-emerald-800 shadow-md" : "bg-white text-stone-700 ring-stone-300 hover:bg-stone-50 hover:ring-emerald-500"}`;
+const chip = (on) => `nb-pill shrink-0 min-h-10 px-4 py-2 ring-1 transition active:scale-95 ${on ? "bg-emerald-800 text-white ring-emerald-800 shadow-md" : "bg-white text-stone-700 ring-stone-300 hover:bg-stone-50 hover:ring-emerald-500"}`;
 
 /**
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
@@ -97,6 +99,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
   const searchRef = useRef(null);
   const listRef = useRef(null);
   const loadedAt = useRef(generatedAt);
+  const late = useRef(!seed); // no list came with the page: the numbers appear after it opens, so they count up from zero
   const reqId = useRef(0); // only the newest request may fill the screen, so a slow older one can't overwrite it
 
   async function load() {
@@ -161,7 +164,17 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
       if (areaRef.current.ck) loadArea(areaRef.current.ck, areaRef.current.n, true);
     };
     document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
+    // Pull down to refresh (installed app): fetch the list again, and the customer's square if one is known.
+    const refresh = (e) => {
+      e.detail.handled = true;
+      loadedAt.current = Date.now();
+      e.detail.promise = Promise.all([load(), areaRef.current.ck ? loadArea(areaRef.current.ck, areaRef.current.n, true) : null]);
+    };
+    window.addEventListener("nb-refresh", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("nb-refresh", refresh);
+    };
   }, []);
 
   // Which shops are on screen: the search results from the server, else the shops around the customer, else the city-wide list.
@@ -382,8 +395,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
             <div className="-mt-8 scale-[2.1]"><NearbyHero3D percent={strips?.bestPercent || null} /></div>
             {source && allDeals.length > 0 && (
               <div className="absolute inset-x-0 bottom-0 flex justify-center gap-3">
-                <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏷️ {pl(t, "offersLive", allDeals.length)}</span>
-                <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏪 {pl(t, "shopsNear", withDistance.length)}</span>
+                <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏷️ <CountText text={pl(t, "offersLive", allDeals.length)} fromZero={late.current} /></span>
+                <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏪 <CountText text={pl(t, "shopsNear", withDistance.length)} fromZero={late.current} /></span>
               </div>
             )}
           </div>
@@ -401,9 +414,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
 
       {tab === "saved" ? (
         <section className="space-y-3" aria-label={t.savedAria}>
-          <h2 className="text-xl font-extrabold">{t.savedTitle}</h2>
+          <h2 className="nb-t-title">{t.savedTitle}</h2>
           {source === null ? (
-            failed ? null : <div className="h-28 animate-pulse rounded-2xl bg-stone-200/70" aria-hidden="true" />
+            failed ? null : <SavedSkeleton />
           ) : savedDeals.length === 0 ? (
             <div className="rounded-3xl bg-white px-5 py-10 text-center ring-1 ring-stone-200">
               <p className="text-5xl" aria-hidden="true">🤍</p>
@@ -420,28 +433,24 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
         </section>
       ) : source === null ? (
         failed ? null : (
-          <div className="space-y-5" aria-hidden="true">
-            <div className="flex gap-3 overflow-hidden">{[0, 1, 2].map((i) => <div key={i} className="h-24 w-40 shrink-0 animate-pulse rounded-2xl bg-stone-200/70" />)}</div>
-            <div className="grid grid-flow-col grid-rows-2 gap-3 overflow-hidden">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <div key={i} className="size-[4.6rem] animate-pulse rounded-2xl bg-stone-200/70" />)}</div>
-            <div className="flex gap-3 overflow-hidden">{[0, 1, 2].map((i) => <div key={i} className="h-60 w-[9.6rem] shrink-0 animate-pulse rounded-2xl bg-stone-200/70" />)}</div>
-          </div>
+          <HomeSkeleton />
         )
       ) : (
         <>
           {/* Offer highlights (only when nothing is being searched) */}
           {!filtering && strips && allDeals.length > 0 && (
             <div className={`-mx-4 -mt-1 flex snap-x gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:auto-cols-fr lg:grid-flow-col lg:gap-4 lg:overflow-visible lg:px-0 ${noScrollbar}`}>
-              {strips.bestPercent > 0 && <Highlight i={0} emoji="🔥" title={fillNb(t.upTo, { n: strips.bestPercent })} sub={t.biggestDisc} tone="bg-gradient-to-br from-rose-600 to-orange-500" onClick={pick("top")} />}
-              {strips.endingToday > 0 && <Highlight i={1} emoji="⏰" title={fillNb(t.endingTodayN, { n: strips.endingToday })} sub={t.grabNow} tone="bg-gradient-to-br from-amber-500 to-red-500" onClick={pick("ending")} />}
-              {strips.newToday > 0 && <Highlight i={2} emoji="🆕" title={fillNb(t.newN, { n: strips.newToday })} sub={t.justAdded} tone="bg-gradient-to-br from-emerald-600 to-teal-500" onClick={pick("newest")} />}
-              <Highlight i={3} emoji="🏪" title={pl(t, "shops", withDistance.length)} sub={loc ? t.nearYou : t.offersToday} tone="bg-gradient-to-br from-violet-600 to-indigo-500" onClick={toList} />
+              {strips.bestPercent > 0 && <Highlight fromZero={late.current} i={0} emoji="🔥" title={fillNb(t.upTo, { n: strips.bestPercent })} sub={t.biggestDisc} tone="bg-gradient-to-br from-rose-600 to-orange-500" onClick={pick("top")} />}
+              {strips.endingToday > 0 && <Highlight fromZero={late.current} i={1} emoji="⏰" title={fillNb(t.endingTodayN, { n: strips.endingToday })} sub={t.grabNow} tone="bg-gradient-to-br from-amber-500 to-red-500" onClick={pick("ending")} />}
+              {strips.newToday > 0 && <Highlight fromZero={late.current} i={2} emoji="🆕" title={fillNb(t.newN, { n: strips.newToday })} sub={t.justAdded} tone="bg-gradient-to-br from-emerald-600 to-teal-500" onClick={pick("newest")} />}
+              <Highlight fromZero={late.current} i={3} emoji="🏪" title={pl(t, "shops", withDistance.length)} sub={loc ? t.nearYou : t.offersToday} tone="bg-gradient-to-br from-violet-600 to-indigo-500" onClick={toList} />
             </div>
           )}
 
           {/* Shop by category: soft coloured tiles, daily essentials first */}
           {cats.length > 0 && (
             <section aria-label={t.shopByCat} className="space-y-2.5">
-              <h2 className="text-[19px] font-extrabold tracking-tight lg:text-2xl">{t.shopByCat}</h2>
+              <h2 className="nb-t-title">{t.shopByCat}</h2>
               <div className={`-mx-4 grid snap-x auto-cols-[4.9rem] grid-flow-col gap-x-2.5 gap-y-3 overflow-x-auto px-4 pb-1 ${cats.length > 5 ? "grid-rows-2" : "grid-rows-1"} py-1 lg:mx-0 lg:flex lg:flex-wrap lg:gap-x-5 lg:gap-y-4 lg:overflow-visible lg:px-0 ${noScrollbar}`} role="group">
                 {[{ id: "", emoji: "🛍️", label: t.all }, ...cats.map((c) => ({ id: c.id, emoji: categoryById(c.id)?.emoji || "🏷️", label: catName(categoryById(c.id), lang) || c.id }))].map((c, i) => (
                   <button key={c.id || "all"} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} style={{ "--i": i }} className="nb-rise group flex snap-start flex-col items-center gap-1 active:scale-95 lg:w-24">
@@ -484,7 +493,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
           {/* The shops */}
           <section ref={listRef} className="scroll-mt-4 space-y-3" aria-label={t.allShops}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 aria-live="polite" className="text-[19px] font-extrabold tracking-tight lg:text-2xl">{filtering ? pl(t, "productsInShops", productCount, { s: pl(t, "inShop", result.length) }) : t.allShops}</h2>
+              <h2 aria-live="polite" className="nb-t-title">{filtering ? pl(t, "productsInShops", productCount, { s: pl(t, "inShop", result.length) }) : t.allShops}</h2>
               {filtering && (
                 <button type="button" onClick={clearAll} className="nb-hit rounded-full bg-stone-200 px-3 py-1.5 text-xs font-bold text-stone-700">{t.clearFilters}</button>
               )}
@@ -536,7 +545,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
               <NavIcon name={b.k} />
               {b.label}
               {b.on && <span className="absolute top-0 h-[3px] w-9 rounded-full bg-emerald-600" />}
-              {b.badge > 0 && <span className="absolute top-1 right-[28%] grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white">{b.badge}</span>}
+              {b.badge > 0 && <span key={b.badge} className="nb-bump absolute top-1 right-[28%] grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white">{b.badge}</span>}
             </button>
           ))}
         </div>

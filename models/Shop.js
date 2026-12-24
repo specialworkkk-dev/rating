@@ -60,6 +60,7 @@ const ShopSchema = new mongoose.Schema(
     dealsFee: { type: Number, min: 1, max: 1_000_000 },
     dealsDue: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     dealsPhoto: { type: String, maxlength: 400 }, // photo of the shop front (so customers know which shop to enter); set by the owner
+    dealsHours: { open: String, close: String, closedDay: Number }, // optional opening hours ("HH:MM", India time) shown in the Nearby Deals app; closedDay 0 = Sunday
     dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 } },
     // Admin switch: this shop's rating QR is signed (lib/shopQr.js): only ratings that start from the printed QR count
     // toward the RBT burn. For shops without a Google listing a lower daily burn limit applies. Off unless the admin turns it on.
