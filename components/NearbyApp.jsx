@@ -8,6 +8,7 @@ import { useNb } from "@/components/NbLang";
 import { scrollBehavior } from "@/components/nearbyTap";
 import { ShopCard } from "@/components/NearbyParts";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
+import { AREA_SIZES, cellKey, cellOf, searchable } from "@/lib/dealsArea";
 import { categoryById, distanceKm } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
@@ -77,6 +78,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
     return live && live.length ? live : null;
   }, [initialShops, generatedAt]);
   const [shops, setShops] = useState(seed); // null until the answer arrives (already filled when the page came with the list)
+  const [area, setArea] = useState(null); // the shops around the customer's square: { key, n, shops } (replaces the city-wide list once known)
+  const [found, setFound] = useState(null); // a search over every shop, from the server: { key, shops }
+  const [moreBusy, setMoreBusy] = useState(false);
   const [ads, setAds] = useState(initialAds || []); // paid banners (none unless the admin runs a campaign)
   const [failed, setFailed] = useState(false);
   const [loc, setLoc] = useState(null); // { lat, lng }
@@ -150,17 +154,72 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
       else if (s) localStorage.removeItem(KEY);
     } catch {}
     if (new URLSearchParams(location.search).get("tab") === "saved") setTab("saved");
-    const back = () => document.visibilityState === "visible" && Date.now() - loadedAt.current > STALE_MS && load();
+    const back = () => {
+      if (document.visibilityState !== "visible" || Date.now() - loadedAt.current <= STALE_MS) return;
+      loadedAt.current = Date.now();
+      load();
+      if (areaRef.current.ck) loadArea(areaRef.current.ck, areaRef.current.n, true);
+    };
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
 
+  // Which shops are on screen: the search results from the server, else the shops around the customer, else the city-wide list.
+  const ck = loc ? (() => { const c = cellOf(loc.lat, loc.lng); return c ? cellKey(c) : ""; })() : "";
+  const searchKey = searchable(q) || category ? `${searchable(q) ? q.trim().toLowerCase() : ""}|${category}|${ck}` : "";
+  const areaNow = area && area.key === ck ? area : null;
+  const base = areaNow ? areaNow.shops : shops;
+  const source = searchKey && found && found.key === searchKey ? found.shops : base;
+  const areaRef = useRef({ ck: "", n: AREA_SIZES[0] });
+  areaRef.current = { ck, n: areaNow ? areaNow.n : AREA_SIZES[0] };
+
+  // The customer's square is known: fetch the shops around it (one shared, cached copy per square). Empty (no shops anywhere near) keeps the city-wide list.
+  async function loadArea(key, n, quiet = false) {
+    try {
+      if (!quiet) setMoreBusy(n > AREA_SIZES[0]);
+      const json = await fetch(`/api/nearby?c=${key}${n > AREA_SIZES[0] ? `&n=${n}` : ""}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
+      if (areaRef.current.ck !== key) return; // the customer moved on
+      if (Array.isArray(json.ads)) setAds(json.ads);
+      setArea(Array.isArray(json.shops) && json.shops.length ? { key, n, shops: json.shops } : null);
+    } catch {
+      // keep what is on screen
+    } finally {
+      setMoreBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (!ck) return setArea(null);
+    loadArea(ck, AREA_SIZES[0], true);
+  }, [ck]);
+
+  // A search or product type: ask the server, which looks through every shop (the phone's own list is only the shops around). Typing waits a moment.
+  useEffect(() => {
+    if (!searchKey) return setFound(null);
+    const ctl = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const qs = new URLSearchParams();
+        if (searchable(q)) qs.set("q", q.trim());
+        if (category) qs.set("cat", category);
+        if (ck) qs.set("c", ck);
+        const json = await fetch(`/api/nearby?${qs}`, { signal: ctl.signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
+        if (Array.isArray(json.shops)) setFound({ key: searchKey, shops: json.shops });
+      } catch {
+        // the phone's own list still answers (below)
+      }
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [searchKey]);
+
   const limited = within && Boolean(loc); // the 10 km limit only means something once the phone's position is known
   const withDistance = useMemo(() => {
-    if (!shops) return null;
-    const all = shops.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null }));
+    if (!source) return null;
+    const all = source.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null }));
     return limited ? withinKm(all, WITHIN_KM) : all;
-  }, [shops, loc, limited]);
+  }, [source, loc, limited]);
   const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec"; // "rec" = daily essentials first, then nearer, then the bigger discount
   const filtering = Boolean(q.trim() || category || under != null);
   const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q, category, under }), sort) : null), [withDistance, q, category, under, sort]);
@@ -321,7 +380,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
           </div>
           <div className="relative hidden h-80 place-items-center lg:grid" aria-hidden="true">
             <div className="-mt-8 scale-[2.1]"><NearbyHero3D percent={strips?.bestPercent || null} /></div>
-            {shops && allDeals.length > 0 && (
+            {source && allDeals.length > 0 && (
               <div className="absolute inset-x-0 bottom-0 flex justify-center gap-3">
                 <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏷️ {pl(t, "offersLive", allDeals.length)}</span>
                 <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏪 {pl(t, "shopsNear", withDistance.length)}</span>
@@ -333,7 +392,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
 
       {tab === "home" && !filtering && <NearbyAds ads={ads} generatedAt={generatedAt} loc={loc} />}
 
-      {failed && shops === null && (
+      {failed && source === null && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
           <span>{t.loadFail}</span>
           <button type="button" onClick={load} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white">{t.tryAgain}</button>
@@ -343,7 +402,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
       {tab === "saved" ? (
         <section className="space-y-3" aria-label={t.savedAria}>
           <h2 className="text-xl font-extrabold">{t.savedTitle}</h2>
-          {shops === null ? (
+          {source === null ? (
             failed ? null : <div className="h-28 animate-pulse rounded-2xl bg-stone-200/70" aria-hidden="true" />
           ) : savedDeals.length === 0 ? (
             <div className="rounded-3xl bg-white px-5 py-10 text-center ring-1 ring-stone-200">
@@ -359,7 +418,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
             </>
           )}
         </section>
-      ) : shops === null ? (
+      ) : source === null ? (
         failed ? null : (
           <div className="space-y-5" aria-hidden="true">
             <div className="flex gap-3 overflow-hidden">{[0, 1, 2].map((i) => <div key={i} className="h-24 w-40 shrink-0 animate-pulse rounded-2xl bg-stone-200/70" />)}</div>
@@ -453,6 +512,11 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
                     <button type="button" onClick={() => setShown((n) => n + PAGE)} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-stone-700 ring-1 ring-stone-300">{fillNb(t.showMore, { n: total - shown })}</button>
                   </div>
                 )}
+                {shown >= total && areaNow && !searchKey && areaNow.shops.length >= areaNow.n && areaNow.n < AREA_SIZES[AREA_SIZES.length - 1] && (
+                  <div className="flex justify-center py-3">
+                    <button type="button" disabled={moreBusy} onClick={() => loadArea(ck, AREA_SIZES[AREA_SIZES.length - 1])} className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm active:scale-95 disabled:opacity-60" data-testid="more-shops">{moreBusy ? t.loadingMore : t.moreShops}</button>
+                  </div>
+                )}
               </>
             )}
           </section>
@@ -465,7 +529,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
           {[
             { k: "home", label: t.navHome, on: tab === "home", act: () => go("home") },
             { k: "search", label: t.navSearch, on: false, act: () => { setTab("home"); window.scrollTo({ top: 0, behavior: scrollBehavior() }); setTimeout(() => searchRef.current?.focus(), 250); } },
-            { k: "saved", label: t.navSaved, on: tab === "saved", act: () => go("saved"), badge: shops ? savedDeals.length : saved.ids.length },
+            { k: "saved", label: t.navSaved, on: tab === "saved", act: () => go("saved"), badge: source ? savedDeals.length : saved.ids.length },
             { k: "share", label: t.navShare, on: false, act: () => shareOut({ title: "Nearby Deals", text: t.shareAppText, url: `${location.origin}/nearby`, copied: t.toastCopied }) },
           ].map((b) => (
             <button key={b.k} type="button" onClick={b.act} aria-current={b.on ? "page" : undefined} className={`relative flex flex-col items-center gap-0.5 py-2.5 active:bg-stone-100 ${b.on ? "text-emerald-700" : ""}`}>

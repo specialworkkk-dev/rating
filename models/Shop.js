@@ -96,6 +96,8 @@ const ShopSchema = new mongoose.Schema(
 );
 
 // A wallet can discount only one shop; shops without a wallet are not indexed.
+// The customer app asks for the shops inside a box around a position: these let the database find them without reading every shop.
+ShopSchema.index({ "dealsLocation.lat": 1, "dealsLocation.lng": 1 }, { partialFilterExpression: { dealsLimit: { $gt: 0 } } });
 ShopSchema.index({ tokenWallet: 1 }, { unique: true, partialFilterExpression: { tokenWallet: { $type: "string" } } });
 
 ShopSchema.pre("save", function () {

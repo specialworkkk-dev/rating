@@ -1,24 +1,53 @@
 import { getAdsCached } from "@/lib/ads";
-import { getNearby, getNearbyCached } from "@/lib/deals";
+import { getAreaCached, getNearbyCached, getNearbySearch } from "@/lib/deals";
+import { AREA_SIZES, cellOf, parseCell, searchable } from "@/lib/dealsArea";
+import { DEAL_CATEGORY_IDS } from "@/lib/dealsCore";
 import { bad } from "@/lib/http";
 import { memLimit } from "@/lib/memLimit";
 import { getClientIp, hashIp, ipGroup, MINUTE, tooMany } from "@/lib/rateLimit";
 
+const CACHE = { "Cache-Control": "public, max-age=20, s-maxage=30, stale-while-revalidate=30" };
+
 /**
- * Shops with discounted products. The app calls it with no position, so one shared answer serves everyone
- * and the customer's position stays on their phone. (lat, lng and q are still accepted for other callers.)
+ * Shops with discounted products. Three kinds of answer, all without the customer's exact position:
+ *  - no parameters: the city-wide best list (one shared copy for everyone);
+ *  - ?c=<square>[&n=150|400]: the shops around one ~5 km square, nearest first (one shared copy per square);
+ *  - ?q=words and/or ?cat=<type> [&c=<square>]: a search over every shop (about 100 results, nearest first with a square).
+ * (?lat=&lng= is still accepted and is turned into its square straight away, so an exact position is never used or kept.)
  */
 export async function GET(req) {
-  // The answer is shared and cached, so the guard is in memory (no database write per app open).
-  const rl = memLimit(`nearby:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 90, windowMs: MINUTE });
-  if (!rl.ok) return tooMany(rl.retryAfter);
+  const ip = hashIp(ipGroup(getClientIp(req)));
   const sp = new URL(req.url).searchParams;
-  const has = sp.get("lat") != null && sp.get("lng") != null && sp.get("lat") !== "" && sp.get("lng") !== "";
-  const lat = has ? Number(sp.get("lat")) : null;
-  const lng = has ? Number(sp.get("lng")) : null;
-  if (has && (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)) return bad("That position isn’t valid");
   const q = (sp.get("q") || "").slice(0, 60);
-  const plain = !has && !q;
-  const [shops, ads] = await Promise.all([plain ? getNearbyCached() : getNearby({ lat, lng, q }), plain ? getAdsCached() : []]);
-  return Response.json({ shops, ads }, { headers: { "Cache-Control": "public, max-age=20, s-maxage=30, stale-while-revalidate=30" } });
+  const cat = sp.get("cat") || "";
+  const hasLat = sp.get("lat") != null && sp.get("lat") !== "";
+  const hasLng = sp.get("lng") != null && sp.get("lng") !== "";
+
+  let cell = null;
+  if (sp.get("c")) {
+    cell = parseCell(sp.get("c"));
+    if (!cell) return bad("That area isn’t valid");
+  } else if (hasLat || hasLng) {
+    cell = cellOf(Number(sp.get("lat")), Number(sp.get("lng")));
+    if (!hasLat || !hasLng || !cell) return bad("That position isn’t valid");
+  }
+  if (cat && !DEAL_CATEGORY_IDS.includes(cat)) return bad("Unknown product type");
+
+  const searching = (q && searchable(q)) || cat;
+  // Shared, cached answers are guarded in memory (no database write per app open); a search asks the database, so it is guarded tighter.
+  const rl = memLimit(`nearby${searching ? "s" : cell ? "a" : ""}:${ip}`, { limit: searching ? 40 : cell ? 60 : 90, windowMs: MINUTE });
+  if (!rl.ok) return tooMany(rl.retryAfter);
+
+  if (searching) {
+    const [shops, ads] = await Promise.all([getNearbySearch({ q: searchable(q) ? q : "", category: cat, cell }), getAdsCached()]);
+    return Response.json({ shops, ads, mode: "search" }, { headers: { "Cache-Control": "private, max-age=15" } });
+  }
+  if (q) return Response.json({ shops: [], ads: await getAdsCached(), mode: "search" }); // one letter is too short to search
+  if (cell) {
+    const n = Number(sp.get("n"));
+    const [shops, ads] = await Promise.all([getAreaCached(cell, AREA_SIZES.includes(n) ? n : AREA_SIZES[0]), getAdsCached()]);
+    return Response.json({ shops, ads, mode: "area" }, { headers: CACHE });
+  }
+  const [shops, ads] = await Promise.all([getNearbyCached(), getAdsCached()]);
+  return Response.json({ shops, ads, mode: "global" }, { headers: CACHE });
 }
