@@ -80,12 +80,13 @@ function Preview({ src, alt }) {
   );
 }
 
-function Editor({ start, uploads, onSaved, onCancel }) {
+function Editor({ start, uploads, places, onSaved, onCancel }) {
   const [f, setF] = useState(start.form);
   const [busy, setBusy] = useState(false);
   const [up, setUp] = useState(null); // the slot being uploaded
   const [err, setErr] = useState("");
   const [lang, setLang] = useState("image");
+  const [geo, setGeo] = useState("");
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   const kind = KINDS.find((k) => k.id === f.kind);
 
@@ -114,6 +115,25 @@ function Editor({ start, uploads, onSaved, onCancel }) {
     const m = v.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
     setF((x) => (m ? { ...x, lat: m[1], lng: m[2] } : { ...x, lat: v }));
   };
+
+  function pickPlace(id) {
+    const p = places.find((x) => x.id === id);
+    if (!p) return;
+    setF((x) => ({ ...x, lat: String(p.lat), lng: String(p.lng) }));
+    setGeo(`Centre set to ${p.name}${p.area ? ` (${p.area})` : ""}.`);
+  }
+  function useHere() {
+    if (!navigator.geolocation) return setGeo("This browser can’t share its location. Choose a shop instead.");
+    setGeo("Finding your location…");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setF((x) => ({ ...x, lat: String(Math.round(p.coords.latitude * 1e5) / 1e5), lng: String(Math.round(p.coords.longitude * 1e5) / 1e5) }));
+        setGeo("Centre set to where you are now.");
+      },
+      () => setGeo("Couldn’t get your location (allow it in the browser, or choose a shop instead)."),
+      { timeout: 12000, maximumAge: 60_000 }
+    );
+  }
 
   async function save(e) {
     e.preventDefault();
@@ -202,13 +222,33 @@ function Editor({ start, uploads, onSaved, onCancel }) {
         <legend className="text-sm font-semibold">Where <span className="font-normal text-stone-500">(optional)</span></legend>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.areaOn} onChange={set("areaOn")} className="size-4" data-testid="ad-area-on" />Show only to customers who are near one place</label>
         {f.areaOn && (
-          <div className="space-y-2">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className={label}>Latitude<input className={`${smallInputClass} mt-1`} value={f.lat} onChange={onLat} inputMode="decimal" placeholder="23.0225" data-testid="ad-lat" /></label>
-              <label className={label}>Longitude<input className={`${smallInputClass} mt-1`} value={f.lng} onChange={set("lng")} inputMode="decimal" placeholder="72.5714" data-testid="ad-lng" /></label>
-              <label className={label}>Within (km)<input className={`${smallInputClass} mt-1`} value={f.km} onChange={set("km")} inputMode="decimal" placeholder="5" data-testid="ad-km" /></label>
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <label className={label}>Around which shop?
+                <select className={`${smallInputClass} mt-1`} value="" onChange={(e) => pickPlace(e.target.value)} data-testid="ad-place">
+                  <option value="">{places.length ? "Choose a shop…" : "No shop has a saved location yet"}</option>
+                  {places.map((p) => <option key={p.id} value={p.id}>{p.name}{p.area ? ` — ${p.area}` : ""}</option>)}
+                </select>
+              </label>
+              <div className="flex items-end"><button type="button" onClick={useHere} className={`${btnSecondary} w-full sm:w-auto`} data-testid="ad-here">📍 Use my location now</button></div>
             </div>
-            <p className="text-xs text-stone-500">In Google Maps, press and hold a place and copy the two numbers; paste both into Latitude. A customer who hasn’t shared their position will not see this banner.</p>
+            {geo && <p role="status" className="text-sm text-stone-600">{geo}</p>}
+            <div>
+              <p className={label}>How far around it?</p>
+              <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label="Distance">
+                {[2, 5, 10, 20].map((k) => <button key={k} type="button" onClick={() => setF((x) => ({ ...x, km: String(k) }))} aria-pressed={String(f.km) === String(k)} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 ${String(f.km) === String(k) ? "bg-ink text-white ring-ink" : "bg-white text-stone-700 ring-stone-300"}`} data-testid={`ad-km-${k}`}>{k} km</button>)}
+              </div>
+            </div>
+            {f.lat && f.lng ? <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900" data-testid="ad-area-summary">Shown to customers within <b>{f.km || "?"} km</b> of {f.lat}, {f.lng}.</p> : <p className="text-sm text-amber-800">Choose a shop or use your location to set the centre.</p>}
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-stone-700">Or type the place yourself <span className="font-normal text-stone-500">(the choices above fill these in; you can also change them)</span></p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className={label}>Latitude<input className={`${smallInputClass} mt-1`} value={f.lat} onChange={onLat} inputMode="decimal" placeholder="23.0225 (or paste both from Google Maps)" data-testid="ad-lat" /></label>
+                <label className={label}>Longitude<input className={`${smallInputClass} mt-1`} value={f.lng} onChange={set("lng")} inputMode="decimal" placeholder="72.5714" data-testid="ad-lng" /></label>
+                <label className={label}>Within (km)<input className={`${smallInputClass} mt-1`} value={f.km} onChange={set("km")} inputMode="decimal" placeholder="5" data-testid="ad-km" /></label>
+              </div>
+            </div>
+            <p className="text-xs text-stone-500">A customer who hasn’t shared their position will not see this banner.</p>
           </div>
         )}
       </fieldset>
@@ -267,7 +307,7 @@ function Report({ id }) {
 }
 
 /** The admin's Ads page: the master switch, every campaign with its figures, and the editor. */
-export default function AdminAds({ initial, initialOn, today, uploads }) {
+export default function AdminAds({ initial, initialOn, today, uploads, places = [] }) {
   const router = useRouter();
   const [ads, setAds] = useState(initial);
   const [on, setOn] = useState(initialOn);
@@ -311,7 +351,7 @@ export default function AdminAds({ initial, initialOn, today, uploads }) {
   const tot = ads.reduce((s, a) => ({ v: s.v + a.views, c: s.c + a.clicks }), { v: 0, c: 0 });
 
   if (edit) {
-    return <Editor start={edit} uploads={uploads} onCancel={() => setEdit(null)} onSaved={async (text) => { setEdit(null); await reload(); setMsg({ ok: true, text }); }} />;
+    return <Editor start={edit} uploads={uploads} places={places} onCancel={() => setEdit(null)} onSaved={async (text) => { setEdit(null); await reload(); setMsg({ ok: true, text }); }} />;
   }
 
   return (
