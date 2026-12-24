@@ -15,24 +15,55 @@ import Shop from "@/models/Shop";
 export const metadata = { title: "Deals · Admin · Review Booster" };
 export const dynamic = "force-dynamic";
 
-export default async function AdminDealsPage() {
+const PER = 25;
+const escapeRx = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const tot = (t) => (t ? t.open + t.directions + t.call : 0);
+
+/**
+ * The shops table, one page at a time (25 shops), so it stays quick with thousands of shops. The search, "only shops that are on",
+ * the sort and the period all work over EVERY shop; only the shops on the chosen page are read in full.
+ */
+export default async function AdminDealsPage({ searchParams }) {
   const me = await requirePagePerm("deals");
   await connectDB();
   const now = new Date();
-  const [shops, live, t7, t30, tAll, accessDocs, shared, reacts] = await Promise.all([
-    // (the last of these, `reacts`, is the likes / shares / clicks of each shop's products)
-    Shop.find().select("name slug status trialEndsAt paidUntil googlePlaceId qrSigned dealsLimit dealsMaxDays dealsPrice dealsLocation.area dealsLocation.lat dealsLocation.lng dealsLocation.address").sort({ name: 1 }).limit(1000).lean(),
-    Deal.find({ endsAt: { $gte: now } }).sort({ createdAt: -1 }).limit(2000).lean(),
+  const sp = await searchParams;
+  const range = ["7", "30", "all"].includes(sp.range) ? sp.range : "30";
+  const sort = ["taps", "products", "name"].includes(sp.sort) ? sp.sort : "taps";
+  const onlyOn = sp.on === "1";
+  const q = String(sp.q || "").trim().slice(0, 60);
+  const rx = q ? new RegExp(escapeRx(q), "i") : null;
+  const filter = { ...(onlyOn ? { dealsLimit: { $gt: 0 } } : {}), ...(rx ? { $or: [{ name: rx }, { slug: rx }, { "dealsLocation.area": rx }] } : {}) };
+
+  const [index, t7, t30, tAll, accessDocs, shared, reacts, liveCounts] = await Promise.all([
+    Shop.find(filter).select("name").lean(),
     tapTotals(istToday(new Date(now.getTime() - 6 * 86400e3))),
     tapTotals(istToday(new Date(now.getTime() - 29 * 86400e3))),
     tapTotals(null),
     DealsAccess.find().select("on hash setAt qrPage showCount showMessages").lean(),
     getDealsSettings(),
     shopReactionTotals(),
+    sort === "products" ? Deal.aggregate([{ $match: { endsAt: { $gte: now } } }, { $group: { _id: "$shopId", n: { $sum: 1 } } }]) : [],
   ]);
+  const tapMap = range === "7" ? t7 : range === "30" ? t30 : tAll;
+  const live = Object.fromEntries(liveCounts.map((r) => [String(r._id), r.n]));
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const metric = sort === "taps" ? (x) => tot(tapMap[String(x._id)]) : sort === "products" ? (x) => live[String(x._id)] || 0 : null;
+  const ordered = [...index].sort((a, b) => (metric ? metric(b) - metric(a) : 0) || byName(a, b));
+  const total = ordered.length;
+  const pages = Math.max(1, Math.ceil(total / PER));
+  const page = Math.min(pages, Math.max(1, parseInt(sp.page, 10) || 1));
+  const pageIds = ordered.slice((page - 1) * PER, page * PER).map((x) => x._id);
+  const [shopDocs, liveDeals] = await Promise.all([
+    Shop.find({ _id: { $in: pageIds } }).select("name slug status trialEndsAt paidUntil googlePlaceId qrSigned dealsLimit dealsMaxDays dealsPrice dealsLocation.area dealsLocation.lat dealsLocation.lng dealsLocation.address").lean(),
+    Deal.find({ shopId: { $in: pageIds }, endsAt: { $gte: now } }).sort({ createdAt: -1 }).lean(),
+  ]);
+  const order = new Map(pageIds.map((id, i) => [String(id), i]));
+  const shops = shopDocs.sort((a, b) => order.get(String(a._id)) - order.get(String(b._id)));
+  const summary = Object.values(tapMap).reduce((s, t) => ({ open: s.open + t.open, directions: s.directions + t.directions, call: s.call + t.call }), { open: 0, directions: 0, call: 0 });
   const access = Object.fromEntries(accessDocs.map((a) => [String(a._id), { on: Boolean(a.on), hasPassword: Boolean(a.hash), setAt: a.setAt ? a.setAt.toISOString() : null, qrPage: Boolean(a.qrPage), showCount: Boolean(a.showCount), showMessages: Boolean(a.showMessages) }]));
   const byShop = {};
-  for (const d of live) (byShop[String(d.shopId)] ||= []).push(ownerDeal(d));
+  for (const d of liveDeals) (byShop[String(d.shopId)] ||= []).push(ownerDeal(d));
   const zero = { open: 0, directions: 0, call: 0 };
   const rows = shops.map((s) => {
     const id = String(s._id);
@@ -61,7 +92,7 @@ export default async function AdminDealsPage() {
   return (
     <div className="space-y-5">
       <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
-      <AdminDeals key={key} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price }} />
+      <AdminDeals key={key} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price }} view={{ q, sort, range, on: onlyOn, page, pages, total, per: PER, summary }} />
     </div>
   );
 }

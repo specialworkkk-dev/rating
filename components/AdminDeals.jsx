@@ -1,8 +1,10 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FieldCell } from "@/components/AdminLariParts";
+import Pagination from "@/components/Pagination";
 import { btnSecondary, card, smallInputClass } from "@/components/ui";
 
 const RANGES = [
@@ -10,12 +12,6 @@ const RANGES = [
   { key: "30", label: "30 days" },
   { key: "all", label: "All time" },
 ];
-const SORTS = {
-  taps: (r, k) => total(r.taps[k]),
-  name: null,
-  products: (r) => r.deals.length,
-};
-const total = (t) => t.open + t.directions + t.call;
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
 
 /** The days limit and the price for all shops at once. A shop can have its own below. */
@@ -68,24 +64,29 @@ function SharedRules({ shared, onSaved }) {
 }
 
 /** Per-shop product limit, how many products are live, and how many people tapped each shop. */
-export default function AdminDeals({ rows: initial, shared: initialShared }) {
+export default function AdminDeals({ rows: initial, shared: initialShared, view }) {
+  const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [shared, setShared] = useState(initialShared);
-  const [range, setRange] = useState("30");
-  const [sort, setSort] = useState("taps");
+  const { range, sort, on: onlyOn, q, page, pages, total: shopTotal, per, summary: sum } = view;
+  const [search, setSearch] = useState(q);
+  // The period, sort, search and page live in the address (the server reads every shop, 25 at a time).
+  const go = (patch) => {
+    const next = { q, sort, range, on: onlyOn ? "1" : "", page: 1, ...patch };
+    const qs = new URLSearchParams();
+    if (next.q) qs.set("q", next.q);
+    if (next.sort !== "taps") qs.set("sort", next.sort);
+    if (next.range !== "30") qs.set("range", next.range);
+    if (next.on) qs.set("on", "1");
+    if (next.page > 1) qs.set("page", String(next.page));
+    router.push(`/app/admin/deals${qs.size ? `?${qs}` : ""}`);
+  };
   const [open, setOpen] = useState(null); // { id, tab: "products" | "access" }
   const toggleTab = (id, tab) => setOpen((o) => (o && o.id === id && o.tab === tab ? null : { id, tab }));
-  const [onlyOn, setOnlyOn] = useState(false);
   const [busyDeal, setBusyDeal] = useState(null);
   const [msg, setMsg] = useState(null);
 
-  const shown = useMemo(() => {
-    const list = rows.filter((r) => !onlyOn || r.limit > 0);
-    const f = SORTS[sort];
-    return [...list].sort((a, b) => (f ? f(b, range) - f(a, range) : 0) || a.name.localeCompare(b.name));
-  }, [rows, range, sort, onlyOn]);
-
-  const sum = rows.reduce((s, r) => ({ open: s.open + r.taps[range].open, directions: s.directions + r.taps[range].directions, call: s.call + r.taps[range].call }), { open: 0, directions: 0, call: 0 });
+  const shown = rows;
 
   async function toggle(shopId, d) {
     setBusyDeal(d.id);
@@ -114,22 +115,26 @@ export default function AdminDeals({ rows: initial, shared: initialShared }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex rounded-xl bg-stone-200/60 p-1 text-sm" role="group" aria-label="Period">
           {RANGES.map((r) => (
-            <button key={r.key} type="button" onClick={() => setRange(r.key)} aria-pressed={range === r.key} className={`rounded-lg px-3 py-1.5 ${range === r.key ? "bg-white font-medium shadow-sm" : "text-stone-600"}`}>
+            <button key={r.key} type="button" onClick={() => go({ range: r.key })} aria-pressed={range === r.key} className={`rounded-lg px-3 py-1.5 ${range === r.key ? "bg-white font-medium shadow-sm" : "text-stone-600"}`}>
               {r.label}
             </button>
           ))}
         </div>
         <label className="flex items-center gap-2 text-sm">
           Sort by
-          <select value={sort} onChange={(e) => setSort(e.target.value)} className={`${smallInputClass} !w-auto`}>
+          <select value={sort} onChange={(e) => go({ sort: e.target.value })} className={`${smallInputClass} !w-auto`}>
             <option value="taps">Most taps</option>
             <option value="products">Most products</option>
             <option value="name">Name</option>
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={onlyOn} onChange={(e) => setOnlyOn(e.target.checked)} /> Only shops that are on
+          <input type="checkbox" checked={onlyOn} onChange={(e) => go({ on: e.target.checked ? "1" : "" })} /> Only shops that are on
         </label>
+        <form onSubmit={(e) => { e.preventDefault(); go({ q: search.trim() }); }} className="flex items-center gap-2" role="search">
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={60} placeholder="Search shop, link or area" aria-label="Search shops" className={`${smallInputClass} !w-56`} data-testid="deals-search" />
+          <button className={`${btnSecondary} !px-3 !py-2`}>Search</button>
+        </form>
         <p className="ml-auto text-sm text-muted">
           All shops: <b className="text-ink">{sum.open}</b> opened · <b className="text-ink">{sum.directions}</b> directions · <b className="text-ink">{sum.call}</b> calls
         </p>
@@ -155,7 +160,7 @@ export default function AdminDeals({ rows: initial, shared: initialShared }) {
           <tbody className="divide-y divide-stone-100">
             {shown.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-3 py-6 text-center text-muted">No shops yet.</td>
+                <td colSpan={10} className="px-3 py-6 text-center text-muted">{q || onlyOn ? "No shop matches." : "No shops yet."}</td>
               </tr>
             )}
             {shown.map((r) => {
@@ -231,6 +236,7 @@ export default function AdminDeals({ rows: initial, shared: initialShared }) {
           </tbody>
         </table>
       </div>
+      <Pagination page={page} pages={pages} total={shopTotal} pageSize={per} onChange={(n) => go({ page: n })} noun="shops" />
       <p className="text-xs text-muted">A limit of 0 keeps the shop out of the app. If you lower a limit, the shop’s newest products stay visible. Greyed numbers in the days and price boxes are the shared rule; type a number to give one shop its own, and clear the box to go back to the shared rule. Price 0 means free for that shop.</p>
     </div>
   );
