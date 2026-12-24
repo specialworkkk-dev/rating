@@ -1,0 +1,159 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNb } from "@/components/NbLang";
+import { scrollBehavior, who } from "@/components/nearbyTap";
+import { adsFor } from "@/lib/adsCore";
+import { istToday } from "@/lib/dealsCore";
+import { fillNb } from "@/lib/nearbyLang";
+
+const ROTATE_MS = 5000;
+const SEEN_MS = 1000; // a banner counts as seen after it has been at least half on screen for this long
+const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
+/** Count a view or a tap (once per person per day; the server decides). Never blocks or fails the tap. */
+function count(id, kind) {
+  fetch("/api/nearby/ad", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, kind, d: who() }), keepalive: true }).catch(() => {});
+}
+
+/**
+ * Paid banners under the top of the home page: up to three, taking turns. Each has a small "Ad" tag, a fixed shape (so nothing
+ * jumps), and stays still for anyone who asked their phone for less motion. A banner meant for one area shows only to a phone
+ * whose position is inside it. Nothing is drawn when there are no running ads.
+ */
+export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
+  const { t, lang } = useNb();
+  // The day is judged when the page was built, so the first draw matches the server's; then it moves to the real "today".
+  const [today, setToday] = useState(() => istToday(new Date(generatedAt || Date.now())));
+  const [broken, setBroken] = useState(() => new Set());
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false); // the customer pressed pause
+  const [holding, setHolding] = useState(false); // a finger, mouse or keyboard focus is on the banner
+  const track = useRef(null);
+  const seen = useRef(new Set());
+  const timers = useRef(new Map());
+  useEffect(() => setToday(istToday()), []);
+
+  const list = useMemo(() => adsFor(ads, { today, loc }).filter((a) => !broken.has(a.id)), [ads, today, loc, broken]);
+  const many = list.length > 1;
+  const key = list.map((a) => a.id).join(",");
+
+  // Which banner is showing follows the scroll position.
+  const onScroll = () => {
+    const el = track.current;
+    if (!el || !el.clientWidth) return;
+    setActive(Math.max(0, Math.min(list.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
+  };
+  const show = (i, smooth = true) => {
+    const el = track.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: smooth ? scrollBehavior() : "auto" });
+    setActive(i);
+  };
+
+  // Count a banner as seen once it has been at least half visible for a second (once per banner per visit; the server adds the once-a-day rule).
+  useEffect(() => {
+    const el = track.current;
+    if (!el || !list.length || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const id = e.target.getAttribute("data-ad");
+          if (!id || seen.current.has(id)) continue;
+          if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+            if (timers.current.has(id)) continue;
+            timers.current.set(
+              id,
+              setTimeout(() => {
+                timers.current.delete(id);
+                if (document.visibilityState !== "visible") return;
+                seen.current.add(id);
+                count(id, "view");
+              }, SEEN_MS)
+            );
+          } else if (timers.current.has(id)) {
+            clearTimeout(timers.current.get(id));
+            timers.current.delete(id);
+          }
+        }
+      },
+      { root: null, threshold: [0, 0.5] }
+    );
+    el.querySelectorAll("[data-ad]").forEach((n) => io.observe(n));
+    return () => {
+      io.disconnect();
+      for (const x of timers.current.values()) clearTimeout(x);
+      timers.current.clear();
+    };
+  }, [key]);
+
+  // Taking turns: every few seconds, unless paused, held, hidden, or the phone asked for less motion.
+  useEffect(() => {
+    if (!many || paused || holding) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const el = track.current;
+      if (!el || !el.clientWidth) return;
+      const now = Math.round(el.scrollLeft / el.clientWidth);
+      show((now + 1) % list.length);
+    }, ROTATE_MS);
+    return () => clearInterval(id);
+  }, [many, paused, holding, key]);
+
+  // The list shrank (an ad ended, or its picture failed): stay on a banner that exists.
+  useEffect(() => {
+    if (active > list.length - 1) show(Math.max(0, list.length - 1), false);
+  }, [list.length]);
+
+  if (!list.length) return null;
+
+  const hold = { onPointerEnter: () => setHolding(true), onPointerLeave: () => setHolding(false), onFocus: () => setHolding(true), onBlur: () => setHolding(false), onTouchStart: () => setHolding(true), onTouchEnd: () => setTimeout(() => setHolding(false), 4000) };
+
+  return (
+    <section aria-roledescription="carousel" aria-label={t.adRegion} className="mx-auto w-full lg:max-w-3xl" data-testid="ads" {...hold}>
+      <div ref={track} onScroll={onScroll} className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl shadow-md ring-1 ring-stone-200 ${noScrollbar}`}>
+        {list.map((a, i) => {
+          const inner = (
+            // eslint-disable-next-line @next/next/no-img-element -- ad pictures are already sized and served from our own image storage
+            <img
+              src={a.img[lang] || a.img.en}
+              alt={a.alt}
+              width={1200}
+              height={400}
+              loading={i === 0 ? "eager" : "lazy"}
+              fetchPriority={i === 0 ? "high" : "auto"}
+              decoding="async"
+              draggable={false}
+              onError={() => setBroken((b) => new Set(b).add(a.id))}
+              className="block aspect-[3/1] w-full bg-stone-100 object-cover"
+            />
+          );
+          const common = { "data-ad": a.id, "data-testid": "ad", onClick: () => count(a.id, "click"), className: "block w-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-emerald-700" };
+          return (
+            <div key={a.id} role="group" aria-roledescription="slide" aria-label={`${i + 1} / ${list.length}`} className="relative w-full shrink-0 snap-center">
+              {!a.newTab && a.href.startsWith("/") ? (
+                <Link href={a.href} {...common}>{inner}</Link>
+              ) : (
+                <a href={a.href} {...(a.newTab ? { target: "_blank" } : {})} rel="noopener noreferrer sponsored" {...common}>{inner}</a>
+              )}
+              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] leading-none font-extrabold tracking-wide text-white uppercase backdrop-blur-sm">{t.adTag}</span>
+            </div>
+          );
+        })}
+      </div>
+      {many && (
+        <div className="mt-1 flex items-center justify-center gap-0.5">
+          {list.map((a, i) => (
+            <button key={a.id} type="button" onClick={() => show(i)} aria-label={fillNb(t.adDot, { n: i + 1, m: list.length })} aria-current={i === active ? "true" : undefined} className="nb-hit grid min-h-8 min-w-8 place-items-center">
+              <span className={`block h-1.5 rounded-full transition-all ${i === active ? "w-5 bg-emerald-700" : "w-1.5 bg-stone-300"}`} />
+            </button>
+          ))}
+          <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? t.adPlay : t.adPause} aria-pressed={paused} className="nb-hit ml-1 grid min-h-8 min-w-8 place-items-center rounded-full text-stone-500 hover:text-stone-800">
+            <svg viewBox="0 0 24 24" className="size-3.5 fill-current" aria-hidden="true">{paused ? <path d="M7 4v16l13-8z" /> : <path d="M6 4h4v16H6zM14 4h4v16h-4z" />}</svg>
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAT_TINT, DealTile, SavedRow } from "@/components/NearbyDeal";
+import NearbyAds from "@/components/NearbyAds";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
 import { scrollBehavior } from "@/components/nearbyTap";
@@ -67,7 +68,7 @@ const chip = (on) => `shrink-0 min-h-10 rounded-full px-4 py-2 text-sm font-bold
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
  * filters and saved products all happen here, on the phone, so a customer's position and favourites never leave it.
  */
-export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
+export default function NearbyApp({ initialShops = null, initialAds = null, generatedAt = 0 }) {
   const { t, lang } = useNb();
   // The list that came with the page, judged at the moment the page was built (not "now"), so the phone draws exactly what the server drew.
   // A page that is older than 25 seconds then asks for a fresh list (below), which drops any offer that has ended since.
@@ -76,6 +77,7 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
     return live && live.length ? live : null;
   }, [initialShops, generatedAt]);
   const [shops, setShops] = useState(seed); // null until the answer arrives (already filled when the page came with the list)
+  const [ads, setAds] = useState(initialAds || []); // paid banners (none unless the admin runs a campaign)
   const [failed, setFailed] = useState(false);
   const [loc, setLoc] = useState(null); // { lat, lng }
   const [q, setQ] = useState("");
@@ -104,6 +106,7 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
       if (!Array.isArray(json?.shops)) throw new Error("bad");
       if (mine !== reqId.current) return;
       setShops(json.shops);
+      if (Array.isArray(json.ads)) setAds(json.ads);
       loadedAt.current = Date.now();
       try {
         const text = packSnapshot(json.shops);
@@ -327,6 +330,8 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
           </div>
         </div>
       </section>
+
+      {tab === "home" && !filtering && <NearbyAds ads={ads} generatedAt={generatedAt} loc={loc} />}
 
       {failed && shops === null && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">

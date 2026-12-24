@@ -1,4 +1,5 @@
 import NearbyApp from "@/components/NearbyApp";
+import { getAdsCached } from "@/lib/ads";
 import NearbyShell from "@/components/NearbyShell";
 import { getNearbyCached } from "@/lib/deals";
 
@@ -14,17 +15,22 @@ async function firstList() {
   }
 }
 
+async function firstAds() {
+  if (process.env.NEXT_PHASE === "phase-production-build") return [];
+  return getAdsCached(); // never throws; no banner is better than no app
+}
+
 /**
  * The home page in one language. It is built with the shop list already inside it and rebuilt at most every 30 seconds
  * (the same freshness as /api/nearby), so a customer sees shops the moment the page arrives. If the list can't be read
  * (or while the site is being built), the page opens empty and the app asks /api/nearby.
  */
 export default async function NearbyHome({ lang }) {
-  const shops = await firstList();
+  const [shops, ads] = await Promise.all([firstList(), firstAds()]);
   return (
     <NearbyShell lang={lang}>
       {shops ? null : <script dangerouslySetInnerHTML={{ __html: EARLY }} />}
-      <NearbyApp initialShops={shops} generatedAt={shops ? Date.now() : 0} />
+      <NearbyApp initialShops={shops} initialAds={ads} generatedAt={shops ? Date.now() : 0} />
     </NearbyShell>
   );
 }

@@ -34,6 +34,10 @@ const AppSettingSchema = new mongoose.Schema(
     dealsPrice: Number,
     dealsChangedAt: Date,
     dealsChangedBy: String,
+    // _id "ads": the master switch of the paid banners in the Nearby Deals app (missing = on; with no campaigns nothing shows anyway).
+    adsOff: Boolean,
+    adsChangedAt: Date,
+    adsChangedBy: String,
     // Whole-app milestones (all shops' scans together): celebrate and announce a fixed bonus burn. Off by default.
     milestonesOn: Boolean,
     // false/missing = a reached milestone waits for the admin's approval before it is announced (the safe default).

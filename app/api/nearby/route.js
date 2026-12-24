@@ -1,3 +1,4 @@
+import { getAdsCached } from "@/lib/ads";
 import { getNearby, getNearbyCached } from "@/lib/deals";
 import { bad } from "@/lib/http";
 import { memLimit } from "@/lib/memLimit";
@@ -17,6 +18,7 @@ export async function GET(req) {
   const lng = has ? Number(sp.get("lng")) : null;
   if (has && (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)) return bad("That position isn’t valid");
   const q = (sp.get("q") || "").slice(0, 60);
-  const shops = !has && !q ? await getNearbyCached() : await getNearby({ lat, lng, q });
-  return Response.json({ shops }, { headers: { "Cache-Control": "public, max-age=20, s-maxage=30, stale-while-revalidate=30" } });
+  const plain = !has && !q;
+  const [shops, ads] = await Promise.all([plain ? getNearbyCached() : getNearby({ lat, lng, q }), plain ? getAdsCached() : []]);
+  return Response.json({ shops, ads }, { headers: { "Cache-Control": "public, max-age=20, s-maxage=30, stale-while-revalidate=30" } });
 }
