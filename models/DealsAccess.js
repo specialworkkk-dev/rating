@@ -14,6 +14,7 @@ const DealsAccessSchema = new mongoose.Schema(
     showMessages: { type: Boolean, default: false }, // the owner sees the messages customers wrote (feedback after a 1–3 star rating)
     helpPhone: { type: String, trim: true }, // the admin's number shown on the sign-in box after 5 wrong passwords, so the owner can ask for a new one
     qrPage: { type: Boolean, default: false }, // the admin lets this owner also see the rating-QR poster page (off: products only)
+    shopPoster: { type: Boolean, default: false }, // the admin lets this owner make the "Special offer" poster that sends customers to the shop in the Nearby Deals app
   },
   { versionKey: false }
 );

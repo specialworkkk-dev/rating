@@ -49,7 +49,7 @@ export default async function DealsRatingsPage({ params, searchParams }) {
         <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">🏷️ {shop.name}</h1>
         <DealsSignOut slug={slug} label={t.dlSignOut} />
       </div>
-      <DealsTabs slug={slug} active="qr" products={t.dlTabProducts} qr={tabLabel} />
+      <DealsTabs slug={slug} active="qr" products={t.dlTabProducts} qr={tabLabel} poster={access.shopPoster ? t.dlTabPoster : null} />
       {paused ? (
         <PausedNotice reason={paused} shopName={shop.name} endedAt={shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil} deals />
       ) : (

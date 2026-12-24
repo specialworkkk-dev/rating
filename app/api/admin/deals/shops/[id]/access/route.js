@@ -49,5 +49,5 @@ export async function PUT(req, { params }) {
     clearNearbyCache();
     limit = STARTING_LIMIT;
   }
-  return Response.json({ ok: true, access: { on: Boolean(doc.on), hasPassword: Boolean(doc.hash), setAt: doc.setAt || null, qrPage: Boolean(doc.qrPage), showCount: Boolean(doc.showCount), showMessages: Boolean(doc.showMessages) }, ...(limit ? { limit } : {}) });
+  return Response.json({ ok: true, access: { on: Boolean(doc.on), hasPassword: Boolean(doc.hash), setAt: doc.setAt || null, qrPage: Boolean(doc.qrPage), showCount: Boolean(doc.showCount), showMessages: Boolean(doc.showMessages), shopPoster: Boolean(doc.shopPoster) }, ...(limit ? { limit } : {}) });
 }

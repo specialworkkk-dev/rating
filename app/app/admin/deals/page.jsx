@@ -40,7 +40,7 @@ export default async function AdminDealsPage({ searchParams }) {
     tapTotals(istToday(new Date(now.getTime() - 6 * 86400e3))),
     tapTotals(istToday(new Date(now.getTime() - 29 * 86400e3))),
     tapTotals(null),
-    DealsAccess.find().select("on hash setAt qrPage showCount showMessages").lean(),
+    DealsAccess.find().select("on hash setAt qrPage showCount showMessages shopPoster").lean(),
     getDealsSettings(),
     shopReactionTotals(),
     sort === "products" ? Deal.aggregate([{ $match: { endsAt: { $gte: now } } }, { $group: { _id: "$shopId", n: { $sum: 1 } } }]) : [],
@@ -61,7 +61,7 @@ export default async function AdminDealsPage({ searchParams }) {
   const order = new Map(pageIds.map((id, i) => [String(id), i]));
   const shops = shopDocs.sort((a, b) => order.get(String(a._id)) - order.get(String(b._id)));
   const summary = Object.values(tapMap).reduce((s, t) => ({ open: s.open + t.open, directions: s.directions + t.directions, call: s.call + t.call }), { open: 0, directions: 0, call: 0 });
-  const access = Object.fromEntries(accessDocs.map((a) => [String(a._id), { on: Boolean(a.on), hasPassword: Boolean(a.hash), setAt: a.setAt ? a.setAt.toISOString() : null, qrPage: Boolean(a.qrPage), showCount: Boolean(a.showCount), showMessages: Boolean(a.showMessages) }]));
+  const access = Object.fromEntries(accessDocs.map((a) => [String(a._id), { on: Boolean(a.on), hasPassword: Boolean(a.hash), setAt: a.setAt ? a.setAt.toISOString() : null, qrPage: Boolean(a.qrPage), showCount: Boolean(a.showCount), showMessages: Boolean(a.showMessages), shopPoster: Boolean(a.shopPoster) }]));
   const byShop = {};
   for (const d of liveDeals) (byShop[String(d.shopId)] ||= []).push(ownerDeal(d));
   const zero = { open: 0, directions: 0, call: 0 };
@@ -80,7 +80,7 @@ export default async function AdminDealsPage({ searchParams }) {
       hasLocation: Number.isFinite(s.dealsLocation?.lat),
       loc: Number.isFinite(s.dealsLocation?.lat) ? { lat: s.dealsLocation.lat, lng: s.dealsLocation.lng, area: s.dealsLocation.area || "", address: s.dealsLocation.address || "" } : null,
       qrSigned: Boolean(s.qrSigned),
-      access: access[id] || { on: false, hasPassword: false, setAt: null, qrPage: false, showCount: false, showMessages: false },
+      access: access[id] || { on: false, hasPassword: false, setAt: null, qrPage: false, showCount: false, showMessages: false, shopPoster: false },
       hasGoogle: Boolean(s.googlePlaceId),
       deals: byShop[id] || [],
       reacts: reacts[id] || { likes: 0, shares: 0, clicks: 0 },
@@ -88,7 +88,7 @@ export default async function AdminDealsPage({ searchParams }) {
     };
   });
   // The app can show a saved copy of this page first and then bring fresh data; a new key makes the table start from the fresh data.
-  const key = `${shared.maxDays}|${shared.price}|` + rows.map((r) => `${r.id}:${r.limit}:${r.maxDays}:${r.price}:${r.deals.map((d) => d.id + d.hidden).join()}:${r.reacts.likes}.${r.reacts.shares}.${r.reacts.clicks}:${r.off}:${r.access.on}${r.access.setAt}${r.access.qrPage}${r.access.showCount}${r.access.showMessages}:${r.loc?.lat},${r.loc?.lng},${r.loc?.area}:${r.qrSigned}:${Object.values(r.taps).map((t) => t.open + t.directions + t.call).join()}`).join("|");
+  const key = `${shared.maxDays}|${shared.price}|` + rows.map((r) => `${r.id}:${r.limit}:${r.maxDays}:${r.price}:${r.deals.map((d) => d.id + d.hidden).join()}:${r.reacts.likes}.${r.reacts.shares}.${r.reacts.clicks}:${r.off}:${r.access.on}${r.access.setAt}${r.access.qrPage}${r.access.showCount}${r.access.showMessages}${r.access.shopPoster}:${r.loc?.lat},${r.loc?.lng},${r.loc?.area}:${r.qrSigned}:${Object.values(r.taps).map((t) => t.open + t.directions + t.call).join()}`).join("|");
   return (
     <div className="space-y-5">
       <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />

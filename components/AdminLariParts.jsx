@@ -76,10 +76,11 @@ export function AccessPanel({ row, onChange }) {
       const res = await fetch(`/api/admin/deals/shops/${row.id}/qr-page`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: on }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      onChange({ ...a, qrPage: json.qrPage, showCount: json.showCount, showMessages: json.showMessages });
+      onChange({ ...a, qrPage: json.qrPage, showCount: json.showCount, showMessages: json.showMessages, shopPoster: json.shopPoster });
       const texts = {
         count: json.showCount ? "The owner now sees the rating count and stats." : "The owner no longer sees the rating count and stats.",
         messages: json.showMessages ? "The owner now sees the messages customers wrote." : "The owner no longer sees customer messages.",
+        poster: json.shopPoster ? "The owner now has the “Shop poster” tab: a loud Special offer poster with a QR that opens the shop in Nearby Deals." : "The owner no longer has the Shop poster tab.",
         on: json.qrPage ? "Rating QR poster switched on for this owner." : "Rating QR poster switched off for this owner.",
       };
       setMsg({ ok: true, text: texts[field] });
@@ -178,6 +179,15 @@ export function AccessPanel({ row, onChange }) {
         hint={a.on ? "" : "Switch the products-only link on first"}
         testid="show-messages-switch"
         onToggle={() => sendQrPage(!a.showMessages, "messages")}
+      />
+      <ExtraSwitch
+        title="Shop poster for customers (Special offer)"
+        text="The owner gets a “Shop poster” tab: an eye-catching red and gold poster with a QR that opens this shop in the Nearby Deals app. To print (A4, A5) or send (square, tall). Customers scan it at the cart or shop."
+        on={a.shopPoster}
+        busy={busy || !a.on}
+        hint={a.on ? "" : "Switch the products-only link on first"}
+        testid="shop-poster-switch"
+        onToggle={() => sendQrPage(!a.shopPoster, "poster")}
       />
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
     </div>

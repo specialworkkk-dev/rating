@@ -9,6 +9,8 @@ import { btnPrimary, btnSecondary, card, smallInputClass } from "@/components/ui
 const chipOn = "rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-white";
 const chipOff = "rounded-lg bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200";
 
+const offerFields = (o) => ({ l1: o.l1, l2: o.l2, sub: o.sub, b1: o.badge[0], b2: o.badge[1], b3: o.badge[2] });
+
 /** Advertisement picture for the Nearby Deals app (or one shop in it): preview, download, share, WhatsApp message. */
 export default function NearbyPromo({ origin, shops }) {
   const [slug, setSlug] = useState(""); // "" = the whole app
@@ -28,10 +30,18 @@ export default function NearbyPromo({ origin, shops }) {
     setMessage(defaults.message);
   }, [defaults]);
 
+  // The "Special offer" design has its own words (two big lines, the line under them, and the three lines of the starburst badge).
+  const [of, setOf] = useState(() => offerFields(defaults.offer));
+  useEffect(() => setOf(offerFields(defaults.offer)), [defaults]);
+  const setOfField = (k) => (e) => setOf((v) => ({ ...v, [k]: e.target.value }));
+
   const canvasRef = useRef(null);
   const opts = useMemo(
-    () => ({ shape, theme, headline: headline.trim() || defaults.headline, sub: sub.trim(), chips: defaults.chips, scan: defaults.scan, foot: defaults.foot, url }),
-    [shape, theme, headline, sub, defaults, url]
+    () => ({
+      shape, theme, headline: headline.trim() || defaults.headline, sub: sub.trim(), chips: defaults.chips, scan: defaults.scan, foot: defaults.foot, url,
+      offer: { ...defaults.offer, l1: of.l1.trim() || defaults.offer.l1, l2: of.l2.trim() || defaults.offer.l2, sub: of.sub.trim() || defaults.offer.sub, badge: [of.b1.trim(), of.b2.trim() || defaults.offer.badge[1], of.b3.trim()] },
+    }),
+    [shape, theme, headline, sub, defaults, url, of]
   );
   useEffect(() => {
     if (canvasRef.current) drawPromo(canvasRef.current, opts);
@@ -120,14 +130,44 @@ export default function NearbyPromo({ origin, shops }) {
               ))}
             </div>
           </div>
-          <label className="block text-sm font-medium">
-            Big words
-            <input value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={70} className={`${smallInputClass} mt-1`} />
-          </label>
-          <label className="block text-sm font-medium">
-            Small line under it
-            <input value={sub} onChange={(e) => setSub(e.target.value)} maxLength={110} className={`${smallInputClass} mt-1`} />
-          </label>
+          {theme === "offer" ? (
+            <div className="space-y-3" data-testid="offer-fields">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm font-medium">
+                  Big words, line 1 (white)
+                  <input value={of.l1} onChange={setOfField("l1")} maxLength={24} className={`${smallInputClass} mt-1`} />
+                </label>
+                <label className="block text-sm font-medium">
+                  Big words, line 2 (yellow)
+                  <input value={of.l2} onChange={setOfField("l2")} maxLength={30} className={`${smallInputClass} mt-1`} />
+                </label>
+              </div>
+              <label className="block text-sm font-medium">
+                Small line under it
+                <input value={of.sub} onChange={setOfField("sub")} maxLength={80} className={`${smallInputClass} mt-1`} />
+              </label>
+              <div>
+                <p className="text-sm font-medium">Starburst badge (three lines)</p>
+                <div className="mt-1 grid grid-cols-3 gap-2">
+                  <input value={of.b1} onChange={setOfField("b1")} maxLength={12} aria-label="Badge, small line above" className={smallInputClass} />
+                  <input value={of.b2} onChange={setOfField("b2")} maxLength={8} aria-label="Badge, big line" className={smallInputClass} />
+                  <input value={of.b3} onChange={setOfField("b3")} maxLength={12} aria-label="Badge, small line below" className={smallInputClass} />
+                </div>
+                <p className="mt-1 text-xs text-muted">For example “UP TO” / “50%” / “OFF”. Only promise what the shop really gives: the default says “Today’s deals near you”.</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <label className="block text-sm font-medium">
+                Big words
+                <input value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={70} className={`${smallInputClass} mt-1`} />
+              </label>
+              <label className="block text-sm font-medium">
+                Small line under it
+                <input value={sub} onChange={(e) => setSub(e.target.value)} maxLength={110} className={`${smallInputClass} mt-1`} />
+              </label>
+            </>
+          )}
         </section>
 
         <section className={`${card} space-y-3`}>

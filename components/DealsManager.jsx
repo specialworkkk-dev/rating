@@ -77,7 +77,50 @@ function Msg({ m }) {
 }
 
 /** Location setup, "x of N used", the add-a-product form and the list. */
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
+/** "Today 42 opened your shop, 6 asked for directions, 3 called", then today / yesterday / 7 days / 30 days in a small table. */
+function NumbersCard({ n, w }) {
+  const rows = [
+    [w.dlNumToday, n.today],
+    [w.dlNumYest, n.yesterday],
+    [w.dlNum7, n.week],
+    [w.dlNum30, n.month],
+  ];
+  return (
+    <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200" data-testid="numbers-card" aria-label={w.dlNumTitle}>
+      <p className="text-xs font-semibold tracking-wide text-stone-600 uppercase">{w.dlNumTitle}</p>
+      {n.today.open + n.today.directions + n.today.call > 0 ? (
+        <p className="text-base leading-snug font-bold text-ink" data-testid="numbers-today">{fill(w.dlNumSentence, { a: n.today.open, b: n.today.directions, c: n.today.call })}</p>
+      ) : (
+        <p className="text-sm text-stone-700" data-testid="numbers-today">{w.dlNumNone}</p>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[19rem] text-left text-sm tabular-nums">
+          <thead>
+            <tr className="text-xs text-stone-600">
+              <th className="py-1 pr-2 font-semibold" />
+              <th className="px-2 py-1 text-right font-semibold">👀 {w.dlNumOpen}</th>
+              <th className="px-2 py-1 text-right font-semibold">🧭 {w.dlNumDir}</th>
+              <th className="py-1 pl-2 text-right font-semibold">📞 {w.dlNumCall}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, v], i) => (
+              <tr key={label} className={`border-t border-stone-100 ${i === 0 ? "font-bold" : ""}`}>
+                <th className="py-1.5 pr-2 font-semibold" scope="row">{label}</th>
+                <td className="px-2 py-1.5 text-right">{v.open}</td>
+                <td className="px-2 py-1.5 text-right">{v.directions}</td>
+                <td className="py-1.5 pl-2 text-right">{v.call}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted">{w.dlNumHint}</p>
+    </section>
+  );
+}
+
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -311,6 +354,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
 
   return (
     <div className="space-y-5">
+      {numbers && <NumbersCard n={numbers} w={w} />}
       {fee && (
         <section className={`space-y-1 rounded-2xl p-4 ring-1 ${FEE_TONE[fee.state] || FEE_TONE.ok}`} data-testid="fee-card" aria-label={w.dlFeeTitle}>
           <p className="text-xs font-semibold tracking-wide uppercase opacity-80">{w.dlFeeTitle}</p>
