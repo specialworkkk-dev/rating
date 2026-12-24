@@ -12,8 +12,10 @@ export function ShopCard({ s, i = 0 }) {
   const { t } = useNb();
   const info = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, photoUrl: s.photoUrl, lat: s.lat, lng: s.lng, distanceKm: s.distanceKm ?? null };
   const essential = shopTier(s) === 0;
+  const one = s.deals.length === 1; // one product: a wide, large photo
+  const many = s.deals.length >= 3; // three or more: a sideways row of big tiles
   return (
-    <article style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}flex flex-col overflow-hidden [contain-intrinsic-size:auto_340px] [content-visibility:auto] rounded-3xl bg-white shadow-sm ring-1 ring-stone-200 transition hover:shadow-xl hover:ring-emerald-300`}>
+    <article style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}flex flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] rounded-3xl bg-white shadow-sm ring-1 ring-stone-200 transition hover:shadow-xl hover:ring-emerald-300`}>
       <Link href={`/nearby/shop/${s.slug}`} className="flex items-center gap-3 p-3.5 active:bg-stone-50">
         {s.logoUrl || s.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -37,14 +39,15 @@ export function ShopCard({ s, i = 0 }) {
 
       <div className="flex flex-1 snap-x gap-2.5 overflow-x-auto px-3.5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {s.deals.map((d) => (
-          <button key={d.id} type="button" onClick={() => openProduct({ ...d, shop: info }, info)} className="w-[6.6rem] shrink-0 snap-start text-left active:scale-[0.97]" aria-label={`${d.name}: ${t.seeFull}`}>
-            <span className="relative block rounded-xl ring-1 ring-stone-200">
-              <OffBadge percent={d.percent} className="!left-1 !px-1.5 !text-[9px]" />
-              <Photo d={d} className="aspect-square rounded-xl" pad="p-1.5" />
+          <button key={d.id} type="button" onClick={() => openProduct({ ...d, shop: info }, info)} className={`group shrink-0 snap-start text-left active:scale-[0.98] ${many ? "w-[9.75rem] lg:w-44" : one ? "w-full" : "w-[calc(50%-0.3125rem)]"}`} aria-label={`${d.name}: ${t.seeFull}`}>
+            <span className="relative block overflow-hidden rounded-xl ring-1 ring-stone-200">
+              <OffBadge percent={d.percent} />
+              <Photo d={d} fill zoom pad="p-1" className={`rounded-xl ${one ? "aspect-[16/10]" : "aspect-[4/5]"}`} />
             </span>
-            <span className="mt-1 line-clamp-1 block text-xs font-semibold">{d.name}</span>
-            <span className="block text-sm">
-              <b className="tabular-nums">{inr(d.newPrice)}</b> {d.oldPrice != null && <s className="text-[11px] text-stone-500">{inr(d.oldPrice)}</s>}
+            <span className="mt-1.5 line-clamp-2 block text-sm leading-snug font-semibold">{d.name}</span>
+            <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+              <b className="text-base font-extrabold tabular-nums">{inr(d.newPrice)}</b>
+              {d.oldPrice != null && <s className="text-xs text-stone-500">{inr(d.oldPrice)}</s>}
             </span>
           </button>
         ))}

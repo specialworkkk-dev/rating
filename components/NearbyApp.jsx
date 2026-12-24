@@ -23,7 +23,7 @@ const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 function Strip({ title, sub, children, onMore, first = false }) {
   const { t } = useNb();
   return (
-    <section aria-label={title} className={`space-y-2.5 ${first ? "" : "[contain-intrinsic-size:auto_330px] [content-visibility:auto]"}`}>
+    <section aria-label={title} className={`space-y-2.5 ${first ? "" : "[contain-intrinsic-size:auto_400px] [content-visibility:auto]"}`}>
       <div className="flex items-end justify-between gap-3">
         <div>
           <h2 className="text-[19px] leading-tight font-extrabold tracking-tight lg:text-2xl">{title}</h2>

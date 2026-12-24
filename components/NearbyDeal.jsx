@@ -111,15 +111,15 @@ export function OffBadge({ percent, className = "" }) {
  * The photo box. The WHOLE product is shown (never cropped): the photo sits inside the box at its own shape, on a soft
  * colour. `fill` adds a blurred copy of the same photo behind it so a wide or tall photo doesn't leave plain bars.
  */
-export function Photo({ d, className = "", fill = false, pad = "p-2", eager = false, first = false }) {
+export function Photo({ d, className = "", fill = false, pad = "p-2", eager = false, first = false, zoom = false }) {
   const cat = d.category ? categoryById(d.category) : null;
   return (
     <div className={`relative overflow-hidden bg-gradient-to-b ${d.category && CAT_TINT[d.category] ? CAT_TINT[d.category] : "from-stone-100 to-white"} ${className}`}>
       {d.imageUrl ? (
         <>
-          {fill && <span aria-hidden="true" className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-2xl" style={{ backgroundImage: `url("${d.imageUrl}")` }} />}
+          {fill && <span aria-hidden="true" className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-xl" style={{ backgroundImage: `url("${d.imageUrl}")` }} />}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={d.imageUrl} alt={d.name} loading={eager ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined} decoding="async" className={`relative size-full object-contain ${pad}`} />
+          <img src={d.imageUrl} alt={d.name} loading={eager ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined} decoding="async" className={`relative size-full object-contain ${pad}${zoom ? " transition duration-300 ease-out group-hover:scale-[1.06]" : ""}`} />
         </>
       ) : (
         <div className="grid size-full place-items-center text-6xl" aria-hidden="true">{cat?.emoji || "🏷️"}</div>
@@ -155,16 +155,16 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
   const s = d.shop || shop;
   const full = { ...d, shop: s };
   return (
-    <article style={{ "--i": i }} className={`${i < 6 ? "nb-rise " : ""}group flex flex-col rounded-2xl bg-white p-2 shadow-sm ring-1 ring-stone-200 transition hover:-translate-y-0.5 hover:shadow-xl hover:ring-emerald-300 ${wide ? "w-full" : "w-[10.4rem] shrink-0 snap-start lg:w-auto"}`}>
+    <article style={{ "--i": i }} className={`${i < 6 ? "nb-rise " : ""}group flex flex-col rounded-2xl bg-white p-2 shadow-sm ring-1 ring-stone-200 transition hover:-translate-y-0.5 hover:shadow-xl hover:ring-emerald-300 ${wide ? "w-full" : "w-[11.75rem] shrink-0 snap-start lg:w-auto"}`}>
       <button type="button" onClick={() => openProduct(full, s)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
         <div className="relative rounded-xl ring-1 ring-stone-100">
           <OffBadge percent={d.percent} />
-          <Photo d={d} eager={eager} first={eager && i === 0} className="aspect-square rounded-xl" />
+          <Photo d={d} eager={eager} first={eager && i === 0} fill zoom pad="p-1" className="aspect-[4/5] rounded-xl" />
           {isNew(d.addedAt) && <span suppressHydrationWarning className="absolute right-1.5 bottom-1.5 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-black text-white">{t.newBadge}</span>}
         </div>
         <div className="mt-1.5">
           <TimeChip d={d} />
-          <p className="mt-1 line-clamp-2 text-[13px] leading-tight font-semibold">{d.name}</p>
+          <p className="mt-1 line-clamp-2 min-h-[2.35rem] text-sm leading-snug font-semibold">{d.name}</p>
           {s && (
             <p className="truncate text-[11px] text-stone-500">
               {s.name}
