@@ -11,9 +11,10 @@ import { categoryById, distanceKm } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
 import { shopTier } from "@/lib/nearbyRank";
-import { categoryCounts, filterShops, flattenDeals, pickStrips, SORTS, sortShops } from "@/lib/nearbyUi";
+import { categoryCounts, filterShops, flattenDeals, pickStrips, SORTS, sortShops, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
 
 const KEY = "nb_loc";
+const WITHIN_KEY = "nb_within";
 const STALE_MS = 90_000; // coming back to the app after this long brings fresh prices
 const PAGE = 10; // shop cards drawn at first, and added each time the customer nears the end of the list
 const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -80,6 +81,7 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [under, setUnder] = useState(null); // rupees, or null
+  const [within, setWithin] = useState(false); // "Within 10 km": only shops that near (off unless the customer turns it on; remembered on the phone)
   const [sortKey, setSortKey] = useState(null); // null = the best default for now
   const [tab, setTab] = useState("home"); // home | saved
   const [shown, setShown] = useState(PAGE); // how many shop cards are drawn; more are added as the customer scrolls
@@ -134,6 +136,9 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
       if (Date.now() - generatedAt > 25_000) (window.requestIdleCallback || ((f) => setTimeout(f, 400)))(load);
     }
     try {
+      setWithin(localStorage.getItem(WITHIN_KEY) === "1");
+    } catch {}
+    try {
       const s = JSON.parse(localStorage.getItem(KEY) || "null");
       if (s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Date.now() - s.at < 7 * 86400e3) {
         setLoc({ lat: s.lat, lng: s.lng });
@@ -147,7 +152,12 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
 
-  const withDistance = useMemo(() => (shops ? shops.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null })) : null), [shops, loc]);
+  const limited = within && Boolean(loc); // the 10 km limit only means something once the phone's position is known
+  const withDistance = useMemo(() => {
+    if (!shops) return null;
+    const all = shops.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null }));
+    return limited ? withinKm(all, WITHIN_KM) : all;
+  }, [shops, loc, limited]);
   const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec"; // "rec" = daily essentials first, then nearer, then the bigger discount
   const filtering = Boolean(q.trim() || category || under != null);
   const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q, category, under }), sort) : null), [withDistance, q, category, under, sort]);
@@ -184,6 +194,15 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
       (err) => setStatus(err.code === 1 ? "denied" : "error"),
       { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60_000 }
     );
+  }
+
+  function toggleWithin() {
+    setWithin((v) => {
+      try {
+        localStorage.setItem(WITHIN_KEY, v ? "0" : "1");
+      } catch {}
+      return !v;
+    });
   }
 
   function forget() {
@@ -302,7 +321,7 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
             {shops && allDeals.length > 0 && (
               <div className="absolute inset-x-0 bottom-0 flex justify-center gap-3">
                 <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏷️ {pl(t, "offersLive", allDeals.length)}</span>
-                <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏪 {pl(t, "shopsNear", shops.length)}</span>
+                <span className="rounded-2xl bg-white/15 px-4 py-2 text-sm font-extrabold ring-1 ring-white/25">🏪 {pl(t, "shopsNear", withDistance.length)}</span>
               </div>
             )}
           </div>
@@ -351,7 +370,7 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
               {strips.bestPercent > 0 && <Highlight i={0} emoji="🔥" title={fillNb(t.upTo, { n: strips.bestPercent })} sub={t.biggestDisc} tone="bg-gradient-to-br from-rose-600 to-orange-500" onClick={pick("top")} />}
               {strips.endingToday > 0 && <Highlight i={1} emoji="⏰" title={fillNb(t.endingTodayN, { n: strips.endingToday })} sub={t.grabNow} tone="bg-gradient-to-br from-amber-500 to-red-500" onClick={pick("ending")} />}
               {strips.newToday > 0 && <Highlight i={2} emoji="🆕" title={fillNb(t.newN, { n: strips.newToday })} sub={t.justAdded} tone="bg-gradient-to-br from-emerald-600 to-teal-500" onClick={pick("newest")} />}
-              <Highlight i={3} emoji="🏪" title={pl(t, "shops", shops.length)} sub={loc ? t.nearYou : t.offersToday} tone="bg-gradient-to-br from-violet-600 to-indigo-500" onClick={toList} />
+              <Highlight i={3} emoji="🏪" title={pl(t, "shops", withDistance.length)} sub={loc ? t.nearYou : t.offersToday} tone="bg-gradient-to-br from-violet-600 to-indigo-500" onClick={toList} />
             </div>
           )}
 
@@ -410,14 +429,16 @@ export default function NearbyApp({ initialShops = null, generatedAt = 0 }) {
               {sortChips.map(([k, v]) => (
                 <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSortKey(k)} className={chip(sort === k)}>{t[`sort_${k}`]}</button>
               ))}
+              {loc && <button type="button" aria-pressed={within} onClick={toggleWithin} className={chip(within)}>{t.withinChip}</button>}
               <button type="button" aria-pressed={under === 500} onClick={() => setUnder(under === 500 ? null : 500)} className={chip(under === 500)}>{t.under500}</button>
               <button type="button" aria-pressed={under === 1000} onClick={() => setUnder(under === 1000 ? null : 1000)} className={chip(under === 1000)}>{t.under1000}</button>
             </div>
             {result.length === 0 ? (
               <div className="rounded-3xl bg-white px-5 py-10 text-center ring-1 ring-stone-200">
                 <p className="text-5xl" aria-hidden="true">🔎</p>
-                <p className="mt-3 text-stone-700">{filtering ? t.noMatch : t.noneListed}</p>
+                <p className="mt-3 text-stone-700">{filtering ? t.noMatch : limited ? t.noneWithin : t.noneListed}</p>
                 {filtering && <button type="button" onClick={clearAll} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">{t.showEverything}</button>}
+                {!filtering && limited && <button type="button" onClick={toggleWithin} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">{t.withinOff}</button>}
               </div>
             ) : (
               <>

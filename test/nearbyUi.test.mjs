@@ -105,3 +105,12 @@ test("the recommended order puts daily essentials first, and the essentials stri
   assert.deepEqual(categoryCounts(shops).map((c) => c.id), ["grocery", "sweets", "fashion"]);
   assert.equal(flattenDeals(shops)[0].shop.lat, null);
 });
+
+test("the 10 km limit keeps shops up to 10 km away and drops the rest (and shops with no known distance)", async () => {
+  const { withinKm, WITHIN_KM } = await import("../lib/nearbyUi.js");
+  const s = (slug, distanceKm) => ({ slug, distanceKm });
+  assert.equal(WITHIN_KM, 10);
+  assert.deepEqual(withinKm([s("a", 0.4), s("b", 10), s("c", 10.01), s("d", 25), s("e", null), s("f", undefined)]).map((x) => x.slug), ["a", "b"]);
+  assert.deepEqual(withinKm([s("a", 4), s("b", 6)], 5).map((x) => x.slug), ["a"]);
+  assert.deepEqual(withinKm(null), []);
+});
