@@ -16,10 +16,13 @@ export async function PUT(req) {
   if (error) return error;
   const rl = await rateLimit(`deallandmark:${user.shopId}`, { limit: 30, windowMs: HOUR });
   if (!rl.ok) return tooMany(rl.retryAfter);
-  const r = cleanLandmark((await readJson(req)).landmark);
+  const body = await readJson(req);
+  if (typeof body.landmark !== "string") return bad("Write a short line (or leave it empty to remove it)"); // a body without it must never wipe the saved line
+  const r = cleanLandmark(body.landmark);
   if (r.error) return bad(r.error);
   await connectDB();
-  const shop = await Shop.findOne({ _id: user.shopId, dealsLimit: { $gt: 0 } }).select("_id slug").lean();
+  // Removing is always allowed; adding needs products to be switched on for the shop.
+  const shop = await Shop.findOne(r.data ? { _id: user.shopId, dealsLimit: { $gt: 0 } } : { _id: user.shopId }).select("_id slug").lean();
   if (!shop) return bad("Products on discount aren’t switched on for your shop", 403);
   await Shop.updateOne({ _id: shop._id }, r.data ? { $set: { dealsLandmark: r.data } } : { $unset: { dealsLandmark: "" } });
   clearNearbyCache();

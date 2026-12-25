@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arrowAngle, bearingDeg, cleanLandmark, compassPoint, distanceM, guideUsable, hasArrived, headingOf, walkUrl } from "../lib/walkCore.js";
+import { unwrapAngle, arrowAngle, bearingDeg, cleanLandmark, compassPoint, distanceM, guideUsable, hasArrived, headingOf, walkUrl } from "../lib/walkCore.js";
 
 const A = { lat: 23.0, lng: 72.5 };
 
@@ -93,4 +93,22 @@ test("the shop's walk extras go on the sheet only when filled", async () => {
   assert.equal(full.entranceUrl, "u");
   assert.equal(full.going, 5);
   assert.equal(full.distanceKm, 0.4);
+});
+
+test("held upright, the heading is where the back of the phone faces", () => {
+  const up = (alpha, beta = 90, gamma = 0) => Math.round(headingOf({ absolute: true, alpha, beta, gamma }));
+  assert.equal(up(0), 0);
+  assert.equal(up(270), 90);
+  assert.equal(up(180), 180);
+  assert.equal(up(90), 270);
+  // flat still uses the top edge
+  assert.equal(Math.round(headingOf({ absolute: true, alpha: 270, beta: 5, gamma: 2 })), 90);
+});
+
+test("the arrow takes the short way across north", () => {
+  assert.equal(unwrapAngle(null, 350), 350);
+  assert.equal(unwrapAngle(359, 1), 361);
+  assert.equal(unwrapAngle(1, 359), -1);
+  assert.equal(unwrapAngle(720, 10), 730);
+  assert.equal(unwrapAngle(10, 100), 100);
 });

@@ -19,6 +19,13 @@ const istDay = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 
  * True when this exact count was already sent from this phone today. The server counts a person once a day anyway, so sending it again only
  * costs a request and database work; this keeps the phone from asking twice. (Not for likes: those can be taken back and given again.)
  */
+const unsend = (key) => {
+  try {
+    const s = JSON.parse(localStorage.getItem("nb_sent") || "null");
+    if (s && Array.isArray(s.keys)) localStorage.setItem("nb_sent", JSON.stringify({ ...s, keys: s.keys.filter((k) => k !== key) }));
+  } catch {}
+};
+
 export function sentToday(key) {
   try {
     const day = istDay();
@@ -32,8 +39,12 @@ export function sentToday(key) {
 
 /** kind: "open" | "directions" | "call". Never blocks or fails the tap. */
 export function tap(slug, kind) {
-  if (sentToday(`t:${kind}:${slug}`)) return;
-  fetch("/api/nearby/tap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, kind, d: who() }), keepalive: true }).catch(() => {});
+  const key = `t:${kind}:${slug}`;
+  if (sentToday(key)) return;
+  // A count that never reached us (no signal) is tried again next time instead of being marked as sent for the day.
+  fetch("/api/nearby/tap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, kind, d: who() }), keepalive: true })
+    .then((res) => res.status >= 500 && unsend(key))
+    .catch(() => unsend(key));
 }
 
 /** kind: "like" | "unlike" | "share" | "click" on ONE product. Counted once per person (a like) or per person per day (click, share). Never blocks or fails the tap. */

@@ -1,7 +1,7 @@
 // The walking help in the Nearby Deals app (browser side): which parts the admin switched on, and the phone's remembered place.
 
 let cached = null; // { flags, at }
-const FRESH_MS = 10 * 60_000;
+const FRESH_MS = 60_000; // an admin switch-off reaches an open app within about a minute (plus the network cache)
 const OFF = { walk: false, compass: false };
 
 /** { walk, compass }. Asked once (then kept ten minutes); any failure means "off", so nothing new ever shows by accident. */

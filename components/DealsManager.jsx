@@ -481,7 +481,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         </section>
       )}
 
-      {guideOn && (
+      {(guideOn || savedLandmark || entrance) && ( // stays while something is saved, so the owner can always change or remove it
         <section className={`${card} space-y-3`} data-testid="find-us">
           <h2 className="text-lg font-bold">{w.dlFindTitle}</h2>
           <p className="text-sm text-muted">{w.dlFindHint}</p>

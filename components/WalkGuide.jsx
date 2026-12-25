@@ -9,7 +9,7 @@ import { savedLocation } from "@/components/nearbyGuide";
 import { mapsUrl, tap } from "@/components/nearbyTap";
 import { rememberHeading } from "@/components/nearbyRecent";
 import { fillNb, fmtDistT } from "@/lib/nearbyLang";
-import { arrowAngle, ARRIVE_M, bearingDeg, compassPoint, distanceM, guideUsable, hasArrived, headingOf, walkUrl } from "@/lib/walkCore";
+import { arrowAngle, bearingDeg, compassPoint, distanceM, guideUsable, hasArrived, headingOf, unwrapAngle, walkUrl } from "@/lib/walkCore";
 
 const DIR_KEY = { n: "dirN", ne: "dirNE", e: "dirE", se: "dirSE", s: "dirS", sw: "dirSW", w: "dirW", nw: "dirNW" };
 const PATH = "M60 170 C 60 110, 150 150, 170 100 S 250 85, 250 40";
@@ -64,8 +64,13 @@ function LiveGuide({ shop }) {
   const bearing = useRef(null);
   const heading = useRef(null);
   const sentArrival = useRef(false);
+  const run = useRef(0); // each start gets a number; stopping or leaving moves it on, so a start that was waiting for a permission prompt knows it is out of date
+  const shown = useRef(null); // the angle as drawn (not wrapped to 0-360), so the arrow never spins the long way round
+  const compassTimer = useRef(null);
 
   const stop = () => {
+    run.current += 1;
+    clearTimeout(compassTimer.current);
     if (watch.current != null) navigator.geolocation.clearWatch(watch.current);
     watch.current = null;
     if (onOrient.current) {
@@ -76,10 +81,19 @@ function LiveGuide({ shop }) {
   };
   useEffect(() => stop, []); // leaving the screen switches the guide off
 
-  const refreshArrow = () => setAngle(arrowAngle(heading.current, bearing.current));
+  const refreshArrow = () => {
+    const a = arrowAngle(heading.current, bearing.current);
+    if (a == null) return setAngle(null);
+    shown.current = unwrapAngle(shown.current, a);
+    setAngle(shown.current);
+  };
 
   async function start() {
     if (!navigator.geolocation) return setState("denied");
+    stop(); // never two guides at once
+    const mine = run.current;
+    setHasCompass(true);
+    shown.current = null;
     setState("wait");
     // iPhone asks for the compass separately, and only from a tap (this is one).
     try {
@@ -90,6 +104,7 @@ function LiveGuide({ shop }) {
     } catch {
       setHasCompass(false);
     }
+    if (mine !== run.current) return; // stopped (or the screen closed) while the phone was asking
     let seenHeading = false;
     onOrient.current = (e) => {
       const h = headingOf(e);
@@ -100,7 +115,7 @@ function LiveGuide({ shop }) {
     };
     window.addEventListener("deviceorientationabsolute", onOrient.current, true);
     window.addEventListener("deviceorientation", onOrient.current, true);
-    setTimeout(() => !seenHeading && setHasCompass(false), 3000);
+    compassTimer.current = setTimeout(() => !seenHeading && setHasCompass(false), 3000);
     watch.current = navigator.geolocation.watchPosition(
       (p) => {
         const here = { lat: p.coords.latitude, lng: p.coords.longitude };

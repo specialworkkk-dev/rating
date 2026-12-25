@@ -54,8 +54,8 @@ export async function DELETE() {
   const { user, error } = await requireShopOwner();
   if (error) return error;
   await connectDB();
-  const before = await Shop.findOneAndUpdate({ _id: user.shopId, dealsLimit: { $gt: 0 } }, { $unset: { dealsEntrance: "" } }, { new: false }).select("slug dealsEntrance").lean();
-  if (!before) return bad("Products on discount aren’t switched on for your shop", 403);
+  const before = await Shop.findOneAndUpdate({ _id: user.shopId }, { $unset: { dealsEntrance: "" } }, { new: false }).select("slug dealsEntrance").lean();
+  if (!before) return bad("Shop not found", 404);
   clearNearbyCache();
   clearShopCache(before.slug);
   if (before.dealsEntrance) await deleteImage(before.dealsEntrance).catch(() => {});
