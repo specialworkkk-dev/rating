@@ -2,10 +2,13 @@ import { getAdsCached } from "@/lib/ads";
 import { getAreaCached, getNearbyCached, getNearbySearch } from "@/lib/deals";
 import { AREA_SIZES, cellOf, parseCell, searchable } from "@/lib/dealsArea";
 import { DEAL_CATEGORY_IDS } from "@/lib/dealsCore";
+import { memoBody } from "@/lib/bodyMemo";
 import { bad } from "@/lib/http";
 import { memLimit } from "@/lib/memLimit";
 import { getClientIp, hashIp, ipGroup, MINUTE, tooMany } from "@/lib/rateLimit";
 
+const BODY_MS = 5000; // the built answer is reused for 5 seconds on this server (the shared cache underneath is 30 seconds)
+const jsonText = (text, headers) => new Response(text, { headers: { "Content-Type": "application/json", ...headers } });
 const CACHE = { "Cache-Control": "public, max-age=20, s-maxage=30, stale-while-revalidate=30" };
 
 /**
@@ -45,9 +48,16 @@ export async function GET(req) {
   if (q) return Response.json({ shops: [], ads: await getAdsCached(), mode: "search" }); // one letter is too short to search
   if (cell) {
     const n = Number(sp.get("n"));
-    const [shops, ads] = await Promise.all([getAreaCached(cell, AREA_SIZES.includes(n) ? n : AREA_SIZES[0]), getAdsCached()]);
-    return Response.json({ shops, ads, mode: "area" }, { headers: CACHE });
+    const size = AREA_SIZES.includes(n) ? n : AREA_SIZES[0];
+    const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}`, BODY_MS, async () => {
+      const [shops, ads] = await Promise.all([getAreaCached(cell, size), getAdsCached()]);
+      return { shops, ads, mode: "area" };
+    });
+    return jsonText(text, CACHE);
   }
-  const [shops, ads] = await Promise.all([getNearbyCached(), getAdsCached()]);
-  return Response.json({ shops, ads, mode: "global" }, { headers: CACHE });
+  const text = await memoBody("g", BODY_MS, async () => {
+    const [shops, ads] = await Promise.all([getNearbyCached(), getAdsCached()]);
+    return { shops, ads, mode: "global" };
+  });
+  return jsonText(text, CACHE);
 }
