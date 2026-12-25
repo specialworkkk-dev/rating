@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import AdPicture from "@/components/AdPicture";
 import { useNb } from "@/components/NbLang";
 import { scrollBehavior, sentToday, who } from "@/components/nearbyTap";
 import { adsFor } from "@/lib/adsCore";
@@ -9,6 +10,7 @@ import { istToday } from "@/lib/dealsCore";
 import { fillNb } from "@/lib/nearbyLang";
 
 const ROTATE_MS = 5000;
+const CTA = { shop: "adCtaShop", call: "adCtaCall", whatsapp: "adCtaChat", link: "adCtaLink" }; // the button words by where a tap goes
 const SEEN_MS = 1000; // a banner counts as seen after it has been at least half on screen for this long
 const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
@@ -112,23 +114,17 @@ export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
   const hold = { onPointerEnter: () => setHolding(true), onPointerLeave: () => setHolding(false), onFocus: () => setHolding(true), onBlur: () => setHolding(false), onTouchStart: () => setHolding(true), onTouchEnd: () => setTimeout(() => setHolding(false), 4000) };
 
   return (
-    <section aria-roledescription="carousel" aria-label={t.adRegion} className="mx-auto w-full lg:max-w-3xl" data-testid="ads" {...hold}>
-      <div ref={track} onScroll={onScroll} className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl shadow-md ring-1 ring-stone-200 ${noScrollbar}`}>
+    <section aria-roledescription="carousel" aria-label={t.adRegion} className="mx-auto w-full lg:max-w-4xl" data-testid="ads" {...hold}>
+      <div ref={track} onScroll={onScroll} className={`flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-3xl shadow-lg ring-1 ring-stone-200 ${noScrollbar}`}>
         {list.map((a, i) => {
           const inner = (
-            // eslint-disable-next-line @next/next/no-img-element -- ad pictures are already sized and served from our own image storage
-            <img
-              src={a.img[lang] || a.img.en}
-              alt={a.alt}
-              width={1200}
-              height={400}
-              loading={i === 0 ? "eager" : "lazy"}
-              fetchPriority={i === 0 ? "high" : "auto"}
-              decoding="async"
-              draggable={false}
-              onError={() => setBroken((b) => new Set(b).add(a.id))}
-              className="block aspect-[3/1] w-full bg-stone-100 object-cover"
-            />
+            <>
+              <AdPicture src={a.img[lang] || a.img.en} alt={a.alt} eager={i === 0} onError={() => setBroken((b) => new Set(b).add(a.id))} />
+              <span aria-hidden="true" className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-extrabold text-stone-900 shadow-md ring-1 ring-black/5 sm:text-sm">
+                {t[CTA[a.kind]] || t.adCtaLink}
+                <svg viewBox="0 0 24 24" className="size-3.5 fill-none stroke-current" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+              </span>
+            </>
           );
           const common = { "data-ad": a.id, "data-testid": "ad", onClick: () => count(a.id, "click"), className: "block w-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-emerald-700" };
           return (
@@ -138,7 +134,7 @@ export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
               ) : (
                 <a href={a.href} {...(a.newTab ? { target: "_blank" } : {})} rel="noopener noreferrer sponsored" {...common}>{inner}</a>
               )}
-              <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] leading-none font-extrabold tracking-wide text-white uppercase backdrop-blur-sm">{t.adTag}</span>
+              <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-[10px] leading-none font-extrabold tracking-wide text-white uppercase backdrop-blur-sm">{t.adTag}</span>
             </div>
           );
         })}

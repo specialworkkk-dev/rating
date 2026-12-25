@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "@/components/ui";
+import AdPicture from "@/components/AdPicture";
 import { AD_MAX_SHOWN, adStatus, ctr } from "@/lib/adsCore";
 import { fmtRs } from "@/lib/dealsBillingCore";
 import { withPhotoImage } from "@/lib/readPhoto";
@@ -40,8 +41,8 @@ const toBody = (f, paused) => ({
   area: f.areaOn ? { lat: f.lat, lng: f.lng, km: f.km } : null, price: f.price, paid: f.paid, paused,
 });
 
-/** A banner picture made small enough for a phone (at most 1200 px wide), as WebP (or JPEG where the phone can't make WebP). */
-async function shrink(file, max = 1200) {
+/** A banner picture made small enough for a phone (at most 1600 px wide), as WebP (or JPEG where the phone can't make WebP). */
+async function shrink(file, max = 1600) {
   return withPhotoImage(file, (img) => {
     const w0 = img.naturalWidth || img.width;
     const h0 = img.naturalHeight || img.height;
@@ -65,17 +66,19 @@ async function shrink(file, max = 1200) {
   });
 }
 
-/** What the customer sees: the picture at the banner's shape, with the small "Ad" tag. */
-function Preview({ src, alt }) {
+const CTA_EN = { shop: "View shop", call: "Call now", whatsapp: "Chat now", link: "Learn more" };
+
+/** What the customer sees: the picture at the banner's shape, with the small "Ad" tag and the button. */
+function Preview({ src, alt, kind = "link" }) {
   return (
-    <div className="relative mx-auto w-full max-w-md overflow-hidden rounded-2xl shadow-md ring-1 ring-stone-200">
+    <div className="relative mx-auto w-full max-w-xl overflow-hidden rounded-3xl shadow-lg ring-1 ring-stone-200">
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element -- admin preview of an uploaded picture
-        <img src={src} alt={alt || "Banner preview"} className="block aspect-[3/1] w-full bg-stone-100 object-cover" />
+        <AdPicture src={src} alt={alt || "Banner preview"} eager />
       ) : (
-        <div className="grid aspect-[3/1] w-full place-items-center bg-stone-100 text-xs text-stone-500">No picture yet</div>
+        <div className="grid aspect-[2/1] w-full place-items-center bg-stone-100 text-xs text-stone-500">No picture yet</div>
       )}
-      <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] leading-none font-extrabold tracking-wide text-white uppercase">Ad</span>
+      <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-[10px] leading-none font-extrabold tracking-wide text-white uppercase">Ad</span>
+      {src && <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-extrabold text-stone-900 shadow-md ring-1 ring-black/5">{CTA_EN[kind] || CTA_EN.link} ›</span>}
     </div>
   );
 }
@@ -167,16 +170,16 @@ function Editor({ start, uploads, places, placesCapped, onSaved, onCancel }) {
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-semibold">Banner pictures</legend>
-        <p className="text-xs text-stone-500">Best size 1200 × 400 pixels (3 wide to 1 tall). Keep the words in the middle. JPG, PNG or WebP. It is shrunk for phones automatically. {!uploads && <b className="text-red-700">Picture uploads aren’t set up yet, so a banner can’t be saved.</b>}</p>
+        <p className="text-xs text-stone-500">Best size 1600 × 800 pixels (2 wide to 1 tall, like a big shop-window banner). Keep the words and the offer in the middle, away from the bottom-right corner where the button sits. An older 3 to 1 picture still works: it is shown whole on a soft blurred background. JPG, PNG or WebP. It is shrunk for phones automatically. {!uploads && <b className="text-red-700">Picture uploads aren’t set up yet, so a banner can’t be saved.</b>}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           {SLOTS.map((s) => (
             <div key={s.key} className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
               <p className="text-sm font-medium">{s.label}</p>
               {f[s.key] ? (
                 // eslint-disable-next-line @next/next/no-img-element -- admin preview of an uploaded picture
-                <img src={f[s.key]} alt="" className="aspect-[3/1] w-full rounded-lg object-cover ring-1 ring-stone-200" />
+                <div className="overflow-hidden rounded-lg ring-1 ring-stone-200"><AdPicture src={f[s.key]} /></div>
               ) : (
-                <div className="grid aspect-[3/1] w-full place-items-center rounded-lg bg-white text-xs text-stone-500 ring-1 ring-stone-200">{s.note}</div>
+                <div className="grid aspect-[2/1] w-full place-items-center rounded-lg bg-white text-xs text-stone-500 ring-1 ring-stone-200">{s.note}</div>
               )}
               <div className="flex flex-wrap items-center gap-2">
                 <label className={`${btnSecondary} cursor-pointer !px-3 !py-1.5 !text-xs ${up || !uploads ? "pointer-events-none opacity-60" : ""}`}>
@@ -269,7 +272,7 @@ function Editor({ start, uploads, places, placesCapped, onSaved, onCancel }) {
             {SLOTS.map((s) => <button key={s.key} type="button" onClick={() => setLang(s.key)} aria-pressed={lang === s.key} className={`rounded-full px-2.5 py-1 font-medium ${lang === s.key ? "bg-ink text-white" : "bg-stone-100 text-stone-700"}`}>{s.label.split(" ")[0]}</button>)}
           </div>
         </div>
-        <Preview src={shown} alt={f.advertiser} />
+        <Preview src={shown} alt={f.advertiser} kind={f.kind} />
       </div>
 
       {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="ad-error">{err}</p>}
@@ -390,7 +393,7 @@ export default function AdminAds({ initial, initialOn, today, uploads, places = 
             return (
               <li key={a.id} className={`${card} space-y-3`} data-testid="ad-row" data-status={st}>
                 <div className="flex flex-wrap gap-4">
-                  <div className="w-full sm:w-56"><Preview src={a.image} alt={a.advertiser} /></div>
+                  <div className="w-full sm:w-56"><Preview src={a.image} alt={a.advertiser} kind={a.target?.kind} /></div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-bold">{a.title}</h3>

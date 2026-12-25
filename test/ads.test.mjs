@@ -120,7 +120,7 @@ test("an area ad needs the phone's position to be inside the circle", () => {
 
 test("the app never receives the price or payment", () => {
   const p = publicAd({ _id: "a".repeat(24), advertiser: "Sharma", image: "https://i/x.webp", imageHi: "https://i/h.webp", target: { kind: "shop", value: "s-s" }, startsOn: "2026-11-01", endsOn: "2026-11-02", price: 5000, paid: true, title: "secret", createdBy: "admin@x" });
-  assert.deepEqual(Object.keys(p).sort(), ["alt", "area", "endsOn", "href", "id", "img", "newTab", "order", "startsOn"]);
+  assert.deepEqual(Object.keys(p).sort(), ["alt", "area", "endsOn", "href", "id", "img", "kind", "newTab", "order", "startsOn"]);
   assert.equal(p.img.gu, "https://i/x.webp", "a language without its own picture uses the English one");
   assert.equal(p.img.hi, "https://i/h.webp");
   assert.equal(publicAd({ _id: "a", advertiser: "x", image: "", target: { kind: "shop", value: "a" } }), null);
@@ -133,5 +133,5 @@ test("tap rate", () => {
 });
 
 test("the banner's words exist in all three languages", () => {
-  for (const l of ["en", "hi", "gu"]) for (const k of ["adTag", "adRegion", "adDot", "adPause", "adPlay"]) assert.ok(NB[l][k], `${l}.${k}`);
+  for (const l of ["en", "hi", "gu"]) for (const k of ["adTag", "adRegion", "adDot", "adPause", "adPlay", "adCtaShop", "adCtaCall", "adCtaChat", "adCtaLink"]) assert.ok(NB[l][k], `${l}.${k}`);
 });
