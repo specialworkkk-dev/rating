@@ -16,23 +16,23 @@ function Card({ p, keys, top, color, days }) {
   const trend = TREND[trendOf(p.series)];
   const best = bestDay(p.series, keys);
   const line = smooth(p.series, smoothSpan(days));
+  // Shown on the picture, so a card with a status is the same height as the others.
+  const state = p.removed ? ["Removed", "bg-stone-700 text-white"] : p.hidden ? ["Hidden", "bg-amber-200 text-amber-950"] : p.ended ? ["Ended", "bg-stone-300 text-stone-900"] : null;
   return (
     <li className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200" data-testid="trend-row">
       <div className="flex gap-3">
-        <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-stone-100">
+        <div className="relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-stone-100">
           {p.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.imageUrl} alt={p.name} className="h-full w-full object-cover" />
           ) : (
             <span className="text-3xl" aria-hidden="true">{p.removed ? "🗑️" : p.hidden ? "🙈" : "🏷️"}</span>
           )}
+          {state && <span className={`absolute inset-x-0 bottom-0 py-0.5 text-center text-[10px] font-bold ${state[1]}`}>{state[0]}</span>}
         </div>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <b className="min-w-0 text-base leading-snug break-words">{p.name}</b>
-            {p.removed && <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-semibold text-stone-700">Removed</span>}
-            {p.hidden && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Hidden by admin</span>}
-            {!p.removed && p.ended && <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-semibold text-stone-700">Ended</span>}
           </p>
           <p className="text-xs text-muted">
             <Link href={`/app/admin/shops/${p.shopId}`} className="underline">{p.shopName}</Link>

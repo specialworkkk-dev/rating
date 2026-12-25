@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ALERTS_EVENT, alertsSupport, currentAlertSub, disableAlerts, enableAlerts, hasReminder, remindMe, savedTopics, touchAlerts, updateAlerts } from "@/components/nearbyAlerts";
+import { ALERTS_EVENT, alertsAreOn, alertsSupport, disableAlerts, enableAlerts, hasReminder, remindMe, savedTopics, touchAlerts, updateAlerts } from "@/components/nearbyAlerts";
 import { useNb } from "@/components/NbLang";
 import { PUSH_TOPICS } from "@/lib/nearbyPushCore";
 
@@ -9,17 +9,18 @@ const HIDE_KEY = "nb_alerts_hide";
 const HIDE_DAYS = 14;
 
 /** Is this phone subscribed right now (re-checked when something changes)? null while unknown. */
-function useSubscribed() {
+function useSubscribed(lang) {
   const [on, setOn] = useState(null);
   useEffect(() => {
     let alive = true;
     const check = async () => {
-      let granted = false;
+      let loc;
       try {
-        granted = "Notification" in window && Notification.permission === "granted";
+        const l = JSON.parse(localStorage.getItem("nb_loc") || "null");
+        if (l && Number.isFinite(l.lat) && Number.isFinite(l.lng)) loc = { lat: l.lat, lng: l.lng };
       } catch {}
-      const sub = granted ? await currentAlertSub() : null;
-      if (alive) setOn(Boolean(sub));
+      const now = await alertsAreOn({ loc, lang });
+      if (alive) setOn(now);
     };
     check();
     window.addEventListener(ALERTS_EVENT, check);
@@ -38,7 +39,7 @@ function useSubscribed() {
  */
 export default function NearbyAlerts({ loc }) {
   const { t, lang } = useNb();
-  const subscribed = useSubscribed();
+  const subscribed = useSubscribed(lang);
   const [support, setSupport] = useState(null);
   const [hidden, setHidden] = useState(true);
   const [topics, setTopics] = useState(PUSH_TOPICS.map((x) => x.id));
@@ -80,10 +81,14 @@ export default function NearbyAlerts({ loc }) {
   if (!support.ok) {
     if (support.why !== "ios" || hidden) return null;
     return (
-      <p className="nb-card rounded-2xl p-3.5 text-sm text-stone-700" data-testid="alerts-ios">
-        <b className="block">{t.alertsTitle}</b>
-        {t.alertsIos}
-      </p>
+      <div className="nb-card flex items-start justify-between gap-3 rounded-2xl p-3.5 text-sm text-stone-700" data-testid="alerts-ios">
+        <p>
+          <b className="block">{t.alertsTitle}</b>
+          {t.alertsIos}
+          <span className="mt-1 block text-xs text-stone-500">{t.alertsIosHave}</span>
+        </p>
+        <button type="button" aria-label="×" onClick={() => { try { localStorage.setItem(HIDE_KEY, String(Date.now())); } catch {} setHidden(true); }} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500" data-testid="alerts-ios-hide">×</button>
+      </div>
     );
   }
   if (subscribed && !editing) {

@@ -7,8 +7,8 @@ export const dayLabel = (key) => fmt.format(new Date(`${key}T00:00:00Z`));
 export const niceMax = (max) => (max <= 4 ? Math.max(2, Math.ceil(max / 2) * 2) : Math.ceil(max / 4) * 4);
 
 /** values: one number per day in `keys`. `top`: the scale's top (shared by the group). */
-export default function TrendChart({ keys, values, top, color, label }) {
-  const W = 300;
+export default function TrendChart({ keys, values, top, color, label, width = 300 }) {
+  const W = width; // a wider graph is drawn wider (not stretched), so its writing stays the same size as in the small ones
   const H = 135;
   const L = 28;
   const R = 14;

@@ -29,11 +29,37 @@ async function registration() {
 /** This phone's subscription, if it has one and the server knows it. null otherwise. */
 export async function currentAlertSub() {
   try {
-    const reg = await navigator.serviceWorker.getRegistration(SCOPE);
+    let reg = await navigator.serviceWorker.getRegistration(SCOPE);
+    if (!reg) reg = (await navigator.serviceWorker.getRegistrations()).find((r) => new URL(r.scope).pathname.replace(/\/$/, "") === SCOPE); // some browsers answer the first question too early after a restart
     return reg ? await reg.pushManager.getSubscription() : null;
   } catch {
     return null;
   }
+}
+
+/** Did this phone's customer turn alerts on here (and not turn them off since)? Kept on the phone, so a lost subscription can be put back without asking again. */
+export const wasTurnedOn = () => {
+  try {
+    return localStorage.getItem("nb_push") != null;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Is this phone subscribed? true / false. A phone that was turned on and has the permission, but whose browser has lost the
+ * subscription (the browser can drop one), is quietly subscribed again: the permission is already given, so nothing is asked.
+ */
+export async function alertsAreOn({ loc, lang } = {}) {
+  let granted = false;
+  try {
+    granted = "Notification" in window && Notification.permission === "granted";
+  } catch {}
+  if (!granted) return false;
+  if (await currentAlertSub()) return true;
+  if (!wasTurnedOn()) return false;
+  const r = await enableAlerts({ topics: savedTopics() || [], loc, lang });
+  return Boolean(r.ok);
 }
 
 const post = (url, method, body) => fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -76,17 +102,19 @@ export async function updateAlerts({ topics, loc, lang }) {
 
 /** The app was opened with a position: keep "near you" true. Quiet; does nothing without a subscription. */
 export async function touchAlerts({ loc, lang }) {
-  // Not on every open: only when the phone has moved about a kilometre or it has been 6 hours (the server keeps the position for a week).
-  try {
-    const last = JSON.parse(localStorage.getItem("nb_touch") || "null");
-    if (last && Date.now() - last.at < 6 * 3600e3 && Math.abs(last.lat - loc.lat) < 0.01 && Math.abs(last.lng - loc.lng) < 0.01 && last.lang === lang) return;
-  } catch {}
   const sub = await currentAlertSub();
   if (!sub) return;
+  // Not on every open: only when the phone has moved about a kilometre, it has been 6 hours (the server keeps the position for a week), or the browser gave it a new subscription.
   try {
-    localStorage.setItem("nb_touch", JSON.stringify({ lat: loc.lat, lng: loc.lng, lang, at: Date.now() }));
+    const last = JSON.parse(localStorage.getItem("nb_touch") || "null");
+    if (last && last.ep === sub.endpoint && Date.now() - last.at < 6 * 3600e3 && Math.abs(last.lat - loc.lat) < 0.01 && Math.abs(last.lng - loc.lng) < 0.01 && last.lang === lang) return;
   } catch {}
-  fetch("/api/nearby/push", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, lat: loc.lat, lng: loc.lng, lang }), keepalive: true }).catch(() => {});
+  try {
+    localStorage.setItem("nb_touch", JSON.stringify({ lat: loc.lat, lng: loc.lng, lang, at: Date.now(), ep: sub.endpoint }));
+  } catch {}
+  const res = await fetch("/api/nearby/push", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, lat: loc.lat, lng: loc.lng, lang }), keepalive: true }).catch(() => null);
+  const json = res?.ok ? await res.json().catch(() => ({})) : {};
+  if (json.known === false && wasTurnedOn()) await enableAlerts({ topics: savedTopics() || [], loc, lang }); // the server had forgotten this phone: tell it again (no question: the permission is given)
 }
 
 export async function disableAlerts() {

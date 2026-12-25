@@ -49,7 +49,7 @@ export default async function TrendingPage({ searchParams }) {
             {m} day{m === 1 ? "" : "s"}
           </Link>
         ))}
-        <span className="mx-1 text-stone-300">|</span>
+        <span className="mx-1 hidden text-stone-300 sm:inline" aria-hidden="true">|</span>
         <Link href={href({ removed: !removed })} className={pill(removed)} data-testid="trend-removed">
           {removed ? "✓ " : ""}Include removed products
         </Link>

@@ -18,7 +18,7 @@ function ShopCard({ s, keys, top, days }) {
         </b>
         {s.area && <p className="text-xs text-muted">{s.area}</p>}
       </div>
-      <dl className={`grid gap-2 text-center ${s.arrived > 0 ? "grid-cols-4" : "grid-cols-3"}`}>
+      <dl className={`grid gap-2 text-center ${s.arrived > 0 ? "grid-cols-2" : "grid-cols-3"}`}>
         {[
           ["🚶 Directions", s.directions, rate == null ? null : `${rate}% of openers went on`],
           ["📞 Calls", s.call, null],
@@ -102,9 +102,9 @@ export default function GoingBoard({ report }) {
           </div>
         ))}
       </dl>
-      <div className="max-w-xl rounded-2xl bg-white p-4 ring-1 ring-stone-200">
+      <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
         <p className="text-sm font-bold">People asking for directions, every day{span > 1 ? ` (${span}-day average)` : ""}</p>
-        <TrendChart keys={keys} values={all} top={allTop} color={BLUE} label={`People who asked for directions per day, all shops, last ${days} days`} />
+        <TrendChart width={760} keys={keys} values={all} top={allTop} color={BLUE} label={`People who asked for directions per day, all shops, last ${days} days`} />
         <p className="text-[11px] text-muted">{peak.v > 0 ? `Busiest day: ${dayLabel(keys[peak.i])} (${peak.v} people)` : "Nobody has asked for directions in this period yet."}</p>
       </div>
       <div>

@@ -38,6 +38,13 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// The browser replaced this phone's subscription: subscribe again with the same settings. The app tells the server the new address the next time it opens.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const old = event.oldSubscription;
+  if (!old || !old.options) return;
+  event.waitUntil(self.registration.pushManager.subscribe(old.options).catch(() => {}));
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = new URL(event.notification.data?.url || "/nearby", self.location.origin).href;
