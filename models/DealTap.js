@@ -15,7 +15,8 @@ const DealTapSchema = new mongoose.Schema(
 );
 
 DealTapSchema.index({ shopId: 1, day: 1, kind: 1 });
-DealTapSchema.index({ day: 1 });
+// day first, then kind and shop: reports that count a period's taps (admin graphs, "people asked for directions today") are answered from the index alone.
+DealTapSchema.index({ day: 1, kind: 1, shopId: 1 });
 DealTapSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.models.DealTap || mongoose.model("DealTap", DealTapSchema);

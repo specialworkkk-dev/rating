@@ -10,27 +10,14 @@ import { fmtNum } from "@/lib/format";
 import { formatINR } from "@/lib/pricing";
 import { phoneDigits, telHref } from "@/lib/phone";
 import { isShopActive } from "@/lib/shop";
-import { adminShop } from "@/lib/shopInput";
-import { getSpikesByShop } from "@/lib/spike";
-import { DELETE_REMINDER_DAYS, DELETE_WITHIN_DAYS, inactiveSince } from "@/lib/deleteShop";
+import { getAdminActivity, getAdminShopRows, getAdminSpikes } from "@/lib/adminHome";
 import { getServiceAlerts } from "@/lib/services";
 import { getSupportInfo } from "@/lib/supportPhone";
-import { getTermsVersion } from "@/lib/tokenSettings";
-import { getActivityByShop, getBurstCountsByShop } from "@/lib/stats";
-import Shop from "@/models/Shop";
-import User from "@/models/User";
+import { getBurstCountsByShop } from "@/lib/stats";
 
 export const metadata = { title: "Admin · Review Booster" };
 
 const PAGE_SIZES = [5, 10, 15, 25];
-
-/** For shops stopped 75+ days ago: the date their data should be deleted by. */
-function deleteReminder(shop) {
-  const since = inactiveSince(shop);
-  if (!since) return null;
-  const days = (Date.now() - new Date(since)) / 864e5;
-  return days >= DELETE_REMINDER_DAYS ? new Date(new Date(since).getTime() + DELETE_WITHIN_DAYS * 864e5).toISOString() : null;
-}
 
 /** Which billing bucket a shop is in right now. */
 function category(s) {
@@ -49,26 +36,20 @@ const SORTERS = {
 export default async function AdminHome({ searchParams }) {
   const me = await requirePagePerm("shops_view");
 
-  const [docs, activity, bursts, spikes, serviceAlerts, termsVersion, support] = await Promise.all([
-    Shop.find().sort({ createdAt: -1 }).lean(),
-    getActivityByShop(30),
+  const [rows, activity, bursts, spikes, serviceAlerts, support] = await Promise.all([
+    getAdminShopRows(),
+    getAdminActivity(),
     getBurstCountsByShop(),
-    getSpikesByShop(),
+    getAdminSpikes(),
     getServiceAlerts(),
-    getTermsVersion(),
     getSupportInfo(),
   ]);
-  const owners = await User.find({ _id: { $in: docs.map((s) => s.ownerId).filter(Boolean) } })
-    .select("name email")
-    .lean();
-  const ownerById = Object.fromEntries(owners.map((o) => [String(o._id), o]));
-  const shops = docs.map((s) => ({
-    ...adminShop(s, ownerById[String(s.ownerId)], termsVersion),
-    live: isShopActive(s),
-    activity: activity[String(s._id)] || { scans: 0, ratings: 0, googleClicks: 0, unread: 0 },
-    bursts: bursts[String(s._id)] || 0,
-    spike: spikes[String(s._id)] || null,
-    deleteBy: deleteReminder(s),
+  const shops = rows.map((s) => ({
+    ...s,
+    live: isShopActive({ status: s.status, trialEndsAt: s.trialEndsAt && new Date(s.trialEndsAt), paidUntil: s.paidUntil && new Date(s.paidUntil) }),
+    activity: activity[s.id] || { scans: 0, ratings: 0, googleClicks: 0, unread: 0 },
+    bursts: bursts[s.id] || 0,
+    spike: spikes[s.id] || null,
   }));
   for (const s of shops) s.category = category(s);
 

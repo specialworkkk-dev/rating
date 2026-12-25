@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
+import { clearAdminShops } from "@/lib/adminHome";
 import { bad, clean, readJson } from "@/lib/http";
 import { requireApiPerm } from "@/lib/session";
 import { isValidEmail } from "@/lib/shopInput";
@@ -57,6 +58,7 @@ export async function POST(req) {
   }
   if (!shop.alertEmail) shop.alertEmail = email;
   await shop.save();
+  await clearAdminShops();
 
   return Response.json(
     { owner: { id: String(owner._id), name: owner.name, email: owner.email }, created: creating },

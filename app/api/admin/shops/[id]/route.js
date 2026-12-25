@@ -3,6 +3,7 @@ import { bad, readJson } from "@/lib/http";
 import { can, shopPatchNeeds } from "@/lib/permissions";
 import { requireApiPerm } from "@/lib/session";
 import { clearShopCache } from "@/lib/shopCache";
+import { clearAdminShops } from "@/lib/adminHome";
 import { deleteShopAndData } from "@/lib/deleteShop";
 import { addMonths, adminShop, parseShopInput } from "@/lib/shopInput";
 import { getTermsVersion } from "@/lib/tokenSettings";
@@ -51,6 +52,7 @@ export async function PATCH(req, { params }) {
   clearShopCache(oldSlug, shop.slug);
 
   const owner = shop.ownerId ? await User.findById(shop.ownerId).select("name email").lean() : null;
+  await clearAdminShops();
   return Response.json({ shop: adminShop(shop.toObject(), owner, await getTermsVersion()) });
 }
 
@@ -73,5 +75,6 @@ export async function DELETE(req, { params }) {
   }
 
   const result = await deleteShopAndData(id);
+  await clearAdminShops();
   return Response.json(result);
 }

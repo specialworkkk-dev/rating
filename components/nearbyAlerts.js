@@ -76,8 +76,16 @@ export async function updateAlerts({ topics, loc, lang }) {
 
 /** The app was opened with a position: keep "near you" true. Quiet; does nothing without a subscription. */
 export async function touchAlerts({ loc, lang }) {
+  // Not on every open: only when the phone has moved about a kilometre or it has been 6 hours (the server keeps the position for a week).
+  try {
+    const last = JSON.parse(localStorage.getItem("nb_touch") || "null");
+    if (last && Date.now() - last.at < 6 * 3600e3 && Math.abs(last.lat - loc.lat) < 0.01 && Math.abs(last.lng - loc.lng) < 0.01 && last.lang === lang) return;
+  } catch {}
   const sub = await currentAlertSub();
   if (!sub) return;
+  try {
+    localStorage.setItem("nb_touch", JSON.stringify({ lat: loc.lat, lng: loc.lng, lang, at: Date.now() }));
+  } catch {}
   fetch("/api/nearby/push", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, lat: loc.lat, lng: loc.lng, lang }), keepalive: true }).catch(() => {});
 }
 

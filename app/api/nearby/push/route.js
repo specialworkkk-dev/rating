@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db";
 import { cleanPushInput } from "@/lib/nearbyPushCore";
 import { KEEP_MS, pushId } from "@/lib/nearbyPush";
 import { isPushServiceUrl } from "@/lib/pushHosts";
+import { memLimit } from "@/lib/memLimit";
 import { getClientIp, hashIp, HOUR, ipGroup, rateLimit, tooMany } from "@/lib/rateLimit";
 import NearbyPush from "@/models/NearbyPush";
 import NearbyRemind from "@/models/NearbyRemind";
@@ -28,7 +29,7 @@ export async function POST(req) {
 
 /** The app was opened (new rough position), or the customer changed what they want. Body: { endpoint, lat?, lng?, topics?, lang? }. Does nothing for a phone we don't know. */
 export async function PATCH(req) {
-  const rl = await rateLimit(`nbpushp:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 120, windowMs: HOUR });
+  const rl = memLimit(`nbpushp:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 120, windowMs: HOUR }); // a quick guard with no database write (the app asks at most every few hours)
   if (!rl.ok) return tooMany(rl.retryAfter);
   const body = await readJson(req);
   if (!okEndpoint(body?.endpoint)) return bad("Invalid");

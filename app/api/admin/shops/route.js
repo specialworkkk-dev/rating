@@ -1,3 +1,4 @@
+import { clearAdminShops } from "@/lib/adminHome";
 import { bad, readJson } from "@/lib/http";
 import { getTermsVersion } from "@/lib/tokenSettings";
 import { can, shopEditFieldsOnly } from "@/lib/permissions";
@@ -40,6 +41,7 @@ export async function POST(req) {
   try {
     const shop = await Shop.create(data);
     clearShopCache(shop.slug); // a "not found" for this link may have been cached
+    await clearAdminShops(); // the list shows the new shop at once
     return Response.json({ shop: adminShop(shop.toObject(), null, await getTermsVersion()) }, { status: 201 });
   } catch (err) {
     if (err?.code === 11000) return bad("That link name is already taken", 409);

@@ -13,14 +13,33 @@ export function who() {
   }
 }
 
+const istDay = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+
+/**
+ * True when this exact count was already sent from this phone today. The server counts a person once a day anyway, so sending it again only
+ * costs a request and database work; this keeps the phone from asking twice. (Not for likes: those can be taken back and given again.)
+ */
+export function sentToday(key) {
+  try {
+    const day = istDay();
+    const s = JSON.parse(localStorage.getItem("nb_sent") || "null");
+    const keys = s?.day === day && Array.isArray(s.keys) ? s.keys : [];
+    if (keys.includes(key)) return true;
+    localStorage.setItem("nb_sent", JSON.stringify({ day, keys: [...keys, key].slice(-300) }));
+  } catch {}
+  return false;
+}
+
 /** kind: "open" | "directions" | "call". Never blocks or fails the tap. */
 export function tap(slug, kind) {
+  if (sentToday(`t:${kind}:${slug}`)) return;
   fetch("/api/nearby/tap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, kind, d: who() }), keepalive: true }).catch(() => {});
 }
 
 /** kind: "like" | "unlike" | "share" | "click" on ONE product. Counted once per person (a like) or per person per day (click, share). Never blocks or fails the tap. */
 export function react(dealId, kind) {
   if (typeof dealId !== "string") return;
+  if ((kind === "click" || kind === "share") && sentToday(`r:${kind}:${dealId}`)) return;
   fetch("/api/nearby/react", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dealId, kind, d: who() }), keepalive: true }).catch(() => {});
 }
 

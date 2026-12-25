@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNb } from "@/components/NbLang";
-import { scrollBehavior, who } from "@/components/nearbyTap";
+import { scrollBehavior, sentToday, who } from "@/components/nearbyTap";
 import { adsFor } from "@/lib/adsCore";
 import { istToday } from "@/lib/dealsCore";
 import { fillNb } from "@/lib/nearbyLang";
@@ -14,6 +14,7 @@ const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 /** Count a view or a tap (once per person per day; the server decides). Never blocks or fails the tap. */
 function count(id, kind) {
+  if (sentToday(`a:${kind}:${id}`)) return; // already sent today from this phone; the server counts once a day anyway
   fetch("/api/nearby/ad", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, kind, d: who() }), keepalive: true }).catch(() => {});
 }
 
