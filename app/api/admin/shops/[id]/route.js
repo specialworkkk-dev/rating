@@ -7,6 +7,8 @@ import { deleteShopAndData } from "@/lib/deleteShop";
 import { addMonths, adminShop, parseShopInput } from "@/lib/shopInput";
 import { getTermsVersion } from "@/lib/tokenSettings";
 import Shop from "@/models/Shop";
+
+const REPORT_VALID_MS = 12 * 3_600_000; // a report made in the last 12 hours unlocks the delete
 import User from "@/models/User";
 
 export async function PATCH(req, { params }) {
@@ -59,10 +61,13 @@ export async function DELETE(req, { params }) {
 
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");
-  const shop = await Shop.findById(id).select("slug").lean();
+  const shop = await Shop.findById(id).select("slug closingReportAt").lean();
   if (!shop) return bad("Shop not found", 404);
 
-  const { confirm } = await readJson(req);
+  const { confirm, withoutReport } = await readJson(req);
+  // Deleting is for good, so the closing report (ratings analysis, feedback, offers, deals, plan) must be downloaded first.
+  const fresh = shop.closingReportAt && Date.now() - new Date(shop.closingReportAt).getTime() < REPORT_VALID_MS;
+  if (!fresh && withoutReport !== true) return Response.json({ error: "Download the closing report first. It is the only copy once the shop is deleted.", code: "need_report" }, { status: 409 });
   if (typeof confirm !== "string" || confirm.trim().toLowerCase() !== shop.slug) {
     return bad(`Type the shop’s link name (${shop.slug}) to confirm`);
   }

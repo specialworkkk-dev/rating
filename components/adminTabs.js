@@ -5,6 +5,7 @@ export const DEALS_TABS = [
   { href: "/app/admin/deals", label: "Shops & limits", icon: "🏷️", perm: "deals" },
   { href: "/app/admin/deals/billing", label: "Billing", icon: "💳", perm: "deals_billing" },
   { href: "/app/admin/deals/overdue", label: "Overdue", icon: "⏰", perm: "deals_billing" },
+  { href: "/app/admin/deals/trending", label: "Trending", icon: "📈", perm: "deals" },
   { href: "/app/admin/deals/promote", label: "Share the app", icon: "📣", perm: "deals" },
   { href: "/app/admin/deals/ads", label: "Ads", icon: "📢", perm: "deals" },
 ];

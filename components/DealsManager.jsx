@@ -120,7 +120,7 @@ function NumbersCard({ n, w }) {
   );
 }
 
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -137,6 +137,8 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const failText = (err) => (err instanceof PhotoReadError ? w.dlPhotoRead : isNetworkError(err) ? w.dlNoNet : err.message);
   const httpMsg = (res, json, fallback) => json?.error || (res.status === 429 ? w.dlTooMany : res.status === 413 || res.status >= 500 ? w.dlUpFail : fallback);
   const [deals, setDeals] = useState(initialDeals);
+  const [ended, setEnded] = useState(initialEnded); // recently ended products the owner can put back
+  const [upMsg, setUpMsg] = useState(null);
   const [loc, setLoc] = useState(initialLocation);
   const [editingLoc, setEditingLoc] = useState(!initialLocation);
   const [locDraft, setLocDraft] = useState(initialLocation || { lat: "", lng: "", area: "", address: "" });
@@ -343,12 +345,31 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       const res = await api(`/api/dashboard/deals/${d.id}`, { method: "DELETE", headers: hx });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t remove it");
       setDeals((all) => all.filter((x) => x.id !== d.id));
+      setEnded((all) => all.filter((x) => x.id !== d.id));
     } catch (err) {
       setMsg({ type: "error", text: failText(err) });
     } finally {
       setRemoving(null);
     }
   }
+
+  // New prices and/or a new last day for a product (or an ended one put back). Resolves to an error text, or null when it worked.
+  async function updateDeal(d, body) {
+    setUpMsg(null);
+    try {
+      const res = await api(`/api/dashboard/deals/${d.id}`, { method: "PUT", headers: jsonH, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return httpMsg(res, json, w.dlUpFail);
+      const next = { ...json.deal, stats: d.stats };
+      setEnded((all) => all.filter((x) => x.id !== d.id));
+      setDeals((all) => (all.some((x) => x.id === d.id) ? all.map((x) => (x.id === d.id ? next : x)) : [next, ...all]));
+      setUpMsg({ type: "ok", text: fill(w.dlUpdated, { name: d.name }) });
+      return null;
+    } catch (err) {
+      return failText(err);
+    }
+  }
+  const upProps = (d) => ({ minEnds, maxEnds, price, onSave: (body) => updateDeal(d, body) });
 
   const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
 
@@ -592,14 +613,26 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             <p className="mt-1 text-xs text-muted">{w.dlStatHint}</p>
           </div>
         )}
+        <Msg m={upMsg} />
         {deals.length === 0 ? (
           <p className="rounded-2xl bg-stone-100 px-4 py-6 text-center text-sm text-muted">{w.dlNone}</p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
             {deals.map((d) => (
-              <OwnerProductCard key={d.id} d={d} w={w} endLabel={fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })} daysLeft={daysLeft(d)} onRemove={() => remove(d)} removing={removing === d.id} />
+              <OwnerProductCard key={d.id} d={d} w={w} endLabel={fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })} daysLeft={daysLeft(d)} onRemove={() => remove(d)} removing={removing === d.id} update={upProps(d)} />
             ))}
           </ul>
+        )}
+        {ended.length > 0 && (
+          <div className="space-y-3 pt-2" data-testid="ended-section">
+            <h2 className="text-lg font-bold">{w.dlEndedTitle}</h2>
+            <p className="text-xs text-muted">{full ? w.dlEndedFull : w.dlEndedHint}</p>
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {ended.map((d) => (
+                <OwnerProductCard key={d.id} d={d} w={w} ended endLabel={fill(w.dlEndedOn, { d: endFmt.format(new Date(d.endsAt)) })} onRemove={() => remove(d)} removing={removing === d.id} update={upProps(d)} />
+              ))}
+            </ul>
+          </div>
         )}
       </section>
     </div>

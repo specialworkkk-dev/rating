@@ -36,6 +36,7 @@ const ShopSchema = new mongoose.Schema(
     status: { type: String, enum: ["trial", "active", "paused"], default: "trial" },
     trialEndsAt: Date,
     paidUntil: Date,
+    closingReportAt: Date, // the admin downloaded the closing report (needed before the shop can be deleted)
     plan: { type: String, enum: ["basic", "premium"], default: "basic" },
     // What this shop pays per month, in rupees. Set per shop by the admin.
     monthlyPrice: { type: Number, default: 499, min: 0, max: 1_000_000 },

@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { OffBadge, Photo } from "@/components/NearbyDeal";
-import { categoryById } from "@/lib/dealsCore";
+import ProductUpdate from "@/components/ProductUpdate";
+import { categoryById, istToday } from "@/lib/dealsCore";
+
+const nextDay = (key) => new Date(Date.parse(`${key}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
 const fill = (text, vars) => Object.entries(vars).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, v), text);
@@ -63,14 +66,35 @@ function StatTiles({ s, w }) {
  * One product as the owner sees it: the same look customers get (whole photo, ribbon, prices), then how long it runs,
  * what customers did with it, and Remove.
  */
-export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, removing }) {
+export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, removing, ended = false, update = null }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickErr, setQuickErr] = useState(null);
+  const today = update?.minEnds;
+  const endDay = istToday(new Date(d.endsAt));
+  const tomorrow = today ? nextDay(today) : null;
+  // One tap, same prices: a live product that ends today carries on tomorrow; an ended one is put back for today.
+  const quickEnd = !update ? null : ended ? today : endDay <= today && tomorrow <= update.maxEnds ? tomorrow : null;
+  // Saved: close the panel (the card may already be gone: an ended product moves up to the live list).
+  const saveUpdate = async (body) => {
+    const out = await update.onSave(body);
+    if (!out) setEditing(false);
+    return out;
+  };
+  async function quick() {
+    setQuickBusy(true);
+    setQuickErr(null);
+    const out = await update.onSave({ oldPrice: d.oldPrice ?? "", newPrice: d.newPrice ?? "", percent: d.oldPrice == null ? d.percent ?? "" : "", endsOn: quickEnd });
+    setQuickBusy(false);
+    if (out) setQuickErr(out);
+  }
   const cat = d.category ? categoryById(d.category) : null;
   const save = d.oldPrice != null && d.newPrice != null && d.oldPrice > d.newPrice ? d.oldPrice - d.newPrice : null;
   const photo = <Photo d={d} fill className="aspect-[4/3] w-full" pad="p-3" />;
   return (
-    <li className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200" data-testid="owner-product">
-      <div className="relative">
+    <li className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200" data-testid={ended ? "ended-product" : "owner-product"}>
+      <div className={`relative ${ended ? "opacity-70 grayscale" : ""}`}>
         <OffBadge percent={d.percent} />
         {d.imageUrl ? (
           <button type="button" onClick={() => setOpen(true)} className="block w-full cursor-zoom-in" aria-label={`${w.dlViewPhoto}: ${d.name}`}>
@@ -96,10 +120,28 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
         </div>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="rounded-full bg-stone-100 px-2.5 py-1 font-medium text-stone-700">📅 {endLabel}</span>
-          <span suppressHydrationWarning className="rounded-full bg-sky-50 px-2.5 py-1 font-semibold text-sky-800">{daysLeft}</span>
+          {ended ? (
+            <span className="rounded-full bg-stone-200 px-2.5 py-1 font-semibold text-stone-700">{w.dlEnded}</span>
+          ) : (
+            <span suppressHydrationWarning className="rounded-full bg-sky-50 px-2.5 py-1 font-semibold text-sky-800">{daysLeft}</span>
+          )}
         </p>
         <StatTiles s={d.stats} w={w} />
         {d.hidden && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{w.dlHidden}</p>}
+        {update && !editing && (
+          <div className="flex flex-wrap gap-2">
+            {quickEnd && (
+              <button type="button" onClick={quick} disabled={quickBusy} className="flex-1 rounded-xl bg-ink px-3 py-2 text-sm font-bold text-white disabled:opacity-60" data-testid={ended ? "put-back-btn" : "keep-tomorrow-btn"}>
+                {quickBusy ? w.dlUpSaving : ended ? w.dlUpPutBack : w.dlUpKeep}
+              </button>
+            )}
+            <button type="button" onClick={() => setEditing(true)} className="flex-1 rounded-xl border border-stone-300 px-3 py-2 text-sm font-semibold hover:bg-stone-50" data-testid="update-btn" aria-label={`${w.dlUpdate} ${d.name}`}>
+              ✏️ {w.dlUpdate}
+            </button>
+          </div>
+        )}
+        {quickErr && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="quick-error">{quickErr}</p>}
+        {update && editing && <ProductUpdate d={d} w={w} ended={ended} minEnds={update.minEnds} maxEnds={update.maxEnds} price={update.price} onSave={saveUpdate} onClose={() => setEditing(false)} />}
         <button
           type="button"
           onClick={onRemove}
