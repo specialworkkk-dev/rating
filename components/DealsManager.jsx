@@ -120,7 +120,7 @@ function NumbersCard({ n, w }) {
   );
 }
 
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -157,6 +157,13 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [front, setFront] = useState(initialShopPhoto); // photo of the shop front (url)
   const [frontBusy, setFrontBusy] = useState(false);
   const [frontMsg, setFrontMsg] = useState(null);
+  const [landmark, setLandmark] = useState(initialLandmark); // one line to find the shop (optional; only while the admin has the walk preview on)
+  const [savedLandmark, setSavedLandmark] = useState(initialLandmark);
+  const [savingLm, setSavingLm] = useState(false);
+  const [lmMsg, setLmMsg] = useState(null);
+  const [entrance, setEntrance] = useState(initialEntrance); // small photo of the entrance (url)
+  const [entBusy, setEntBusy] = useState(false);
+  const [entMsg, setEntMsg] = useState(null);
   const needFront = canUploadPhoto && !front; // products need the shop photo first, so customers can recognise the shop
 
   const blank = { name: "", oldPrice: "", newPrice: "", percent: "", endsOn: defaultEnds, category: "" };
@@ -260,6 +267,63 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       setHoursMsg({ type: "error", text: failText(err) });
     } finally {
       setSavingHours(false);
+    }
+  }
+
+  async function saveLandmark(e) {
+    e?.preventDefault?.();
+    setSavingLm(true);
+    setLmMsg(null);
+    try {
+      const res = await api("/api/dashboard/deals/landmark", { method: "PUT", headers: jsonH, body: JSON.stringify({ landmark }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
+      const v = json.landmark || "";
+      setLandmark(v);
+      setSavedLandmark(v);
+      setLmMsg({ type: "ok", text: v ? w.dlLmSaved : w.dlLmCleared });
+    } catch (err) {
+      setLmMsg({ type: "error", text: failText(err) });
+    } finally {
+      setSavingLm(false);
+    }
+  }
+
+  async function pickEntrance(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setEntBusy(true);
+    setEntMsg(null);
+    try {
+      const small = await shrinkPhoto(file, 800);
+      const body = new FormData();
+      body.append("file", new File([small], small.type === "image/webp" ? "entrance.webp" : "entrance.jpg", { type: small.type }));
+      const res = await api("/api/dashboard/deals/entrance-photo", { method: "POST", headers: hx, body });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
+      setEntrance(json.url);
+      setEntMsg({ type: "ok", text: w.dlEntSaved });
+    } catch (err) {
+      setEntMsg({ type: "error", text: failText(err) });
+    } finally {
+      setEntBusy(false);
+    }
+  }
+
+  async function removeEntrance() {
+    setEntBusy(true);
+    setEntMsg(null);
+    try {
+      const res = await api("/api/dashboard/deals/entrance-photo", { method: "DELETE", headers: hx });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
+      setEntrance(null);
+      setEntMsg({ type: "ok", text: w.dlEntRemoved });
+    } catch (err) {
+      setEntMsg({ type: "error", text: failText(err) });
+    } finally {
+      setEntBusy(false);
     }
   }
 
@@ -414,6 +478,37 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickFront} disabled={frontBusy} className="sr-only" aria-label="Photo of your shop" />
           </label>
           <Msg m={frontMsg} />
+        </section>
+      )}
+
+      {guideOn && (
+        <section className={`${card} space-y-3`} data-testid="find-us">
+          <h2 className="text-lg font-bold">{w.dlFindTitle}</h2>
+          <p className="text-sm text-muted">{w.dlFindHint}</p>
+          <form onSubmit={saveLandmark} className="space-y-2">
+            <label className="block text-sm font-medium text-stone-700">{w.dlLmLabel}
+              <input type="text" maxLength={80} className={`${inputClass} mt-1`} value={landmark} placeholder={w.dlLmPh} onChange={(e) => setLandmark(e.target.value)} data-testid="landmark-input" />
+            </label>
+            <button disabled={savingLm || landmark.trim() === savedLandmark} className={btnPrimary} data-testid="landmark-save">{savingLm ? w.dlSaving : w.dlLmSave}</button>
+          </form>
+          <Msg m={lmMsg} />
+          {canUploadPhoto && (
+            <div className="space-y-2 border-t border-stone-200 pt-3">
+              <p className="text-sm font-medium text-stone-700">{w.dlEntTitle}</p>
+              {entrance && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={entrance} alt="Entrance" className="aspect-[16/10] w-full rounded-2xl bg-stone-100 object-contain ring-1 ring-stone-200" data-testid="entrance-preview" />
+              )}
+              <div className="flex flex-wrap gap-2">
+                <label className={`${entrance ? btnSecondary : btnPrimary} cursor-pointer text-center focus-within:ring-2 focus-within:ring-brand-500`}>
+                  {entBusy ? w.dlUploading : entrance ? w.dlEntChange : w.dlEntAdd}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickEntrance} disabled={entBusy} className="sr-only" aria-label="Photo of the entrance" data-testid="entrance-file" />
+                </label>
+                {entrance && <button type="button" disabled={entBusy} onClick={removeEntrance} className={btnSecondary}>{w.dlEntRemove}</button>}
+              </div>
+              <Msg m={entMsg} />
+            </div>
+          )}
         </section>
       )}
 

@@ -9,6 +9,7 @@ import { shopNumbers } from "@/lib/dealsNumbers";
 import { dueState, rulesFor } from "@/lib/dealsBillingCore";
 import { DEAL_DEFAULT_DAYS, istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
+import { getGuideFlags } from "@/lib/nearbyGuide";
 import { imageStore } from "@/lib/imageStore";
 import { tr } from "@/lib/ownerLang";
 import Deal from "@/models/Deal";
@@ -30,13 +31,14 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   // Everything the screen needs is asked at the same time (one trip to the database, not three in a row).
   // A shop on a fixed monthly price shows no per-product bill, so that part is not even worked out.
   const flat = shop.dealsFee > 0;
-  const [found, ended, settings, bill, reactRows, numbers] = await Promise.all([
+  const [found, ended, settings, bill, reactRows, numbers, guide] = await Promise.all([
     Deal.find({ shopId: shop._id, endsAt: { $gte: new Date() } }).sort({ createdAt: -1 }).limit(100).lean(),
     Deal.find({ shopId: shop._id, endsAt: { $lt: new Date() } }).sort({ endsAt: -1 }).limit(12).lean(), // recently ended: the owner can put one back
     getDealsSettings(),
     flat ? { products: 0, days: 0, paise: 0 } : shopMonthBill(shop._id),
     reactionRowsOfShop(shop._id),
     shopNumbers(shop._id).catch(() => null), // a counting hiccup must never stop the products page from opening
+    getGuideFlags(), // the admin's walking-help switch: the "Help customers find you" part shows only when it is on
   ]);
   const counts = tally([...found, ...ended].map((d) => String(d._id)), reactRows); // likes, shares and clicks, per product
   const deals = found.map((d) => ({ ...ownerDeal(d), stats: counts[String(d._id)] }));
@@ -50,7 +52,7 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   return (
     <DealsManager
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
-      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${shop.publicPhone || ""}|${shop.dealsHours?.open || ""}${shop.dealsHours?.close || ""}${shop.dealsHours?.closedDay ?? ""}|${numbers ? `${numbers.today.open}.${numbers.today.directions}.${numbers.today.call}.${numbers.week.open}` : ""}|${deals.map((d) => `${d.id}${d.hidden}${d.oldPrice}.${d.newPrice}.${d.endsAt}.${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}|${endedDeals.map((d) => d.id).join()}`}
+      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${shop.dealsLandmark || ""}|${shop.dealsEntrance || ""}|${guide.walk ? 1 : 0}|${shop.publicPhone || ""}|${shop.dealsHours?.open || ""}${shop.dealsHours?.close || ""}${shop.dealsHours?.closedDay ?? ""}|${numbers ? `${numbers.today.open}.${numbers.today.directions}.${numbers.today.call}.${numbers.week.open}` : ""}|${deals.map((d) => `${d.id}${d.hidden}${d.oldPrice}.${d.newPrice}.${d.endsAt}.${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}|${endedDeals.map((d) => d.id).join()}`}
       slug={slug}
       lang={lang}
       limit={shop.dealsLimit}
@@ -58,6 +60,9 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
       initialEnded={endedDeals}
       initialLocation={Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null}
       initialShopPhoto={shop.dealsPhoto || null}
+      guideOn={guide.walk}
+      initialLandmark={shop.dealsLandmark || ""}
+      initialEntrance={shop.dealsEntrance || null}
       initialPhone={slug ? shop.publicPhone || "" : null}
       numbers={numbers}
       initialHours={shop.dealsHours?.open ? { open: shop.dealsHours.open, close: shop.dealsHours.close, closedDay: Number.isInteger(shop.dealsHours.closedDay) ? shop.dealsHours.closedDay : "" } : { open: "", close: "", closedDay: "" }}

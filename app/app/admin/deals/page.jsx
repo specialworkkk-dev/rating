@@ -4,6 +4,7 @@ import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
 import { connectDB } from "@/lib/db";
 import { istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
+import { getGuideFlags } from "@/lib/nearbyGuide";
 import { shopReactionTotals } from "@/lib/dealReactions";
 import { ownerDeal, tapTotals } from "@/lib/deals";
 import { requirePagePerm } from "@/lib/session";
@@ -35,7 +36,7 @@ export default async function AdminDealsPage({ searchParams }) {
   const rx = q ? new RegExp(escapeRx(q), "i") : null;
   const filter = { ...(onlyOn ? { dealsLimit: { $gt: 0 } } : {}), ...(rx ? { $or: [{ name: rx }, { slug: rx }, { "dealsLocation.area": rx }] } : {}) };
 
-  const [index, t7, t30, tAll, accessDocs, shared, reacts, liveCounts] = await Promise.all([
+  const [index, t7, t30, tAll, accessDocs, shared, reacts, liveCounts, guide] = await Promise.all([
     Shop.find(filter).select("name").lean(),
     tapTotals(istToday(new Date(now.getTime() - 6 * 86400e3))),
     tapTotals(istToday(new Date(now.getTime() - 29 * 86400e3))),
@@ -44,6 +45,7 @@ export default async function AdminDealsPage({ searchParams }) {
     getDealsSettings(),
     shopReactionTotals(),
     sort === "products" ? Deal.aggregate([{ $match: { endsAt: { $gte: now } } }, { $group: { _id: "$shopId", n: { $sum: 1 } } }]) : [],
+    getGuideFlags(),
   ]);
   const tapMap = range === "7" ? t7 : range === "30" ? t30 : tAll;
   const live = Object.fromEntries(liveCounts.map((r) => [String(r._id), r.n]));
@@ -55,7 +57,7 @@ export default async function AdminDealsPage({ searchParams }) {
   const page = Math.min(pages, Math.max(1, parseInt(sp.page, 10) || 1));
   const pageIds = ordered.slice((page - 1) * PER, page * PER).map((x) => x._id);
   const [shopDocs, liveDeals] = await Promise.all([
-    Shop.find({ _id: { $in: pageIds } }).select("name slug status trialEndsAt paidUntil googlePlaceId qrSigned dealsLimit dealsVegShop dealsMaxDays dealsPrice dealsLocation.area dealsLocation.lat dealsLocation.lng dealsLocation.address").lean(),
+    Shop.find({ _id: { $in: pageIds } }).select("name slug status trialEndsAt paidUntil googlePlaceId qrSigned dealsLimit dealsVegShop dealsLandmark dealsEntrance dealsGuideHidden dealsMaxDays dealsPrice dealsLocation.area dealsLocation.lat dealsLocation.lng dealsLocation.address").lean(),
     Deal.find({ shopId: { $in: pageIds }, endsAt: { $gte: now } }).sort({ createdAt: -1 }).lean(),
   ]);
   const order = new Map(pageIds.map((id, i) => [String(id), i]));
@@ -75,6 +77,7 @@ export default async function AdminDealsPage({ searchParams }) {
       off: pauseReason(s, now), // null while the shop is live; otherwise why it is off (paused / trial_ended / payment_due)
       limit: s.dealsLimit || 0,
       veg: Boolean(s.dealsVegShop),
+      find: s.dealsLandmark || s.dealsEntrance ? { landmark: s.dealsLandmark || "", entrance: s.dealsEntrance || null, hidden: Boolean(s.dealsGuideHidden) } : null, // what the owner added to the walk preview
       maxDays: s.dealsMaxDays ?? null,
       price: s.dealsPrice ?? null,
       area: s.dealsLocation?.area || "",
@@ -89,11 +92,11 @@ export default async function AdminDealsPage({ searchParams }) {
     };
   });
   // The app can show a saved copy of this page first and then bring fresh data; a new key makes the table start from the fresh data.
-  const key = `${shared.maxDays}|${shared.price}|` + rows.map((r) => `${r.id}:${r.limit}:${r.veg}:${r.maxDays}:${r.price}:${r.deals.map((d) => d.id + d.hidden).join()}:${r.reacts.likes}.${r.reacts.shares}.${r.reacts.clicks}:${r.off}:${r.access.on}${r.access.setAt}${r.access.qrPage}${r.access.showCount}${r.access.showMessages}${r.access.shopPoster}:${r.loc?.lat},${r.loc?.lng},${r.loc?.area}:${r.qrSigned}:${Object.values(r.taps).map((t) => t.open + t.directions + t.call).join()}`).join("|");
+  const key = `${shared.maxDays}|${shared.price}|` + rows.map((r) => `${r.id}:${r.limit}:${r.veg}:${r.find ? `${r.find.landmark}${r.find.entrance}${r.find.hidden}` : ""}:${r.maxDays}:${r.price}:${r.deals.map((d) => d.id + d.hidden).join()}:${r.reacts.likes}.${r.reacts.shares}.${r.reacts.clicks}:${r.off}:${r.access.on}${r.access.setAt}${r.access.qrPage}${r.access.showCount}${r.access.showMessages}${r.access.shopPoster}:${r.loc?.lat},${r.loc?.lng},${r.loc?.area}:${r.qrSigned}:${Object.values(r.taps).map((t) => t.open + t.directions + t.call).join()}`).join("|");
   return (
     <div className="space-y-5">
       <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
-      <AdminDeals key={key} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price }} view={{ q, sort, range, on: onlyOn, page, pages, total, per: PER, summary }} />
+      <AdminDeals key={`${key}|${guide.walk}${guide.compass}`} guide={guide} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price }} view={{ q, sort, range, on: onlyOn, page, pages, total, per: PER, summary }} />
     </div>
   );
 }

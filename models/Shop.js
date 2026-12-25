@@ -62,6 +62,9 @@ const ShopSchema = new mongoose.Schema(
     dealsDue: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     dealsVegShop: { type: Boolean, default: false }, // admin switch (off by default): the shop sells vegetables / fruit, so its products without a type count for the morning vegetable notification
     dealsPhoto: { type: String, maxlength: 400 }, // photo of the shop front (so customers know which shop to enter); set by the owner
+    dealsLandmark: { type: String, maxlength: 200 }, // one short line to find the shop ("next to the blue temple gate"); set by the owner, shown in the walk preview
+    dealsEntrance: { type: String, maxlength: 400 }, // a second, small photo of the entrance / lane; set by the owner, shown in the walk preview
+    dealsGuideHidden: { type: Boolean, default: false }, // admin: hide this shop's landmark line and entrance photo from customers
     dealsHours: { open: String, close: String, closedDay: Number }, // optional opening hours ("HH:MM", India time) shown in the Nearby Deals app; closedDay 0 = Sunday
     dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 } },
     // Admin switch: this shop's rating QR is signed (lib/shopQr.js): only ratings that start from the printed QR count

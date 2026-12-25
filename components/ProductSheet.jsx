@@ -11,6 +11,9 @@ import { fillNb, fmtDistT, nbLocale } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 import { RemindButton } from "@/components/NearbyAlerts";
 import { beginNav } from "@/components/NbNav";
+import WalkGuide from "@/components/WalkGuide";
+import { rememberHeading } from "@/components/nearbyRecent";
+import { loadGuideFlags, setWalkSkipped, walkSkipped } from "@/components/nearbyGuide";
 
 const endFmts = {};
 const endFmt = (lang) => (endFmts[lang] ||= new Intl.DateTimeFormat(nbLocale(lang), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }));
@@ -50,6 +53,11 @@ function Stage({ d }) {
 export default function ProductSheet() {
   const { t, lang } = useNb();
   const [open, setOpen] = useState(null); // { deal, shop }
+  const [flags, setFlags] = useState({ walk: false, compass: false }); // the admin's walking-help switches (both off until turned on)
+  const [walk, setWalk] = useState(false); // the walk preview is showing
+  const [skipped, setSkipped] = useState(false); // this phone chose "Skip preview"
+  const walkOn = useRef(false);
+  walkOn.current = walk;
   const closeBtn = useRef(null);
   const dialog = useRef(null);
   const overlay = useRef(null);
@@ -100,6 +108,9 @@ export default function ProductSheet() {
       const { deal, shop } = e.detail || {};
       if (!deal || !shop) return;
       setOpen({ deal, shop });
+      setWalk(false);
+      setSkipped(walkSkipped());
+      loadGuideFlags().then(setFlags);
       tap(shop.slug, "open");
       react(deal.id, "click"); // this product was opened
       if (!pushed.current) {
@@ -126,6 +137,7 @@ export default function ProductSheet() {
     document.body.style.overflow = "hidden";
     closeBtn.current?.focus();
     const key = (e) => {
+      if (walkOn.current) return; // the walk preview has its own keys
       if (e.key === "Escape") return close();
       if (e.key !== "Tab" || !dialog.current) return;
       // Keep Tab inside the pop-up (a keyboard or screen-reader user must not wander into the page behind it).
@@ -229,6 +241,7 @@ export default function ProductSheet() {
   const cat = d.category ? categoryById(d.category) : null;
   const tel = telHref(s.phone);
   const canGo = Number.isFinite(s.lat) && Number.isFinite(s.lng);
+  const preview = canGo && flags.walk && !skipped; // the walk preview comes before Maps (only while the admin has it on)
 
   return (
     <div ref={overlay} className="nb-fade fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && close()}>
@@ -289,8 +302,12 @@ export default function ProductSheet() {
           </p>
 
           <div className="grid grid-cols-[1.5fr_1fr] gap-2.5">
-            {canGo ? (
-              <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => tap(s.slug, "directions")} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]">
+            {preview ? (
+              <button type="button" onClick={() => setWalk(true)} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]" data-testid="directions-preview">
+                {t.directions}
+              </button>
+            ) : canGo ? (
+              <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions"); rememberHeading(s, d); }} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]">
                 {t.directions}
               </a>
             ) : (
@@ -304,10 +321,26 @@ export default function ProductSheet() {
               <span className="rounded-2xl bg-stone-200 py-3.5 text-center text-base font-bold text-stone-500">{t.noPhone}</span>
             )}
           </div>
+          {canGo && flags.walk && skipped && (
+            <button type="button" onClick={() => { setWalkSkipped(false); setSkipped(false); setWalk(true); }} className="mx-auto block min-h-9 text-sm font-bold text-emerald-800 underline" data-testid="walk-again">{t.walkAgain}</button>
+          )}
           <RemindButton deal={d} />
           <p className="pb-1 text-center text-xs text-stone-500">{t.confirmShop}</p>
         </div>
       </div>
+      {walk && canGo && (
+        <WalkGuide
+          deal={d}
+          shop={s}
+          flags={flags}
+          onClose={() => setWalk(false)}
+          onSkip={() => {
+            setWalkSkipped(true);
+            setSkipped(true);
+            setWalk(false);
+          }}
+        />
+      )}
     </div>
   );
 }

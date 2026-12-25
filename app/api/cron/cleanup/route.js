@@ -79,7 +79,7 @@ export async function GET(req) {
   // Shop-front photos that no shop uses any more (an upload that was replaced or whose shop was deleted).
   let shopPhotos;
   try {
-    const used = await Shop.distinct("dealsPhoto", { dealsPhoto: { $exists: true } });
+    const used = [...(await Shop.distinct("dealsPhoto", { dealsPhoto: { $exists: true } })), ...(await Shop.distinct("dealsEntrance", { dealsEntrance: { $exists: true } }))]; // the entrance photos live in the same folder
     shopPhotos = await deleteUnusedOfferPhotos(new Set(used), 24 * 3_600_000, "shopfront/");
   } catch (err) {
     shopPhotos = { error: String(err?.message || err).slice(0, 200) };

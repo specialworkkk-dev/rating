@@ -1,3 +1,4 @@
+import { sheetShop } from "@/lib/nearbyUi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import NearbyShopActions from "@/components/NearbyShopActions";
@@ -36,7 +37,7 @@ export default async function NearbyShopPage({ params }) {
   if (!s) notFound();
   const lang = await langFromRequest();
   const t = nbt(lang);
-  const shop = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, photoUrl: s.photoUrl, lat: s.lat, lng: s.lng, distanceKm: null };
+  const shop = sheetShop(s, null);
   const deals = rankShops([s])[0].deals; // daily essentials first
   // For Google: this is a local shop with an address and a phone (structured data, as on any business listing).
   const ld = {

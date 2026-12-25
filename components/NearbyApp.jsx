@@ -9,7 +9,8 @@ import NearbyAlerts from "@/components/NearbyAlerts";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
 import { scrollBehavior } from "@/components/nearbyTap";
-import { ShopCard, TodaysPick } from "@/components/NearbyParts";
+import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
+import { useRecent } from "@/components/nearbyRecent";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
 import { AREA_SIZES, cellKey, cellOf, searchable } from "@/lib/dealsArea";
 import { categoryById, distanceKm } from "@/lib/dealsCore";
@@ -242,6 +243,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
     if (walkApplied) return walkShops;
     return limited ? withinKm(withKm, WITHIN_KM) : withKm;
   }, [withKm, walkShops, walkApplied, limited]);
+  const recent = useRecent(); // shops the customer set off to in the last day (kept on the phone)
   const todayPick = useMemo(() => (withKm && loc && !filtering ? todaysPick(withKm) : null), [withKm, loc, filtering]);
   const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec"; // "rec" = daily essentials first, then nearer, then the bigger discount
   const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q, category, under }), sort) : null), [withDistance, q, category, under, sort]);
@@ -420,6 +422,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
           </div>
         </div>
       </section>
+
+      {tab === "home" && !filtering && <HeadingBack entries={recent} shops={withKm} />}
 
       {tab === "home" && !filtering && todayPick && <TodaysPick pick={todayPick} />}
 

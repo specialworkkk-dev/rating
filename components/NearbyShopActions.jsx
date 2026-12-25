@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { tap } from "@/components/nearbyTap";
+import { rememberHeading } from "@/components/nearbyRecent";
 import { shareOut } from "@/components/useNearbySaved";
 import { shareShopText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
@@ -25,7 +26,7 @@ export default function NearbyShopActions({ slug, directionsUrl, phone, name = "
         <span className="ml-auto text-xl font-black text-emerald-700 motion-safe:animate-bounce" aria-hidden="true">⬇</span>
       </p>
     <div className="grid grid-cols-[1fr_1fr_auto] gap-2.5">
-      <a href={directionsUrl} target="_blank" rel="noopener noreferrer" onClick={() => tap(slug, "directions")} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-bold text-white shadow-sm ring-4 ring-amber-300/70 active:scale-[0.98]">
+      <a href={directionsUrl} target="_blank" rel="noopener noreferrer" onClick={() => { tap(slug, "directions"); rememberHeading({ slug, name, area, phone }); }} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-bold text-white shadow-sm ring-4 ring-amber-300/70 active:scale-[0.98]">
         {t.directions}
       </a>
       {tel ? (

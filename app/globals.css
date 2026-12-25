@@ -536,3 +536,43 @@ html[data-nb-nav="back"]::view-transition-new(root) {
     animation: none !important;
   }
 }
+
+/* Walk preview (Nearby Deals): the dotted path "marches" toward the shop, the "you" dot pulses, the arrow turns smoothly. Still for anyone who asked for less motion. */
+@keyframes nb-march {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+@keyframes nb-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.nb-path {
+  animation: nb-march 1.1s linear infinite;
+}
+.nb-you::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: #2563eb;
+  animation: nb-ping 1.8s ease-out infinite;
+}
+.nb-arrow {
+  transition: transform 0.25s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-path,
+  .nb-you::after {
+    animation: none;
+  }
+  .nb-arrow {
+    transition: none;
+  }
+}

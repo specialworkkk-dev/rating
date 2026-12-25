@@ -1,17 +1,20 @@
 "use client";
 
+import { freshEntry } from "@/lib/recentCore";
+import { sheetShop } from "@/lib/nearbyUi";
 import Link from "next/link";
 import { fillNb, fmtDistT } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 import NearbyHours from "@/components/NearbyHours";
 import { OffBadge, Photo, inr } from "@/components/NearbyDeal";
 import { mapsUrl, openProduct, tap } from "@/components/nearbyTap";
+import { forgetHeading, rememberHeading } from "@/components/nearbyRecent";
 import { shopTier } from "@/lib/nearbyRank";
 
 /** A shop in the list: who and where, a sideways row of its products (whole photos), and the Directions button. */
 export function ShopCard({ s, i = 0 }) {
   const { t } = useNb();
-  const info = { slug: s.slug, name: s.name, area: s.area, address: s.address, phone: s.phone, logoUrl: s.logoUrl, photoUrl: s.photoUrl, lat: s.lat, lng: s.lng, distanceKm: s.distanceKm ?? null };
+  const info = sheetShop(s);
   const essential = shopTier(s) === 0;
   const one = s.deals.length === 1; // one product: a wide, large photo
   const many = s.deals.length >= 3; // three or more: a sideways row of big tiles
@@ -59,7 +62,7 @@ export function ShopCard({ s, i = 0 }) {
 
       <div className="grid grid-cols-[1fr_auto] gap-2 px-3.5 pb-3.5">
         {Number.isFinite(s.lat) && Number.isFinite(s.lng) ? (
-          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => tap(s.slug, "directions")} className="rounded-xl bg-emerald-700 min-h-11 py-3 text-center flex items-center justify-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]">
+          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions"); rememberHeading(info); }} className="rounded-xl bg-emerald-700 min-h-11 py-3 text-center flex items-center justify-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]">
             {t.directionsGet}
           </a>
         ) : (
@@ -99,12 +102,51 @@ export function TodaysPick({ pick }) {
       </div>
       <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
         {has ? (
-          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => tap(s.slug, "directions")} className="flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="pick-go">
+          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions"); rememberHeading(s, d); }} className="flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="pick-go">
             🧭 {t.goNow}
           </a>
         ) : <span />}
         <Link href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-sm font-bold text-stone-800 ring-1 ring-stone-300 active:scale-[0.98]">{t.pickSee}</Link>
       </div>
+    </section>
+  );
+}
+
+/**
+ * "You were heading to": the shop (and product) a customer set off to in the last day, at the top of the home screen, so at the shop they can
+ * open the product again or see every offer of that shop in one tap. Uses the fresh list when it has the shop; says so when the offer is gone.
+ */
+export function HeadingBack({ entries, shops }) {
+  const { t } = useNb();
+  if (!entries.length) return null;
+  return (
+    <section aria-label={t.recentTitle} className="space-y-2" data-testid="heading-back">
+      {entries.map((e) => {
+        const { shop: s, deal: d, ended } = freshEntry(e, shops);
+        return (
+          <div key={e.shop.slug} className="nb-card nb-rise p-3.5 ring-2 ring-sky-200" data-testid="heading-entry">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-extrabold tracking-widest text-sky-800 uppercase">🧭 {t.recentTitle}</p>
+              <button type="button" onClick={() => forgetHeading(e.shop.slug)} aria-label={`${t.recentForget}: ${s.name}`} className="nb-hit -mt-1 -mr-1 grid size-8 place-items-center rounded-full text-stone-500 active:scale-90">✕</button>
+            </div>
+            <p className="mt-1 truncate text-base font-extrabold">{s.name}{s.area ? <span className="font-medium text-stone-600"> · {s.area}</span> : null}</p>
+            {d && (
+              <button type="button" onClick={() => openProduct({ ...d, shop: s }, s)} className="mt-2 flex w-full items-center gap-3 rounded-xl bg-stone-50 p-2 text-left ring-1 ring-stone-200 active:scale-[0.99]" aria-label={`${d.name}: ${t.seeFull}`} data-testid="heading-product">
+                <Photo d={d} className="nb-photo size-16 shrink-0 rounded-lg" pad="p-0.5" />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-sm font-semibold">{d.name}</span>
+                  <span className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
+                    {d.newPrice != null && <b className="text-base font-extrabold">{inr(d.newPrice)}</b>}
+                    {d.oldPrice != null && <s className="text-xs text-stone-500">{inr(d.oldPrice)}</s>}
+                  </span>
+                </span>
+              </button>
+            )}
+            {ended && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" data-testid="heading-ended">{t.recentGone}</p>}
+            <Link href={`/nearby/shop/${s.slug}`} data-nav="forward" className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-sky-700 px-4 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="heading-shop">{t.recentSee}</Link>
+          </div>
+        );
+      })}
     </section>
   );
 }

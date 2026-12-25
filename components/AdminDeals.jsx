@@ -63,8 +63,45 @@ function SharedRules({ shared, onSaved }) {
   );
 }
 
+/** The two switches of the walking help in the app (both off until turned on here). */
+function GuideSwitches({ initial }) {
+  const [on, setOn] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  async function flip(key, value) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/deals/guide", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: value }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      setOn({ walk: json.walk, compass: json.compass });
+      setMsg({ ok: true, text: "Saved. Customers see the change within about a minute." });
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={`${card} space-y-3`} data-testid="guide-switches">
+      <h2 className="text-base font-bold">Walking help in the app</h2>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={on.walk} disabled={busy} onChange={(e) => flip("walk", e.target.checked)} data-testid="guide-walk" />
+        <span><b>Walk preview.</b> Before Maps opens, the customer sees an animated path, the walking time, whether the shop is open and the shop photo. Owners can add a landmark line and an entrance photo (they show here).</span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={on.compass} disabled={busy} onChange={(e) => flip("compass", e.target.checked)} data-testid="guide-compass" />
+        <span><b>Guide me + arrival count.</b> A live arrow and distance to the shop (asks for the phone’s location and compass only when tapped), and an anonymous count of people who arrived, shown on the Trending page.</span>
+      </label>
+      <p className="text-xs text-muted">Both are off until you turn them on. Directions taps are counted when the customer presses “Start walking”.</p>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
+    </section>
+  );
+}
+
 /** Per-shop product limit, how many products are live, and how many people tapped each shop. */
-export default function AdminDeals({ rows: initial, shared: initialShared, view }) {
+export default function AdminDeals({ rows: initial, shared: initialShared, guide: initialGuide, view }) {
   const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [shared, setShared] = useState(initialShared);
@@ -100,6 +137,18 @@ export default function AdminDeals({ rows: initial, shared: initialShared, view 
     }
   }
 
+  async function setGuideHidden(shopId, hidden) {
+    setMsg(null);
+    setRows((all) => all.map((r) => (r.id === shopId && r.find ? { ...r, find: { ...r.find, hidden } } : r)));
+    try {
+      const res = await fetch(`/api/admin/deals/shops/${shopId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guideHidden: hidden }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t save");
+    } catch (e) {
+      setRows((all) => all.map((r) => (r.id === shopId && r.find ? { ...r, find: { ...r.find, hidden: !hidden } } : r)));
+      setMsg(e.message);
+    }
+  }
+
   async function toggle(shopId, d) {
     setBusyDeal(d.id);
     setMsg(null);
@@ -123,6 +172,7 @@ export default function AdminDeals({ rows: initial, shared: initialShared, view 
       </div>
 
       <SharedRules shared={shared} onSaved={setShared} />
+      <GuideSwitches initial={initialGuide} />
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex rounded-xl bg-stone-200/60 p-1 text-sm" role="group" aria-label="Period">
@@ -190,6 +240,20 @@ export default function AdminDeals({ rows: initial, shared: initialShared, view 
                       <label className="mt-1 flex items-center gap-1.5 text-xs whitespace-nowrap text-stone-700" title="Its products with no type count as vegetables & fruit for the morning notification">
                         <input type="checkbox" checked={r.veg} onChange={(e) => setVeg(r.id, e.target.checked)} data-testid="veg-switch" /> 🥬 Vegetable shop
                       </label>
+                      {r.find && (
+                        <div className="mt-1 flex items-start gap-2 text-xs text-stone-700" data-testid="find-row">
+                          {r.find.entrance && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={r.find.entrance} alt="Entrance" className="size-10 shrink-0 rounded-md object-cover ring-1 ring-stone-200" />
+                          )}
+                          <div>
+                            {r.find.landmark && <p className="max-w-[16rem] break-words">📍 {r.find.landmark}</p>}
+                            <label className="flex items-center gap-1.5 whitespace-nowrap">
+                              <input type="checkbox" checked={r.find.hidden} onChange={(e) => setGuideHidden(r.id, e.target.checked)} data-testid="find-hide" /> Hide from customers
+                            </label>
+                          </div>
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <FieldCell key={r.limit} row={r} field="dealsLimit" label="Product limit" value={r.limit} min="0" max="50" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, limit: n } : x)))} />
