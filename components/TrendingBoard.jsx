@@ -24,13 +24,14 @@ function Card({ p, keys, top, color, days }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.imageUrl} alt={p.name} className="h-full w-full object-cover" />
           ) : (
-            <span className="text-3xl" aria-hidden="true">{p.removed ? "🗑️" : "🏷️"}</span>
+            <span className="text-3xl" aria-hidden="true">{p.removed ? "🗑️" : p.hidden ? "🙈" : "🏷️"}</span>
           )}
         </div>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <b className="min-w-0 text-base leading-snug break-words">{p.name}</b>
             {p.removed && <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-semibold text-stone-700">Removed</span>}
+            {p.hidden && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Hidden by admin</span>}
             {!p.removed && p.ended && <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-semibold text-stone-700">Ended</span>}
           </p>
           <p className="text-xs text-muted">
@@ -38,7 +39,10 @@ function Card({ p, keys, top, color, days }) {
             {p.area ? ` · ${p.area}` : ""}
             {p.newPrice != null ? ` · ${inr(p.newPrice)}` : ""}
           </p>
-          <p className={`mt-1.5 inline-block rounded-full px-2.5 py-1 text-xs font-bold ${trend[1]}`}>{trend[0]}</p>
+          <p className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${trend[1]}`}>{trend[0]}</span>
+            <a href={`/api/admin/deals/trending/export?kind=product&id=${p.id}&days=${days}`} download className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50" data-testid="trend-download-product" aria-label={`Download ${p.name} as a spreadsheet`}>⬇ CSV</a>
+          </p>
         </div>
       </div>
       <dl className="grid grid-cols-3 gap-2 text-center">

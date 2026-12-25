@@ -54,6 +54,11 @@ export default async function TrendingPage({ searchParams }) {
           {removed ? "✓ " : ""}Include removed products
         </Link>
       </div>
+      <p>
+        <a href={`/api/admin/deals/trending/export?${new URLSearchParams({ kind: "all", days: String(days), min: String(minLive), removed: removed ? "1" : "0" })}`} download className="inline-block rounded-xl bg-white px-3.5 py-2 text-sm font-semibold ring-1 ring-stone-300 hover:bg-stone-50" data-testid="trend-download-all">
+          ⬇ Download all products (CSV)
+        </a>
+      </p>
       <p className="text-xs text-muted" data-testid="trend-summary">
         {report.ranked} product{report.ranked === 1 ? "" : "s"} ranked{report.tooNew ? ` · ${report.tooNew} listed for less than ${minLive} day${minLive === 1 ? "" : "s"}, not ranked yet` : ""}.
         {" "}Products with no likes or shares yet are ranked at the bottom (the one listed longest ranks lowest).

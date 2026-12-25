@@ -83,6 +83,9 @@ export default function GoingBoard({ report }) {
         <p className="text-xs text-muted">
           People who tapped Directions or Call in the Nearby Deals app in the last {days} days. One person counts once per shop per day.
         </p>
+        <a href={`/api/admin/deals/trending/export?kind=going&days=${days}`} download className="mt-2 inline-block rounded-xl bg-white px-3.5 py-2 text-sm font-semibold ring-1 ring-stone-300 hover:bg-stone-50" data-testid="going-download">
+          ⬇ Download per day and per shop (CSV)
+        </a>
       </div>
       <dl className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
         {[
