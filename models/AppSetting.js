@@ -38,6 +38,8 @@ const AppSettingSchema = new mongoose.Schema(
     adsOff: Boolean,
     adsChangedAt: Date,
     adsChangedBy: String,
+    // _id "nearbypush": when each Nearby Deals notification job last ran { morning: { at, sent, candidates }, ..., remind: {...} }, so the admin can see the scheduler is connected.
+    pushRuns: mongoose.Schema.Types.Mixed,
     // Whole-app milestones (all shops' scans together): celebrate and announce a fixed bonus burn. Off by default.
     milestonesOn: Boolean,
     // false/missing = a reached milestone waits for the admin's approval before it is announced (the safe default).

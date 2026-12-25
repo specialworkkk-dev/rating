@@ -17,3 +17,34 @@ self.addEventListener("fetch", (event) => {
   if (req.mode !== "navigate") return;
   event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
 });
+
+// Deal notifications the customer asked for (morning vegetables, meal times, "Remind me"). Tapping one opens that shop in the app.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Nearby Deals", {
+      body: data.body || "",
+      icon: data.icon || "/icon.png",
+      badge: "/icon.png",
+      tag: data.tag,
+      image: data.image,
+      data: { url: data.url || "/nearby" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/nearby", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) if (w.url.startsWith(self.location.origin + "/nearby") && "navigate" in w) return w.navigate(url).then((c) => c && c.focus());
+      return self.clients.openWindow(url);
+    })
+  );
+});

@@ -23,6 +23,8 @@ export default async function NearbyPrivacy() {
         <ul className="list-disc space-y-1 pl-5">
           <li>{t.pv4}</li>
           <li>{t.pv5}</li>
+          <li>{t.pv6}</li>
+          <li>{t.pv7}</li>
         </ul>
         <p>
           {t.pvQ} {LEGAL.contactEmail ? <a className="font-medium text-sky-700 underline" href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a> : t.pvNoMail}. {t.pvSee}{" "}

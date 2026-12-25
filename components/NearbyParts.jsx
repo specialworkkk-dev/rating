@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { fillNb, fmtKmT } from "@/lib/nearbyLang";
+import { fillNb, fmtDistT } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 import NearbyHours from "@/components/NearbyHours";
 import { OffBadge, Photo, inr } from "@/components/NearbyDeal";
@@ -28,10 +28,12 @@ export function ShopCard({ s, i = 0 }) {
           <h2 className="nb-t-head truncate">{s.name}</h2>
           <p className="truncate text-sm text-stone-600">
             📍 {s.area}
-            {s.distanceKm != null ? ` · ${fmtKmT(t, s.distanceKm)}` : ""}
+            {s.distanceKm != null ? ` · ${fmtDistT(t, s.distanceKm)}` : ""}
           </p>
           <NearbyHours hours={s.hours} className="mt-0.5" />
+          {s.going > 0 && <p className="mt-0.5 text-xs font-bold text-emerald-800" data-testid="going-today">{fillNb(t.goingToday, { n: s.going })}</p>}
           <p className="mt-1 flex flex-wrap gap-1.5">
+            {s.popular && <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-orange-700 uppercase ring-1 ring-orange-200" data-testid="popular-today">{t.popularToday}</span>}
             {essential && <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-emerald-800 uppercase ring-1 ring-emerald-200">{t.dailyEss}</span>}
             {s.bestPercent != null && <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-blue-700 uppercase ring-1 ring-blue-200">{fillNb(t.upTo, { n: s.bestPercent })}</span>}
           </p>
@@ -68,5 +70,41 @@ export function ShopCard({ s, i = 0 }) {
         </Link>
       </div>
     </article>
+  );
+}
+
+/** One clear choice for a customer who scrolls without deciding: the shop and product to go for, with a Go now button. */
+export function TodaysPick({ pick }) {
+  const { t } = useNb();
+  const { shop: s, deal: d, reason } = pick;
+  const has = Number.isFinite(s.lat) && Number.isFinite(s.lng);
+  return (
+    <section aria-label={t.pickTitle} className="nb-card nb-rise overflow-hidden p-3.5 ring-2 ring-emerald-200" data-testid="todays-pick">
+      <p className="text-[11px] font-extrabold tracking-widest text-emerald-800 uppercase">⭐ {t.pickTitle}</p>
+      <div className="mt-2 flex gap-3">
+        <button type="button" onClick={() => openProduct({ ...d, shop: s }, s)} className="relative w-28 shrink-0 active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
+          <OffBadge percent={d.percent} />
+          <Photo d={d} fill className="nb-photo aspect-square" pad="p-1" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-base leading-snug font-bold">{d.name}</p>
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+            <b className="text-xl font-extrabold tabular-nums">{inr(d.newPrice)}</b>
+            {d.oldPrice != null && <s className="text-xs text-stone-500">{inr(d.oldPrice)}</s>}
+          </p>
+          <p className="truncate text-sm text-stone-700">{s.name} · {fmtDistT(t, s.distanceKm)}</p>
+          <NearbyHours hours={s.hours} />
+          <p className="mt-1 text-xs font-semibold text-emerald-800">{reason === "ending" ? t.pickEnding : t.pickNear}</p>
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+        {has ? (
+          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => tap(s.slug, "directions")} className="flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="pick-go">
+            🧭 {t.goNow}
+          </a>
+        ) : <span />}
+        <Link href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-sm font-bold text-stone-800 ring-1 ring-stone-300 active:scale-[0.98]">{t.pickSee}</Link>
+      </div>
+    </section>
   );
 }

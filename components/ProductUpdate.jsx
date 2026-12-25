@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { inputClass } from "@/components/ui";
 import { fmtRs } from "@/lib/dealsBillingCore";
-import { istToday, workOutPrices } from "@/lib/dealsCore";
+import { DEAL_CATEGORIES, istToday, workOutPrices } from "@/lib/dealsCore";
 import { extraDays } from "@/lib/dealsUpdateCore";
 
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -16,14 +16,15 @@ const nextDay = (key) => new Date(Date.parse(`${key}T00:00:00Z`) + DAY_MS).toISO
 
 /**
  * "Update" on one product: change the prices and the last day. The name and photo stay, so likes, shares and clicks stay.
- * `onSave({ oldPrice, newPrice, percent, endsOn })` resolves to an error text, or null when it worked.
+ * The product type (category) can be changed too: it decides who is told about the product in the daily notifications.
+ * `onSave({ oldPrice, newPrice, percent, endsOn, category })` resolves to an error text, or null when it worked.
  */
-export default function ProductUpdate({ d, w, ended, minEnds, maxEnds, price, onSave, onClose }) {
+export default function ProductUpdate({ d, w, lang, ended, minEnds, maxEnds, price, onSave, onClose }) {
   const today = minEnds;
   const currentEnd = istToday(new Date(d.endsAt));
   // A product that ends today carries on tomorrow; an ended one is put back for today (a longer run is one tap away).
   const startEnd = ended ? today : currentEnd <= today && nextDay(today) <= maxEnds ? nextDay(today) : currentEnd;
-  const [f, setF] = useState({ oldPrice: str(d.oldPrice), newPrice: str(d.newPrice), percent: d.oldPrice == null ? str(d.percent) : "", endsOn: startEnd });
+  const [f, setF] = useState({ oldPrice: str(d.oldPrice), newPrice: str(d.newPrice), percent: d.oldPrice == null ? str(d.percent) : "", endsOn: startEnd, category: d.category || "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
@@ -40,7 +41,7 @@ export default function ProductUpdate({ d, w, ended, minEnds, maxEnds, price, on
     if (!calcOk || !dateOk) return setErr(msg || w.dlUpDate);
     setBusy(true);
     setErr(null);
-    const out = await onSave({ oldPrice: f.oldPrice, newPrice: f.newPrice, percent: f.percent, endsOn: f.endsOn });
+    const out = await onSave({ oldPrice: f.oldPrice, newPrice: f.newPrice, percent: f.percent, endsOn: f.endsOn, category: f.category });
     setBusy(false);
     if (out) setErr(out);
   }
@@ -73,6 +74,17 @@ export default function ProductUpdate({ d, w, ended, minEnds, maxEnds, price, on
         {w.dlUntil}
         <input type="date" className={`${inputClass} mt-1`} value={f.endsOn} min={today} max={maxEnds} onChange={set("endsOn")} required data-testid="up-ends" />
       </label>
+      <div>
+        <p className="text-xs font-medium">{w.dlCategory}</p>
+        <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={w.dlCategory}>
+          {DEAL_CATEGORIES.map((c) => (
+            <button key={c.id} type="button" aria-pressed={f.category === c.id} onClick={() => setF((v) => ({ ...v, category: v.category === c.id ? "" : c.id }))} className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${f.category === c.id ? "bg-ink text-white ring-ink" : "bg-white text-stone-700 ring-stone-300"}`} data-testid={`up-cat-${c.id}`}>
+              {c.emoji} {c[lang] || c.en}
+            </button>
+          ))}
+        </div>
+        <p className={`mt-1 text-[11px] ${f.category === "vegetables" || f.category === "food" ? "font-medium text-emerald-800" : "text-muted"}`}>{f.category === "vegetables" || f.category === "food" ? w.dlCatOn : w.dlCatHint}</p>
+      </div>
       {price > 0 && days > 0 && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900" data-testid="up-cost">
           {fill(w.dlUpCost, { d: days, p: fmtRs(Math.round(price * 100)), a: fmtRs(Math.round(price * 100) * days) })}

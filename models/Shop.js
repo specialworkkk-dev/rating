@@ -60,6 +60,7 @@ const ShopSchema = new mongoose.Schema(
     // When set, the owner sees just this amount and date; the per-product, per-day price is not shown or charged.
     dealsFee: { type: Number, min: 1, max: 1_000_000 },
     dealsDue: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
+    dealsVegShop: { type: Boolean, default: false }, // admin switch (off by default): the shop sells vegetables / fruit, so its products without a type count for the morning vegetable notification
     dealsPhoto: { type: String, maxlength: 400 }, // photo of the shop front (so customers know which shop to enter); set by the owner
     dealsHours: { open: String, close: String, closedDay: Number }, // optional opening hours ("HH:MM", India time) shown in the Nearby Deals app; closedDay 0 = Sunday
     dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 } },

@@ -5,20 +5,22 @@ import { CAT_TINT, DealTile, SavedRow } from "@/components/NearbyDeal";
 import CountText from "@/components/CountText";
 import { HomeSkeleton, SavedSkeleton } from "@/components/NbSkeleton";
 import NearbyAds from "@/components/NearbyAds";
+import NearbyAlerts from "@/components/NearbyAlerts";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
 import { scrollBehavior } from "@/components/nearbyTap";
-import { ShopCard } from "@/components/NearbyParts";
+import { ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
 import { AREA_SIZES, cellKey, cellOf, searchable } from "@/lib/dealsArea";
 import { categoryById, distanceKm } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
 import { shopTier } from "@/lib/nearbyRank";
-import { categoryCounts, filterShops, flattenDeals, pickStrips, SORTS, sortShops, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
+import { categoryCounts, filterShops, flattenDeals, MIN_NEAR, pickStrips, SORTS, sortShops, todaysPick, WALK_KM, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
 
 const KEY = "nb_loc";
 const WITHIN_KEY = "nb_within";
+const WALK_KEY = "nb_walk"; // "0" = the customer turned the 5-minute walk filter off (it is on until they do)
 const STALE_MS = 90_000; // coming back to the app after this long brings fresh prices
 const PAGE = 10; // shop cards drawn at first, and added each time the customer nears the end of the list
 const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -89,6 +91,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [under, setUnder] = useState(null); // rupees, or null
+  const [walk, setWalk] = useState(true); // "Within 5 min walk": on by default, so a customer sees only the few shops close enough to actually go to
   const [within, setWithin] = useState(false); // "Within 10 km": only shops that near (off unless the customer turns it on; remembered on the phone)
   const [sortKey, setSortKey] = useState(null); // null = the best default for now
   const [tab, setTab] = useState("home"); // home | saved
@@ -147,6 +150,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
     }
     try {
       setWithin(localStorage.getItem(WITHIN_KEY) === "1");
+      setWalk(localStorage.getItem(WALK_KEY) !== "0");
     } catch {}
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -228,13 +232,18 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
   }, [searchKey]);
 
   const limited = within && Boolean(loc); // the 10 km limit only means something once the phone's position is known
-  const withDistance = useMemo(() => {
-    if (!source) return null;
-    const all = source.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null }));
-    return limited ? withinKm(all, WITHIN_KM) : all;
-  }, [source, loc, limited]);
-  const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec"; // "rec" = daily essentials first, then nearer, then the bigger discount
   const filtering = Boolean(q.trim() || category || under != null);
+  const withKm = useMemo(() => (source ? source.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null })) : null), [source, loc]);
+  const walkShops = useMemo(() => (withKm && loc ? withinKm(withKm, WALK_KM) : []), [withKm, loc]);
+  // Few choices beat many: with enough shops a 5-minute walk away, show only those (never when searching, and never leaving an empty screen).
+  const walkApplied = walk && Boolean(loc) && walkShops.length >= MIN_NEAR && !filtering;
+  const withDistance = useMemo(() => {
+    if (!withKm) return null;
+    if (walkApplied) return walkShops;
+    return limited ? withinKm(withKm, WITHIN_KM) : withKm;
+  }, [withKm, walkShops, walkApplied, limited]);
+  const todayPick = useMemo(() => (withKm && loc && !filtering ? todaysPick(withKm) : null), [withKm, loc, filtering]);
+  const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec"; // "rec" = daily essentials first, then nearer, then the bigger discount
   const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q, category, under }), sort) : null), [withDistance, q, category, under, sort]);
   const strips = useMemo(() => (withDistance ? pickStrips(withDistance) : null), [withDistance]);
   const cats = useMemo(() => (withDistance ? categoryCounts(withDistance) : []), [withDistance]);
@@ -275,6 +284,15 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
     setWithin((v) => {
       try {
         localStorage.setItem(WITHIN_KEY, v ? "0" : "1");
+      } catch {}
+      return !v;
+    });
+  }
+
+  function toggleWalk() {
+    setWalk((v) => {
+      try {
+        localStorage.setItem(WALK_KEY, v ? "0" : "1");
       } catch {}
       return !v;
     });
@@ -403,6 +421,10 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
         </div>
       </section>
 
+      {tab === "home" && !filtering && todayPick && <TodaysPick pick={todayPick} />}
+
+      {tab === "home" && !filtering && <NearbyAlerts loc={loc} />}
+
       {tab === "home" && !filtering && <NearbyAds ads={ads} generatedAt={generatedAt} loc={loc} />}
 
       {failed && source === null && (
@@ -502,6 +524,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
               {sortChips.map(([k, v]) => (
                 <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSortKey(k)} className={chip(sort === k)}>{t[`sort_${k}`]}</button>
               ))}
+              {loc && walkShops.length >= MIN_NEAR && <button type="button" aria-pressed={walk} onClick={toggleWalk} className={chip(walk)} data-testid="walk-chip">{t.walkChip}</button>}
               {loc && <button type="button" aria-pressed={within} onClick={toggleWithin} className={chip(within)}>{t.withinChip}</button>}
               <button type="button" aria-pressed={under === 500} onClick={() => setUnder(under === 500 ? null : 500)} className={chip(under === 500)}>{t.under500}</button>
               <button type="button" aria-pressed={under === 1000} onClick={() => setUnder(under === 1000 ? null : 1000)} className={chip(under === 1000)}>{t.under1000}</button>

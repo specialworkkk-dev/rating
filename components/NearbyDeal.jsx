@@ -1,7 +1,7 @@
 "use client";
 
 import { categoryById } from "@/lib/dealsCore";
-import { endsLabel, fillNb, fmtKmT, shareDealText } from "@/lib/nearbyLang";
+import { endsLabel, fillNb, fmtDistT, shareDealText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 import { useState } from "react";
 import { endsIn, isNew, savings } from "@/lib/nearbyUi";
@@ -13,6 +13,7 @@ export const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-I
 /** A soft colour per category, for the icon tiles and for products that have no photo. */
 export const CAT_TINT = {
   food: "from-orange-100 to-amber-50",
+  vegetables: "from-lime-100 to-green-50",
   sweets: "from-pink-100 to-rose-50",
   grocery: "from-lime-100 to-emerald-50",
   fashion: "from-fuchsia-100 to-purple-50",
@@ -175,7 +176,7 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
           {s && (
             <p className="nb-t-meta truncate">
               {s.name}
-              {s.distanceKm != null ? ` · ${fmtKmT(t, s.distanceKm)}` : ""}
+              {s.distanceKm != null ? ` · ${fmtDistT(t, s.distanceKm)}` : ""}
             </p>
           )}
         </div>

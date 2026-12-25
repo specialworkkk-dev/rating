@@ -1,8 +1,10 @@
 import Link from "next/link";
 import AdminSubTabs from "@/components/AdminSubTabs";
 import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
+import GoingBoard from "@/components/GoingBoard";
 import TrendingBoard from "@/components/TrendingBoard";
 import { trendingReport } from "@/lib/trending";
+import { goingReport } from "@/lib/trendingGoing";
 import { cleanMinLive, cleanWindow, WINDOWS } from "@/lib/trendingCore";
 import { requirePagePerm } from "@/lib/session";
 
@@ -18,7 +20,7 @@ export default async function TrendingPage({ searchParams }) {
   const days = cleanWindow(sp?.days);
   const minLive = cleanMinLive(sp?.min);
   const removed = sp?.removed !== "0";
-  const report = await trendingReport({ days, minLive, removed });
+  const [report, going] = await Promise.all([trendingReport({ days, minLive, removed }), goingReport({ days })]);
   const href = (o) => {
     const q = new URLSearchParams({ days: String(o.days ?? days), min: String(o.min ?? minLive), removed: (o.removed ?? removed) ? "1" : "0" });
     return `/app/admin/deals/trending?${q}`;
@@ -61,6 +63,7 @@ export default async function TrendingPage({ searchParams }) {
       ) : (
         <TrendingBoard report={report} />
       )}
+      <GoingBoard report={going} />
     </div>
   );
 }

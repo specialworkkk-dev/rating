@@ -369,7 +369,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       return failText(err);
     }
   }
-  const upProps = (d) => ({ minEnds, maxEnds, price, onSave: (body) => updateDeal(d, body) });
+  const upProps = (d) => ({ lang, minEnds, maxEnds, price, onSave: (body) => updateDeal(d, body) });
 
   const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
 
@@ -552,6 +552,9 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
                   </button>
                 ))}
               </div>
+              <p className={`mt-1.5 text-xs ${f.category === "vegetables" || f.category === "food" ? "font-medium text-emerald-800" : "text-muted"}`} data-testid="cat-hint">
+                {f.category === "vegetables" || f.category === "food" ? w.dlCatOn : w.dlCatHint}
+              </p>
             </div>
             <div className="grid grid-cols-3 gap-2">
               <label className="block text-sm font-medium">

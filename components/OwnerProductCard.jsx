@@ -141,7 +141,7 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
           </div>
         )}
         {quickErr && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="quick-error">{quickErr}</p>}
-        {update && editing && <ProductUpdate d={d} w={w} ended={ended} minEnds={update.minEnds} maxEnds={update.maxEnds} price={update.price} onSave={saveUpdate} onClose={() => setEditing(false)} />}
+        {update && editing && <ProductUpdate d={d} w={w} lang={update.lang} ended={ended} minEnds={update.minEnds} maxEnds={update.maxEnds} price={update.price} onSave={saveUpdate} onClose={() => setEditing(false)} />}
         <button
           type="button"
           onClick={onRemove}

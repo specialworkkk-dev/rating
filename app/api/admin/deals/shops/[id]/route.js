@@ -12,6 +12,7 @@ import Shop from "@/models/Shop";
  *  { dealsLimit }  how many products it may show (0 = none, the shop is not in the app)
  *  { maxDays }     the most days a product may stay listed (blank = the shared rule)
  *  { price }       rupees per product per day (blank = the shared price, 0 = free)
+ *  { vegShop }     true / false: a vegetable shop (its products without a type count for the morning vegetable notification; off by default)
  * A new days limit or price applies to products listed after the change; products already listed keep theirs.
  */
 export async function PATCH(req, { params }) {
@@ -20,7 +21,7 @@ export async function PATCH(req, { params }) {
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");
   const body = await readJson(req);
-  const keys = ["dealsLimit", "maxDays", "price"].filter((k) => k in body);
+  const keys = ["dealsLimit", "maxDays", "price", "vegShop"].filter((k) => k in body);
   if (keys.length !== 1) return bad("Send one value at a time");
   const [key] = keys;
   let update;
@@ -35,6 +36,10 @@ export async function PATCH(req, { params }) {
     if (n === undefined) return bad(`Days is a whole number from 1 to ${DEAL_MAX_DAYS}, or leave it blank to use the shared rule`);
     update = n == null ? { $unset: { dealsMaxDays: "" } } : { $set: { dealsMaxDays: n } };
     out = { maxDays: n };
+  } else if (key === "vegShop") {
+    if (typeof body.vegShop !== "boolean") return bad("vegShop is true or false");
+    update = body.vegShop ? { $set: { dealsVegShop: true } } : { $unset: { dealsVegShop: "" } };
+    out = { vegShop: body.vegShop };
   } else {
     const n = cleanDealsPrice(body.price);
     if (n === undefined) return bad(`The price is from ₹0 to ₹${PRICE_MAX} per product per day, or leave it blank to use the shared price`);

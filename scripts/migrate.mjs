@@ -19,12 +19,14 @@ import DealsAccess from "../models/DealsAccess.js";
 import DealTap from "../models/DealTap.js";
 import DealReaction from "../models/DealReaction.js";
 import DealStat from "../models/DealStat.js";
+import NearbyPush from "../models/NearbyPush.js";
+import NearbyRemind from "../models/NearbyRemind.js";
 
 await mongoose.connect(process.env.MONGODB_URI);
 const host = mongoose.connection.host;
 console.log(`Migrating ${mongoose.connection.name} on ${host}`);
 
-for (const model of [User, Shop, Rating, Feedback, Scan, RateLimit, ShopTotals, ShopMonth, ShopDay, DirectTap, Deal, DealTap, DealsAccess, DealListing, DealStat]) {
+for (const model of [User, Shop, Rating, Feedback, Scan, RateLimit, ShopTotals, ShopMonth, ShopDay, DirectTap, Deal, DealTap, DealsAccess, DealListing, DealStat, NearbyPush, NearbyRemind]) {
   // syncIndexes creates missing indexes and drops ones the model no longer
   // defines, e.g. the old "one feedback per rating" unique index.
   const dropped = await model.syncIndexes();

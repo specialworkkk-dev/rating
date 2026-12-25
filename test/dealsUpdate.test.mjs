@@ -51,3 +51,14 @@ test("extraDays: only days not yet shown are new", () => {
   assert.equal(extraDays({ live: false, currentEnd: "2026-03-08", endsOn: "2026-03-10", today: "2026-03-10" }), 1);
   assert.equal(extraDays({ live: false, currentEnd: "2026-03-08", endsOn: "2026-03-12", today: "2026-03-10" }), 3);
 });
+
+test("cleanUpdate: the product type can be set, cleared, or left alone", () => {
+  const base = { oldPrice: "100", newPrice: "80", endsOn: "2026-03-12" };
+  assert.equal(cleanUpdate(base, NOW, 7).data.category, undefined); // not sent: unchanged
+  assert.equal(cleanUpdate(base, NOW, 7).clearCategory, undefined);
+  assert.equal(cleanUpdate({ ...base, category: "vegetables" }, NOW, 7).data.category, "vegetables");
+  const cleared = cleanUpdate({ ...base, category: "" }, NOW, 7);
+  assert.equal(cleared.clearCategory, true);
+  assert.equal(cleared.data.category, undefined);
+  assert.ok(cleanUpdate({ ...base, category: "nonsense" }, NOW, 7).error);
+});

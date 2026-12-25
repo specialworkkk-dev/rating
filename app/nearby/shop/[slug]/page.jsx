@@ -75,6 +75,8 @@ export default async function NearbyShopPage({ params }) {
         <div className="relative mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
           <span className="rounded-full bg-white/15 px-3 py-1 text-white ring-1 ring-white/25">{deals.length === 1 ? t.productsOnDiscOne : fillNb(t.productsOnDiscMany, { n: deals.length })}</span>
           {s.bestPercent != null && <span className="rounded-full bg-gradient-to-b from-amber-300 to-amber-400 px-3 py-1 text-emerald-950 shadow-sm">{fillNb(t.upTo, { n: s.bestPercent })}</span>}
+          {s.popular && <span className="rounded-full bg-orange-500 px-3 py-1 text-white shadow-sm" data-testid="popular-today">{t.popularToday}</span>}
+          {s.going > 0 && <span className="rounded-full bg-white/15 px-3 py-1 text-white ring-1 ring-white/25" data-testid="going-today">{fillNb(t.goingToday, { n: s.going })}</span>}
         </div>
       </section>
       <NearbyShopActions slug={s.slug} directionsUrl={googleDirectionsUrl(s)} phone={s.phone} name={s.name} area={s.area} best={s.bestPercent} />

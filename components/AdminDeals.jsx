@@ -88,6 +88,18 @@ export default function AdminDeals({ rows: initial, shared: initialShared, view 
 
   const shown = rows;
 
+  async function setVeg(shopId, on) {
+    setMsg(null);
+    setRows((all) => all.map((r) => (r.id === shopId ? { ...r, veg: on } : r)));
+    try {
+      const res = await fetch(`/api/admin/deals/shops/${shopId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vegShop: on }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t save");
+    } catch (e) {
+      setRows((all) => all.map((r) => (r.id === shopId ? { ...r, veg: !on } : r)));
+      setMsg(e.message);
+    }
+  }
+
   async function toggle(shopId, d) {
     setBusyDeal(d.id);
     setMsg(null);
@@ -175,6 +187,9 @@ export default function AdminDeals({ rows: initial, shared: initialShared, view 
                         {r.off === "paused" ? " · paused" : ""}
                         {r.off === "trial_ended" || r.off === "payment_due" ? <span className="font-semibold text-red-700"> · ⚠ plan ended</span> : null}
                       </p>
+                      <label className="mt-1 flex items-center gap-1.5 text-xs whitespace-nowrap text-stone-700" title="Its products with no type count as vegetables & fruit for the morning notification">
+                        <input type="checkbox" checked={r.veg} onChange={(e) => setVeg(r.id, e.target.checked)} data-testid="veg-switch" /> 🥬 Vegetable shop
+                      </label>
                     </td>
                     <td className="px-3 py-2">
                       <FieldCell key={r.limit} row={r} field="dealsLimit" label="Product limit" value={r.limit} min="0" max="50" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, limit: n } : x)))} />

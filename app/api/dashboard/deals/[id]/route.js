@@ -47,9 +47,9 @@ export async function PUT(req, { params }) {
   if (!live && (await Deal.countDocuments({ shopId: shop._id, endsAt: { $gte: now } })) >= shop.dealsLimit) return bad(full(shop.dealsLimit), 409);
 
   const purgeAt = new Date(c.data.endsAt.getTime() + 30 * 86400e3);
-  const deal = await Deal.findOneAndUpdate({ _id: id, shopId: shop._id }, { $set: { ...c.data, purgeAt } }, { new: true }).lean();
+  const deal = await Deal.findOneAndUpdate({ _id: id, shopId: shop._id }, { $set: { ...c.data, purgeAt }, ...(c.clearCategory ? { $unset: { category: "" } } : {}) }, { new: true }).lean();
   if (!deal) return bad("Product not found", 404);
-  const undo = () => Deal.updateOne({ _id: id }, { $set: { oldPrice: before.oldPrice ?? null, newPrice: before.newPrice ?? null, percent: before.percent ?? null, endsAt: before.endsAt, purgeAt: before.purgeAt } });
+  const undo = () => Deal.updateOne({ _id: id }, { $set: { oldPrice: before.oldPrice ?? null, newPrice: before.newPrice ?? null, percent: before.percent ?? null, endsAt: before.endsAt, purgeAt: before.purgeAt, ...(before.category ? { category: before.category } : {}) }, ...(before.category ? {} : { $unset: { category: "" } }) });
   // Two taps at the same instant could both pass the check above: if the shop is now over its limit, this one steps back.
   if (!live && (await Deal.countDocuments({ shopId: shop._id, endsAt: { $gte: now } })) > shop.dealsLimit) {
     await undo();

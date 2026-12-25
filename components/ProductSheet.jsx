@@ -7,8 +7,9 @@ import ShopFront from "@/components/ShopFront";
 import { OffBadge, Photo, Price, SaveButton, ShareButton, TimeChip } from "@/components/NearbyDeal";
 import { mapsUrl, react, tap, telHref } from "@/components/nearbyTap";
 import { categoryById } from "@/lib/dealsCore";
-import { fillNb, fmtKmT, nbLocale } from "@/lib/nearbyLang";
+import { fillNb, fmtDistT, nbLocale } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
+import { RemindButton } from "@/components/NearbyAlerts";
 import { beginNav } from "@/components/NbNav";
 
 const endFmts = {};
@@ -272,7 +273,7 @@ export default function ProductSheet() {
               <b className="block truncate">{s.name}</b>
               <span className="block truncate text-sm text-stone-600">
                 📍 {s.area}
-                {s.distanceKm != null ? ` · ${fillNb(t.away, { d: fmtKmT(t, s.distanceKm) })}` : ""}
+                {s.distanceKm != null ? ` · ${fillNb(t.away, { d: fmtDistT(t, s.distanceKm) })}` : ""}
               </span>
             </span>
             <span className="shrink-0 text-sm font-bold text-emerald-700">{t.allOffers}</span>
@@ -303,6 +304,7 @@ export default function ProductSheet() {
               <span className="rounded-2xl bg-stone-200 py-3.5 text-center text-base font-bold text-stone-500">{t.noPhone}</span>
             )}
           </div>
+          <RemindButton deal={d} />
           <p className="pb-1 text-center text-xs text-stone-500">{t.confirmShop}</p>
         </div>
       </div>
