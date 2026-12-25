@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { visit } from "@/components/nearbyTap";
 
 let release = null; // lets the running page change finish as soon as the new page is on screen
 
@@ -35,6 +36,7 @@ export function beginNav(dir) {
 /** Mounted once for the whole customer app (in its layout): marks which way a tapped link goes, and ends the transition once the page has changed. */
 export default function NbNav() {
   const path = usePathname();
+  useEffect(() => visit(), []); // once a day per phone: an anonymous "the app was opened" count
   useEffect(() => {
     release?.();
     release = null;

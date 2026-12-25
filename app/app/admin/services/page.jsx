@@ -1,11 +1,12 @@
 import RawKeepSelect from "@/components/RawKeepSelect";
+import UsageAlertSetup from "@/components/UsageAlertSetup";
 import ServicePlanEditor from "@/components/ServicePlanEditor";
 import UsageMeter, { LevelLabel } from "@/components/UsageMeter";
 import { btnPrimary, btnSecondary, card, fmtDate } from "@/components/ui";
 import { fmtFull, fmtNum } from "@/lib/format";
 import { formatINR } from "@/lib/pricing";
-import { BACKUP_EVERY_DAYS, getMongoUsage, getVercelUsage } from "@/lib/services";
-import { fmtBytes, SERVICES } from "@/lib/servicePlans";
+import { BACKUP_EVERY_DAYS, getMongoUsage, getVercelUsage, usageAlertStatus } from "@/lib/services";
+import { fmtBytes, SERVICES, usageLevel } from "@/lib/servicePlans";
 import { requirePagePerm } from "@/lib/session";
 
 export const metadata = { title: "Services · Admin · Review Booster" };
@@ -17,7 +18,7 @@ const approx = (n) => fmtNum(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(
 
 export default async function ServicesPage() {
   await requirePagePerm("services");
-  const [vercel, mongo] = await Promise.all([getVercelUsage(), getMongoUsage()]);
+  const [vercel, mongo, alertStatus] = await Promise.all([getVercelUsage(), getMongoUsage(), usageAlertStatus()]);
   const totalCost = vercel.cost + mongo.cost;
   const allFree = vercel.free && mongo.free;
 
@@ -34,7 +35,7 @@ export default async function ServicesPage() {
         </p>
       </div>
 
-      <VercelCard v={vercel} />
+      <VercelCard v={vercel} alertStatus={alertStatus} />
       <MongoCard m={mongo} />
     </div>
   );
@@ -84,7 +85,7 @@ function Footer({ id, setting, children }) {
   );
 }
 
-function VercelCard({ v }) {
+function VercelCard({ v, alertStatus }) {
   const endLabel = fmtDate(`${v.monthEnd}T12:00:00+05:30`);
   return (
     <section className={`${card} space-y-5`}>
@@ -97,6 +98,35 @@ function VercelCard({ v }) {
           </svg>
         }
       />
+
+      {v.reqLimit > 0 && (
+        <div className="space-y-2" data-testid="vercel-requests">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-2xl font-bold">≈ {approx(v.reqUsed)}</span>
+            <span className="text-sm text-muted">requests this month, of about {fmtNum(v.reqLimit)}{v.free ? "" : " included"}</span>
+            <span className="ml-auto text-sm font-semibold tabular-nums">{pct(v.reqPercent)}</span>
+          </div>
+          <UsageMeter
+            percent={v.reqPercent}
+            level={usageLevel(Math.max(v.reqPercent, v.reqProjectedPercent))}
+            marker={v.reqProjectedPercent}
+            markerLabel={`At this pace: ≈ ${approx(v.reqProjected)} by ${endLabel}`}
+            label="Vercel requests used this month"
+          />
+          <p className="text-sm text-muted">
+            This is the allowance a busy customer app uses up first: every page, file and API call counts.
+            {v.reqRunOut ? <b className="text-red-700"> At this pace it runs out around {fmtDate(`${v.reqRunOut}T12:00:00+05:30`)}.</b> : ` At this pace it lasts to the end of the month (≈ ${approx(v.reqProjected)}).`}
+          </p>
+          <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+            <Fact label="Nearby Deals customers today" value={fmtNum(v.nearbyVisitsToday)} hint="phones that opened the app" />
+            <Fact label="This month so far" value={fmtNum(v.nearbyVisitsMonth)} hint="customer visits (one per phone per day)" />
+            <Fact label="Pace now" value={`≈ ${approx(v.nearbyPerDay)} a day`} hint="average of the last 7 days" />
+          </dl>
+          <p className="text-xs text-muted">
+            Estimated: about 10 requests per customer visit (measured) plus the rating side. The exact figure is in {SERVICES.vercel.usageHelp} (look at “Edge Requests”). Customers are counted from the day this was switched on.
+          </p>
+        </div>
+      )}
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline gap-x-2">
@@ -140,7 +170,9 @@ function VercelCard({ v }) {
             <thead>
               <tr className="border-b border-stone-200 text-left text-xs text-muted">
                 <th className="py-2 pr-3 font-medium">Month</th>
-                <th className="py-2 pr-3 text-right font-medium">Customer visits</th>
+                <th className="py-2 pr-3 text-right font-medium">Rating visits</th>
+                <th className="py-2 pr-3 text-right font-medium">Nearby visits</th>
+                <th className="py-2 pr-3 text-right font-medium">≈ Requests</th>
                 <th className="py-2 pr-3 text-right font-medium">≈ Function calls</th>
                 <th className="py-2 text-right font-medium">Of limit</th>
               </tr>
@@ -153,6 +185,8 @@ function VercelCard({ v }) {
                     {i === 0 && <span className="block text-xs text-muted sm:inline"> (so far)</span>}
                   </td>
                   <td className="py-2 pr-3 text-right">{fmtNum(m.visits)}</td>
+                  <td className="py-2 pr-3 text-right">{fmtNum(m.nearbyVisits)}</td>
+                  <td className="py-2 pr-3 text-right">{approx(m.requests)}</td>
                   <td className="py-2 pr-3 text-right">{approx(m.calls)}</td>
                   <td className="py-2 text-right">{pct(v.limit ? (m.calls / v.limit) * 100 : 0)}</td>
                 </tr>
@@ -162,8 +196,10 @@ function VercelCard({ v }) {
         </div>
       </div>
 
+      <UsageAlertSetup status={alertStatus} />
+
       <Footer id="vercel" setting={v}>
-        Estimated from the visits the app counts (plus a margin for owner dashboards, reloads and logins). Exact numbers are in{" "}
+        Estimated from the visits the app counts (rating pages and Nearby Deals customers, plus a margin for owner dashboards, reloads and logins). Exact numbers are in{" "}
         {SERVICES.vercel.usageHelp}.
       </Footer>
     </section>

@@ -43,6 +43,10 @@ const AppSettingSchema = new mongoose.Schema(
     guideCompassOn: Boolean,
     guideChangedAt: Date,
     guideChangedBy: String,
+    // _id "usagealert": what the hosting-usage alert last told the admin (so it only speaks when something changes).
+    alertSignature: String,
+    alertAt: Date,
+    alertCount: Number,
     // _id "nearbypush": when each Nearby Deals notification job last ran { morning: { at, sent, candidates }, ..., remind: {...} }, so the admin can see the scheduler is connected.
     pushRuns: mongoose.Schema.Types.Mixed,
     // _id "adminshops": goes up by one each time the admin changes a shop, so the admin home list is rebuilt at once.

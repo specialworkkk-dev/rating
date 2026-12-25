@@ -47,6 +47,15 @@ export function tap(slug, kind) {
     .catch(() => unsend(key));
 }
 
+/** The app was opened today on this phone: one anonymous count per phone per day (so the admin sees how many customers there are). Never blocks or fails anything. */
+export function visit() {
+  const d = who();
+  if (!d || sentToday("visit")) return;
+  fetch("/api/nearby/visit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ d }), keepalive: true }).catch(() => {
+    unsend("visit");
+  });
+}
+
 /** kind: "like" | "unlike" | "share" | "click" on ONE product. Counted once per person (a like) or per person per day (click, share). Never blocks or fails the tap. */
 export function react(dealId, kind) {
   if (typeof dealId !== "string") return;
