@@ -6,6 +6,8 @@ import { PDFDocument } from "pdf-lib";
 import QRCode from "qrcode";
 import { artFor, indianDesignById, primsToSvg } from "@/lib/indianArt";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
+import { getPosterBrand } from "@/lib/posterBrand";
+import { splitBrandLine } from "@/lib/posterBrandCore";
 import { shopTag } from "@/lib/shopCache";
 
 // Every poster size is ISO A-series, so one layout (1 : √2) fits all of them.
@@ -130,7 +132,7 @@ function posterArt(design, width) {
   return { bg: uri(a.bg), fg: a.fg.length ? uri(a.fg) : null };
 }
 
-function Poster({ shop, url, qr, logo, width, design = null, art = null }) {
+function Poster({ shop, url, qr, logo, width, design = null, art = null, brand = null }) {
   const u = width / 100; // 1u = 1% of the poster width
   const T = design
     ? { bg: `linear-gradient(160deg, ${design.pal.bg1}, ${design.pal.bg2})`, ink: design.pal.text, accent: design.pal.accent, accentText: design.pal.accentText, muted: design.pal.text, mutedOp: 0.72, chipBg: design.pal.accent, chipText: design.pal.accentText }
@@ -144,6 +146,12 @@ function Poster({ shop, url, qr, logo, width, design = null, art = null }) {
     .map((w) => w[0]?.toUpperCase())
     .join("");
   const name = nameLayout(shop.name, u);
+  // With the "Nearby Deals" badge above the QR there is a little less room, so the shop's picture and the code are a touch smaller (the code is still big enough to scan from a table).
+  const shopLogo = brand ? 13 : 16;
+  const qrSize = brand ? 37 : 44;
+  const badgeLines = brand ? splitBrandLine(brand.text) : [];
+  const badgeChars = Math.max(1, ...badgeLines.map((l) => Array.from(l).length));
+  const badgeFont = Math.min(4, 27 / (badgeChars * 0.58)) * u;
 
   return (
     <div
@@ -180,15 +188,15 @@ function Poster({ shop, url, qr, logo, width, design = null, art = null }) {
             // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
             <img
               src={logo}
-              width={16 * u}
-              height={16 * u}
+              width={shopLogo * u}
+              height={shopLogo * u}
               style={{ borderRadius: 3.5 * u, objectFit: "cover", border: `${0.4 * u}px solid ${design ? T.accent : "#e7e5e4"}` }}
             />
           ) : (
             <div
               style={{
-                width: 16 * u,
-                height: 16 * u,
+                width: shopLogo * u,
+                height: shopLogo * u,
                 borderRadius: 3.5 * u,
                 background: T.chipBg,
                 color: T.chipText,
@@ -239,14 +247,31 @@ function Poster({ shop, url, qr, logo, width, design = null, art = null }) {
           <div
             style={{
               display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
               padding: 4 * u,
               background: "#ffffff",
               borderRadius: 4 * u,
               border: `${0.8 * u}px solid ${design ? T.accent : COLORS.brand}`,
             }}
           >
+            {brand && (
+              // The trust badge: our logo and line, in the same white card as the code, directly above it.
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: qrSize * u, marginBottom: 1.8 * u }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 2 * u }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
+                  <img src={brand.logo} width={8 * u} height={8 * u} style={{ borderRadius: 2 * u }} />
+                  <div style={{ display: "flex", flexDirection: "column", fontSize: badgeFont, fontWeight: 700, lineHeight: 1.15, color: COLORS.ink }}>
+                    {badgeLines.map((l, i) => (
+                      <div key={i}>{nb(l)}</div>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ width: "100%", height: 0.4 * u, marginTop: 1.7 * u, background: "#e7e5e4", display: "flex" }} />
+              </div>
+            )}
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-            <img src={qr} width={44 * u} height={44 * u} />
+            <img src={qr} width={qrSize * u} height={qrSize * u} />
           </div>
           {design ? (
             // on a design this line sits over the artwork, so it gets a soft backing to stay readable
@@ -284,7 +309,7 @@ function Poster({ shop, url, qr, logo, width, design = null, art = null }) {
 }
 
 /** Render the poster to PNG bytes. */
-export async function renderPosterPng({ shop, url, preview = false, design: designId = null }) {
+export async function renderPosterPng({ shop, url, preview = false, design: designId = null, brand = null }) {
   const width = preview ? PREVIEW_WIDTH : PRINT_WIDTH;
   const height = Math.round(width * Math.SQRT2);
   const [fonts, svg, logo] = await Promise.all([loadFonts(), qrSvg(url), logoDataUri(shop.logoUrl)]);
@@ -292,7 +317,7 @@ export async function renderPosterPng({ shop, url, preview = false, design: desi
 
   const design = designId ? indianDesignById(designId) : null;
   const art = design ? posterArt(design, width) : null;
-  const image = new ImageResponse(<Poster shop={shop} url={url} qr={qr} logo={logo} width={width} design={design} art={art} />, {
+  const image = new ImageResponse(<Poster shop={shop} url={url} qr={qr} logo={logo} width={width} design={design} art={art} brand={brand} />, {
     width,
     height,
     fonts,
@@ -316,16 +341,17 @@ function cachedFile(shop, url, parts, make) {
   )().then((b64) => Buffer.from(b64, "base64"));
 }
 
-const printPng = (shop, url, design) => cachedFile(shop, url, ["png", "print", ...(design ? [design] : [])], () => renderPosterPng({ shop, url, design }));
+const brandPart = (brand) => (brand ? [`brand-${brand.key}`] : []);
+const printPng = (shop, url, design, brand) => cachedFile(shop, url, ["png", "print", ...(design ? [design] : []), ...brandPart(brand)], () => renderPosterPng({ shop, url, design, brand }));
 
-async function makeFile(shop, url, format, size, preview, design) {
+async function makeFile(shop, url, format, size, preview, design, brand = null) {
   if (format === "qr") return cachedFile(shop, url, ["qr"], () => qrPng(url));
   if (format === "png") {
-    return preview ? cachedFile(shop, url, ["png", "preview", ...(design ? [design] : [])], () => renderPosterPng({ shop, url, preview: true, design })) : printPng(shop, url, design);
+    return preview ? cachedFile(shop, url, ["png", "preview", ...(design ? [design] : []), ...brandPart(brand)], () => renderPosterPng({ shop, url, preview: true, design, brand })) : printPng(shop, url, design, brand);
   }
   // PDFs reuse the cached print image, so each paper size only pays for packing.
-  return cachedFile(shop, url, ["pdf", size, ...(design ? [design] : [])], async () => {
-    const png = await printPng(shop, url, design);
+  return cachedFile(shop, url, ["pdf", size, ...(design ? [design] : []), ...brandPart(brand)], async () => {
+    const png = await printPng(shop, url, design, brand);
     const [w, h] = POSTER_SIZES[size].pt;
     const pdf = await PDFDocument.create();
     pdf.setTitle(`${shop.name} – rating poster`);
@@ -350,7 +376,11 @@ export async function posterResponse(req, shop, ratingUrl) {
   const inline = preview || q.get("inline") === "1";
   const design = indianDesignById(q.get("design") || "") ? q.get("design") : null; // anything else is the classic poster
 
-  const body = await makeFile(shop, ratingUrl, format, size, preview, design);
+  // The "Nearby Deals" badge above the QR, only for a shop the admin switched it on for (the "QR code only" picture is never branded).
+  // If the badge can't be read for any reason, the poster is still served, just without it (the QR must never fail because of a badge).
+  const b = shop.brandRatingPoster && format !== "qr" ? await getPosterBrand().catch((err) => { console.error("[poster] the badge is unavailable:", err?.message); return null; }) : null;
+  const brand = b && { text: b.text.en, logo: b.logo, key: b.key };
+  const body = await makeFile(shop, ratingUrl, format, size, preview, design, brand);
   if (q.get("warm") === "1") return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 
   const [type, filename] =

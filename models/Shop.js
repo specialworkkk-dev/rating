@@ -55,6 +55,13 @@ const ShopSchema = new mongoose.Schema(
     dealsLimit: { type: Number, default: 0, min: 0, max: 50 },
     // Nearby Deals: this shop's own rules. Missing = use the shared ones (Admin → Deals).
     dealsMaxDays: { type: Number, min: 1, max: 60 }, // a product stays listed for at most this many days
+    // Admin switches (off by default): print the "Nearby Deals" badge above the QR on this shop's rating poster / its Nearby Deals poster.
+    // Boost (paid placement in the Nearby Deals app): the admin decides which shops see the Boost page. Off by default.
+    boostOn: { type: Boolean, default: false },
+    boostDiscountPct: { type: Number, min: 0, max: 100 }, // this shop pays this much less than the list price
+    boostFree: { type: Number, min: 0, max: 1000 }, // free boosts the admin gave this shop (each one is used by one booking)
+    brandRatingPoster: { type: Boolean, default: false },
+    brandNearbyPoster: { type: Boolean, default: false },
     dealsPrice: { type: Number, min: 0, max: 1000 }, // rupees per product per day
     // Lari wala only: one fixed advertising price per month the admin decided, and when the next payment is due ("YYYY-MM-DD").
     // When set, the owner sees just this amount and date; the per-product, per-day price is not shown or charged.

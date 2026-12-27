@@ -12,6 +12,7 @@ import { ratingStats } from "@/lib/dealsRatingCount";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
+import { brandVersion } from "@/lib/posterBrand";
 import { pauseReason } from "@/lib/shop";
 import { siteUrl } from "@/lib/site";
 import { getFeedbackPage } from "@/lib/stats";
@@ -49,7 +50,7 @@ export default async function DealsRatingsPage({ params, searchParams }) {
         <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">🏷️ {shop.name}</h1>
         <DealsSignOut slug={slug} label={t.dlSignOut} />
       </div>
-      <DealsTabs slug={slug} active="qr" products={t.dlTabProducts} qr={tabLabel} poster={access.shopPoster ? t.dlTabPoster : null} />
+      <DealsTabs slug={slug} active="qr" products={t.dlTabProducts} qr={tabLabel} poster={access.shopPoster ? t.dlTabPoster : null} boost={access.boostOn ? t.tabBoost : null} />
       {paused ? (
         <PausedNotice reason={paused} shopName={shop.name} endedAt={shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil} deals />
       ) : (
@@ -126,7 +127,7 @@ export default async function DealsRatingsPage({ params, searchParams }) {
               <QrPoster
                 endpoint={`/api/deals/${slug}/qr`}
                 ratingUrl={`${base}/r/${shop.slug}`}
-                version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${shop.qrSigned ? shop.qrVersion || 1 : 0}-${POSTER_DESIGN}`}
+                version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${shop.qrSigned ? shop.qrVersion || 1 : 0}-${POSTER_DESIGN}-${await brandVersion(shop)}`}
               />
             </section>
           )}

@@ -16,7 +16,7 @@ const tone = {
  * The owner's home: big picture buttons, one thing each, with the words in their
  * language and a 🔊 button that reads them out. Only what the shop has is shown.
  */
-export default function OwnerActions({ lang, offers, shopPage, wheel, deals, unread, nextStep }) {
+export default function OwnerActions({ lang, offers, shopPage, wheel, deals, boost = false, unread, nextStep }) {
   const t = tr(lang);
   const tiles = [
     offers && { href: "/app/dashboard/offers", icon: "🎁", label: t.tSend, tone: "amber" },
@@ -26,6 +26,7 @@ export default function OwnerActions({ lang, offers, shopPage, wheel, deals, unr
     shopPage && { href: "/app/dashboard/shop", icon: "🏪", label: t.tShop, tone: "rose" },
     wheel && { href: "/app/dashboard/offers?tab=prizes", icon: "🎡", label: t.tPrize, tone: "amber" },
     deals && { href: "/app/dashboard/deals", icon: "🏷️", label: t.tDeals, tone: "rose" },
+    boost && { href: "/app/dashboard/boost", icon: "🚀", label: t.tBoost, tone: "sky" },
     { href: "/app/dashboard/posters", icon: "🖼", label: t.tPoster, tone: "violet" },
     { href: "#qr", icon: "📱", label: t.tQr, tone: "stone" },
   ].filter(Boolean);

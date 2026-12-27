@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { copyText } from "@/lib/bannerCaption";
 import { drawPromo, promoFile } from "@/lib/nearbyPromoCanvas";
+import { loadBrandImage } from "@/lib/posterBrandCanvas";
 import { nearbyUrl, PROMO_LANGS, PROMO_SHAPES, PROMO_THEMES, promoWords } from "@/lib/nearbyPromoCore";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "@/components/ui";
 
@@ -12,7 +13,7 @@ const chipOff = "rounded-lg bg-stone-100 px-3 py-1.5 text-sm font-medium text-st
 const offerFields = (o) => ({ l1: o.l1, l2: o.l2, sub: o.sub, b1: o.badge[0], b2: o.badge[1], b3: o.badge[2] });
 
 /** Advertisement picture for the Nearby Deals app (or one shop in it): preview, download, share, WhatsApp message. */
-export default function NearbyPromo({ origin, shops }) {
+export default function NearbyPromo({ origin, shops, brand = null }) {
   const [slug, setSlug] = useState(""); // "" = the whole app
   const [lang, setLang] = useState("en");
   const [theme, setTheme] = useState("sky");
@@ -20,6 +21,20 @@ export default function NearbyPromo({ origin, shops }) {
   const shop = shops.find((s) => s.slug === slug) || null;
   const url = nearbyUrl(origin, shop?.slug);
   const defaults = useMemo(() => promoWords(lang, shop), [lang, shop]);
+  // The "Nearby Deals" logo and line above the QR. Starts on for the whole-app picture and for a shop that has it switched on; the admin can change it for this picture.
+  const [brandOn, setBrandOn] = useState(true);
+  useEffect(() => setBrandOn(shop ? Boolean(shop.brand) : true), [shop]);
+  const [brandImg, setBrandImg] = useState(undefined); // undefined = loading, null = unreadable (words only)
+  useEffect(() => {
+    if (!brand) return;
+    let live = true;
+    loadBrandImage(brand.logo).then((img) => live && setBrandImg(img));
+    return () => {
+      live = false;
+    };
+  }, [brand]);
+  const brandReady = !brand || !brandOn || brandImg !== undefined;
+  const badge = brand && brandOn && brandReady ? { text: brand.text[lang] || brand.text.en, img: brandImg } : null;
   const [headline, setHeadline] = useState(defaults.headline);
   const [sub, setSub] = useState(defaults.sub);
   const [message, setMessage] = useState(defaults.message);
@@ -38,10 +53,10 @@ export default function NearbyPromo({ origin, shops }) {
   const canvasRef = useRef(null);
   const opts = useMemo(
     () => ({
-      shape, theme, headline: headline.trim() || defaults.headline, sub: sub.trim(), chips: defaults.chips, scan: defaults.scan, foot: defaults.foot, url,
+      shape, theme, headline: headline.trim() || defaults.headline, sub: sub.trim(), chips: defaults.chips, scan: defaults.scan, foot: defaults.foot, url, brand: badge,
       offer: { ...defaults.offer, l1: of.l1.trim() || defaults.offer.l1, l2: of.l2.trim() || defaults.offer.l2, sub: of.sub.trim() || defaults.offer.sub, badge: [of.b1.trim(), of.b2.trim() || defaults.offer.badge[1], of.b3.trim()] },
     }),
-    [shape, theme, headline, sub, defaults, url, of]
+    [shape, theme, headline, sub, defaults, url, of, badge?.text, badge?.img] // eslint-disable-line react-hooks/exhaustive-deps
   );
   useEffect(() => {
     if (canvasRef.current) drawPromo(canvasRef.current, opts);
@@ -102,6 +117,15 @@ export default function NearbyPromo({ origin, shops }) {
               ))}
             </select>
           </label>
+          {brand && (
+            <label className="flex items-start gap-2 rounded-xl bg-stone-50 px-3 py-2 text-sm" data-testid="brand-toggle">
+              <input type="checkbox" checked={brandOn} onChange={(e) => setBrandOn(e.target.checked)} className="mt-0.5 size-4" />
+              <span>
+                <span className="font-medium">Put the Nearby Deals logo and line above the QR</span>
+                <span className="block text-xs text-muted">Helps customers trust the code. Starts on for the whole-app picture and for shops that have the badge switched on (Admin → shop → QR tab).</span>
+              </span>
+            </label>
+          )}
           <div>
             <p className="text-sm font-medium">Language</p>
             <div className="mt-1 flex flex-wrap gap-2">
@@ -188,9 +212,9 @@ export default function NearbyPromo({ origin, shops }) {
           <canvas ref={canvasRef} className="mx-auto block max-h-[70vh] w-auto max-w-full rounded-xl ring-1 ring-stone-200" aria-label="Preview of the advertisement" />
           <div className="flex flex-wrap gap-2">
             {canShareFile && (
-              <button type="button" onClick={share} disabled={busy} className={btnPrimary}>📤 Share picture</button>
+              <button type="button" onClick={share} disabled={busy || !brandReady} className={btnPrimary}>📤 Share picture</button>
             )}
-            <button type="button" onClick={download} disabled={busy} className={canShareFile ? btnSecondary : btnPrimary}>⬇ Download picture</button>
+            <button type="button" onClick={download} disabled={busy || !brandReady} className={canShareFile ? btnSecondary : btnPrimary}>⬇ Download picture</button>
           </div>
           {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
           <p className="text-xs text-muted">The QR code opens <b className="break-all">{url}</b>. Test it with your phone camera before printing.</p>

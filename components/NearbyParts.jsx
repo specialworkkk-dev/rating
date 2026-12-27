@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { countAd } from "@/components/nearbyAdCount";
 import { freshEntry } from "@/lib/recentCore";
 import { sheetShop } from "@/lib/nearbyUi";
 import Link from "next/link";
@@ -12,14 +14,43 @@ import { forgetHeading, rememberHeading } from "@/components/nearbyRecent";
 import { shopTier } from "@/lib/nearbyRank";
 
 /** A shop in the list: who and where, a sideways row of its products (whole photos), and the Directions button. */
-export function ShopCard({ s, i = 0 }) {
+export function ShopCard({ s, i = 0, sponsor = null }) {
   const { t } = useNb();
+  const ref = useRef(null);
+  // A shop that paid to be shown first (`sponsor` = its booking's id): counted as seen once it has been half on screen for a second, and as tapped on any tap inside it.
+  useEffect(() => {
+    const el = ref.current;
+    if (!sponsor || !el || typeof IntersectionObserver === "undefined") return;
+    let timer = null;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+          timer ??= setTimeout(() => {
+            if (document.visibilityState === "visible") {
+              countAd(sponsor, "view");
+              io.disconnect();
+            }
+            timer = null;
+          }, 1000);
+        } else if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      },
+      { threshold: [0.5] }
+    );
+    io.observe(el);
+    return () => {
+      if (timer) clearTimeout(timer);
+      io.disconnect();
+    };
+  }, [sponsor]);
   const info = sheetShop(s);
   const essential = shopTier(s) === 0;
   const one = s.deals.length === 1; // one product: a wide, large photo
   const many = s.deals.length >= 3; // three or more: a sideways row of big tiles
   return (
-    <article style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}flex flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
+    <article ref={ref} onClickCapture={sponsor ? () => countAd(sponsor, "click") : undefined} data-sponsored={sponsor ? "1" : undefined} style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}${sponsor ? "ring-2 ring-amber-300 " : ""}flex flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
       <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex items-center gap-3 p-3.5 active:bg-stone-50">
         {s.logoUrl || s.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -36,6 +67,7 @@ export function ShopCard({ s, i = 0 }) {
           <NearbyHours hours={s.hours} className="mt-0.5" />
           {s.going > 0 && <p className="mt-0.5 text-xs font-bold text-emerald-800" data-testid="going-today">{fillNb(t.goingToday, { n: s.going })}</p>}
           <p className="mt-1 flex flex-wrap gap-1.5">
+            {sponsor && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-900 uppercase ring-1 ring-amber-300" data-testid="sponsored-tag">{t.sponsored}</span>}
             {s.popular && <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-orange-700 uppercase ring-1 ring-orange-200" data-testid="popular-today">{t.popularToday}</span>}
             {essential && <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-emerald-800 uppercase ring-1 ring-emerald-200">{t.dailyEss}</span>}
             {s.bestPercent != null && <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-blue-700 uppercase ring-1 ring-blue-200">{fillNb(t.upTo, { n: s.bestPercent })}</span>}

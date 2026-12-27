@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { followShopRename } from "@/lib/boost";
 import { bad, readJson } from "@/lib/http";
 import { can, shopPatchNeeds } from "@/lib/permissions";
 import { requireApiPerm } from "@/lib/session";
@@ -26,6 +27,7 @@ export async function PATCH(req, { params }) {
   // anything about plan, payment, prices or add-ons needs "plan".
   if (!shopPatchNeeds(body).every((perm) => can(user, perm))) return Response.json({ error: "You don’t have permission to change that." }, { status: 403 });
   const oldSlug = shop.slug;
+  const oldName = shop.name;
 
   // Shortcut for "customer paid": activate and extend from today or the
   // current paid-until date, whichever is later.
@@ -50,6 +52,7 @@ export async function PATCH(req, { params }) {
 
   // Customers' rating page must reflect the change right away (both links if renamed).
   clearShopCache(oldSlug, shop.slug);
+  if (oldSlug !== shop.slug || oldName !== shop.name) await followShopRename(shop).catch((err) => console.error("[boost] rename sync failed:", err?.message)); // paid boosts follow the shop's new name
 
   const owner = shop.ownerId ? await User.findById(shop.ownerId).select("name email").lean() : null;
   await clearAdminShops();

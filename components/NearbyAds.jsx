@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AdPicture from "@/components/AdPicture";
 import { useNb } from "@/components/NbLang";
-import { queueEvent } from "@/components/nearbyBeacon";
-import { isEco } from "@/components/nearbyEco";
-import { scrollBehavior, sentToday } from "@/components/nearbyTap";
+import { countAd } from "@/components/nearbyAdCount";
+import { scrollBehavior } from "@/components/nearbyTap";
 import { adsFor } from "@/lib/adsCore";
 import { istToday } from "@/lib/dealsCore";
 import { fillNb } from "@/lib/nearbyLang";
@@ -16,12 +15,7 @@ const CTA = { shop: "adCtaShop", call: "adCtaCall", whatsapp: "adCtaChat", link:
 const SEEN_MS = 1000; // a banner counts as seen after it has been at least half on screen for this long
 const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
-/** Count a view or a tap (once per person per day; the server decides). Never blocks or fails the tap. */
-function count(id, kind) {
-  if (kind === "view" && isEco()) return; // economy mode: views are not counted (taps still are, and they are what an advertiser pays for)
-  if (sentToday(`a:${kind}:${id}`)) return; // already sent today from this phone; the server counts once a day anyway
-  queueEvent(["a", id, kind]);
-}
+const count = countAd;
 
 /**
  * Paid banners under the top of the home page: up to three, taking turns. Each has a small "Ad" tag, a fixed shape (so nothing

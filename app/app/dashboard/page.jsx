@@ -24,6 +24,7 @@ import StatsCards from "@/components/StatsCards";
 import { card, fmtDate, ownerMain } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
+import { brandVersion } from "@/lib/posterBrand";
 import { fmtNum } from "@/lib/format";
 import { getOwnerContext } from "@/lib/ownerContext";
 import { plainLinkCard } from "@/lib/linkCardCore";
@@ -120,6 +121,7 @@ export default async function DashboardPage({ searchParams }) {
           shopPage={Boolean(shop.shopPageEnabled)}
           wheel={Boolean(shop.offersEnabled && shop.wheelEnabled)}
           deals={shop.dealsLimit > 0}
+          boost={Boolean(shop.boostOn)}
           unread={stats.unreadFeedback}
           nextStep={!everRated ? "qr" : !sentAny ? "offer" : null}
         />
@@ -156,7 +158,7 @@ export default async function DashboardPage({ searchParams }) {
         <QrPoster
           endpoint="/api/dashboard/qr"
           ratingUrl={ratingUrl}
-          version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${shop.qrSigned ? shop.qrVersion || 1 : 0}-${POSTER_DESIGN}`}
+          version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${shop.qrSigned ? shop.qrVersion || 1 : 0}-${POSTER_DESIGN}-${await brandVersion(shop)}`}
         />
         <ShopSocialCard instagram={shop.instagramUrl || ""} facebook={shop.facebookUrl || ""} />
         {(shop.offersEnabled || shopPageLive) && (

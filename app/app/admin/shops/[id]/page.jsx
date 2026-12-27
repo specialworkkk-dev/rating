@@ -5,9 +5,11 @@ import { notFound } from "next/navigation";
 import AddonsPanel from "@/components/AddonsPanel";
 import AdminLariTab from "@/components/AdminLariTab";
 import BillingPanel from "@/components/BillingPanel";
+import BoostShopPanel from "@/components/BoostShopPanel";
 import CopyButton from "@/components/CopyButton";
 import DeleteShopPanel from "@/components/DeleteShopPanel";
 import OwnerForm from "@/components/OwnerForm";
+import PosterBrandPanel from "@/components/PosterBrandPanel";
 import QrPoster from "@/components/QrPoster";
 import SignedQrPanel from "@/components/SignedQrPanel";
 import ShopContactCard from "@/components/ShopContactCard";
@@ -20,6 +22,7 @@ import { btnSecondary, card, fmtDate } from "@/components/ui";
 import { can, SHOP_TAB_PERMS } from "@/lib/permissions";
 import { requirePagePerm } from "@/lib/session";
 import { getDealsSettings } from "@/lib/dealsSettings";
+import { getPosterBrand } from "@/lib/posterBrand";
 import { shopReactionTotals } from "@/lib/dealReactions";
 import { ownerDeal } from "@/lib/deals";
 import { isShopActive, pauseReason } from "@/lib/shop";
@@ -68,7 +71,8 @@ export default async function AdminShopPage({ params, searchParams }) {
   const live = isShopActive(doc);
   const expired = doc.status !== "paused" && !live;
   const ends = doc.status === "trial" ? doc.trialEndsAt : doc.status === "active" ? doc.paidUntil : null;
-  const posterVersion = `${shop.slug}-${doc.updatedAt?.getTime?.() ?? ""}-${doc.qrSigned ? doc.qrVersion || 1 : 0}-${POSTER_DESIGN}`;
+  const brand = tab === "qr" ? await getPosterBrand() : null; // the badge line shown in the QR tab
+  const posterVersion = `${shop.slug}-${doc.updatedAt?.getTime?.() ?? ""}-${doc.qrSigned ? doc.qrVersion || 1 : 0}-${POSTER_DESIGN}-${doc.brandRatingPoster ? brand?.key || "b" : "n"}`;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -115,6 +119,7 @@ export default async function AdminShopPage({ params, searchParams }) {
         <>
           <BillingPanel shop={shop} />
           <AddonsPanel shop={shop} />
+          {can(me, "deals_billing") && <BoostShopPanel shopId={shop.id} on={Boolean(doc.boostOn)} discountPct={doc.boostDiscountPct || 0} free={doc.boostFree || 0} />}
         </>
       )}
 
@@ -142,6 +147,7 @@ export default async function AdminShopPage({ params, searchParams }) {
             hasGoogle={Boolean(doc.googlePlaceId)}
             signedUrl={`${ratingQrUrl(base, doc, ticketSecret())}${doc.qrSigned ? "&src=nfc" : ""}`}
           />
+          <PosterBrandPanel shopId={shop.id} rating={Boolean(doc.brandRatingPoster)} nearby={Boolean(doc.brandNearbyPoster)} line={brand?.text.en || ""} />
           <QrPoster endpoint={`/api/admin/shops/${shop.id}/qr`} ratingUrl={ratingUrl} version={posterVersion} />
         </>
       )}

@@ -47,6 +47,16 @@ const AppSettingSchema = new mongoose.Schema(
     adsOff: Boolean,
     adsChangedAt: Date,
     adsChangedBy: String,
+    // _id "posterbrand": the "Nearby Deals" badge (logo + line) printed above the QR on posters of shops the admin switched it on for.
+    pbText: { en: String, hi: String, gu: String }, // blank = the built-in line
+    pbLogo: String, // a small PNG as a data address; missing = the Nearby Deals icon that ships with the app
+    pbChangedAt: Date,
+    pbChangedBy: String,
+    // _id "boost": Boost settings the admin typed (price table, areas, lengths, caps, payment words). The whole thing is checked by cleanBoostConfig.
+    boostCfg: mongoose.Schema.Types.Mixed,
+    boostPaused: Boolean, // true = no new requests (bookings already paid keep running)
+    boostChangedAt: Date,
+    boostChangedBy: String,
     // _id "nearbyguide": admin switches for the walking help in the Nearby Deals app (both missing = off).
     guideWalkOn: Boolean,
     guideCompassOn: Boolean,

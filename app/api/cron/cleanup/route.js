@@ -9,6 +9,7 @@ import { deleteUnusedOfferPhotos } from "@/lib/imageStore";
 import { istDay } from "@/lib/linkStats";
 import LinkStat from "@/models/LinkStat";
 import AdCampaign from "@/models/AdCampaign";
+import Boost from "@/models/Boost";
 import Deal from "@/models/Deal";
 import Offer from "@/models/Offer";
 import Shop from "@/models/Shop";
@@ -90,6 +91,7 @@ export async function GET(req) {
   try {
     const used = new Set();
     for (const f of ["image", "imageHi", "imageGu"]) for (const u of await AdCampaign.distinct(f, { [f]: { $exists: true } })) used.add(u);
+    for (const u of await Boost.distinct("image", { image: { $exists: true }, status: { $in: ["requested", "approved", "paid"] } })) used.add(u); // pictures of bookings still waiting or running
     adPhotos = await deleteUnusedOfferPhotos(used, 24 * 3_600_000, "ads/");
   } catch (err) {
     adPhotos = { error: String(err?.message || err).slice(0, 200) };

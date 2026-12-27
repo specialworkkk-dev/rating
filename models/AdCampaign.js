@@ -22,6 +22,7 @@ const AdCampaignSchema = new mongoose.Schema(
     price: Number, // what the advertiser pays (₹), for the admin's own records
     paid: { type: Boolean, default: false },
     createdBy: String,
+    boostId: mongoose.Schema.Types.ObjectId, // made by a paid Boost (the owner bought this banner)
   },
   { timestamps: true, versionKey: false }
 );

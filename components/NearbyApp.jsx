@@ -13,8 +13,9 @@ import { scrollBehavior } from "@/components/nearbyTap";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { useRecent } from "@/components/nearbyRecent";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
+import { featuredFor } from "@/lib/adsCore";
 import { AREA_SIZES, cellKey, cellOf, searchable } from "@/lib/dealsArea";
-import { categoryById, distanceKm } from "@/lib/dealsCore";
+import { categoryById, distanceKm, istToday } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
 import { shopTier } from "@/lib/nearbyRank";
@@ -74,7 +75,7 @@ const chip = (on) => `nb-pill shrink-0 min-h-10 px-4 py-2 ring-1 transition acti
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
  * filters and saved products all happen here, on the phone, so a customer's position and favourites never leave it.
  */
-export default function NearbyApp({ initialShops = null, initialAds = null, generatedAt = 0, initialEco = false }) {
+export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false }) {
   const { t, lang } = useNb();
   // The list that came with the page, judged at the moment the page was built (not "now"), so the phone draws exactly what the server drew.
   // A page that is older than 2 minutes (15 in economy mode) then asks for a fresh list (below), which drops any offer that has ended since.
@@ -87,6 +88,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
   const [found, setFound] = useState(null); // a search over every shop, from the server: { key, shops }
   const [moreBusy, setMoreBusy] = useState(false);
   const [ads, setAds] = useState(initialAds || []); // paid banners (none unless the admin runs a campaign)
+  const [featured, setFeatured] = useState(initialFeatured || []); // shops that paid to be shown first (none unless a shop bought a "Featured shop" boost)
   const [failed, setFailed] = useState(false);
   const [loc, setLoc] = useState(null); // { lat, lng }
   const [q, setQ] = useState("");
@@ -119,6 +121,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
       if (mine !== reqId.current) return;
       setShops(json.shops);
       if (Array.isArray(json.ads)) setAds(json.ads);
+      if (Array.isArray(json.featured)) setFeatured(json.featured);
       loadedAt.current = Date.now();
       try {
         const text = packSnapshot(json.shops);
@@ -202,6 +205,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
       if (areaRef.current.ck !== key) return; // the customer moved on
       if (typeof json.eco === "boolean") setEco(json.eco);
       if (Array.isArray(json.ads)) setAds(json.ads);
+      if (Array.isArray(json.featured)) setFeatured(json.featured);
       setArea(Array.isArray(json.shops) && json.shops.length ? { key, n, shops: json.shops } : null);
     } catch {
       // keep what is on screen
@@ -331,10 +335,24 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
 
   // The shop list, with a heading where the group changes (only in the "Recommended" order, when nothing is searched).
   const grouped = sort === "rec" && !filtering;
+  // Shops that paid to be shown first (a "Featured shop" boost) come before everything else, with a "Sponsored" tag, unless the customer is searching or filtering.
+  const featuredIds = useMemo(() => new Map(!filtering ? featuredFor(featured, { today: istToday(), loc }).map((f) => [f.slug, f.id]) : []), [featured, loc, filtering]);
+  const sponsored = result && featuredIds.size ? result.filter((s) => featuredIds.has(s.slug)) : [];
+  const rest = sponsored.length ? result.filter((s) => !featuredIds.has(s.slug)) : result;
+  const restTotal = rest ? rest.length : 0;
   const rows = [];
   if (result) {
+    if (sponsored.length) {
+      rows.push(
+        <h3 key="hs" className="flex items-center gap-2 pt-1 text-xs font-extrabold tracking-widest text-amber-800 uppercase lg:col-span-2" data-testid="sponsored-head">
+          <span>⭐ {t.sponsored}</span>
+          <span className="h-px flex-1 bg-amber-200" />
+        </h3>
+      );
+      sponsored.forEach((s, i) => rows.push(<ShopCard key={`sp-${s.slug}`} s={s} i={i} sponsor={featuredIds.get(s.slug)} />));
+    }
     let last = -1;
-    result.slice(0, shown).forEach((s, i) => {
+    rest.slice(0, shown).forEach((s, i) => {
       const tr = shopTier(s);
       if (grouped && tr !== last) {
         rows.push(
@@ -547,12 +565,12 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
             ) : (
               <>
                 <div className="grid gap-3.5 lg:grid-cols-2 lg:gap-5">{rows}</div>
-                {shown < total && (
+                {shown < restTotal && (
                   <div ref={moreRef} className="flex justify-center py-3">
-                    <button type="button" onClick={() => setShown((n) => n + PAGE)} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-stone-700 ring-1 ring-stone-300">{fillNb(t.showMore, { n: total - shown })}</button>
+                    <button type="button" onClick={() => setShown((n) => n + PAGE)} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-stone-700 ring-1 ring-stone-300">{fillNb(t.showMore, { n: restTotal - shown })}</button>
                   </div>
                 )}
-                {shown >= total && areaNow && !searchKey && areaNow.shops.length >= areaNow.n && areaNow.n < AREA_SIZES[AREA_SIZES.length - 1] && (
+                {shown >= restTotal && areaNow && !searchKey && areaNow.shops.length >= areaNow.n && areaNow.n < AREA_SIZES[AREA_SIZES.length - 1] && (
                   <div className="flex justify-center py-3">
                     <button type="button" disabled={moreBusy} onClick={() => loadArea(ck, AREA_SIZES[AREA_SIZES.length - 1])} className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm active:scale-95 disabled:opacity-60" data-testid="more-shops">{moreBusy ? t.loadingMore : t.moreShops}</button>
                   </div>

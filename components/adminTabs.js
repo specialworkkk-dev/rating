@@ -8,6 +8,8 @@ export const DEALS_TABS = [
   { href: "/app/admin/deals/trending", label: "Trending", icon: "📈", perm: "deals" },
   { href: "/app/admin/deals/promote", label: "Share the app", icon: "📣", perm: "deals" },
   { href: "/app/admin/deals/ads", label: "Ads", icon: "📢", perm: "deals" },
+  { href: "/app/admin/deals/boost", label: "Boost", icon: "🚀", perm: "deals_billing" },
+  { href: "/app/admin/deals/branding", label: "Poster badge", icon: "🏷️", perm: "deals" },
 ];
 export const RBT_TABS = [
   { href: "/app/admin/token", label: "Token (RBT)", icon: "🪙", perm: "token" },

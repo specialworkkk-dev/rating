@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { btnPrimary, btnSecondary, card } from "@/components/ui";
 import { drawPromo, promoFile } from "@/lib/nearbyPromoCanvas";
+import { loadBrandImage } from "@/lib/posterBrandCanvas";
 import { PROMO_LANGS, promoWords } from "@/lib/nearbyPromoCore";
 
 const SIZES = [
@@ -18,7 +19,7 @@ const chipOff = "rounded-xl bg-stone-100 px-3 py-2 text-sm font-semibold text-st
  * The shop's own "Special offer" poster: a loud red and gold picture with a QR that opens the shop in the Nearby Deals app.
  * Made in the owner's phone (so Hindi and Gujarati come out right). Print it for the cart, or send the picture on WhatsApp.
  */
-export default function ShopPoster({ slug, name, area, url, lang: initialLang, w }) {
+export default function ShopPoster({ slug, name, area, url, lang: initialLang, w, brand = null }) {
   const [lang, setLang] = useState(PROMO_LANGS.some((l) => l.key === initialLang) ? initialLang : "en");
   const [shape, setShape] = useState("a5");
   const [busy, setBusy] = useState(false);
@@ -27,8 +28,21 @@ export default function ShopPoster({ slug, name, area, url, lang: initialLang, w
   const canvasRef = useRef(null);
   useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.canShare === "function" && typeof navigator.share === "function"), []);
 
+  // The "Nearby Deals" badge above the QR (only when the admin switched it on for this shop). The poster waits for the logo, so a download never misses it.
+  const [brandImg, setBrandImg] = useState(undefined); // undefined = still loading, null = couldn't be read (words only)
+  useEffect(() => {
+    if (!brand) return;
+    let live = true;
+    loadBrandImage(brand.logo).then((img) => live && setBrandImg(img));
+    return () => {
+      live = false;
+    };
+  }, [brand]);
+  const brandReady = !brand || brandImg !== undefined;
+  const badge = brand && brandReady ? { text: brand.text[lang] || brand.text.en, img: brandImg } : null;
+
   const words = useMemo(() => promoWords(lang, { name, area }), [lang, name, area]);
-  const opts = useMemo(() => ({ shape, theme: "offer", url, headline: words.headline, sub: "", chips: words.chips, scan: words.scan, foot: words.foot, offer: words.offer }), [shape, url, words]);
+  const opts = useMemo(() => ({ shape, theme: "offer", url, headline: words.headline, sub: "", chips: words.chips, scan: words.scan, foot: words.foot, offer: words.offer, brand: badge }), [shape, url, words, badge?.text, badge?.img]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (canvasRef.current) drawPromo(canvasRef.current, opts);
   }, [opts]);
@@ -91,8 +105,8 @@ export default function ShopPoster({ slug, name, area, url, lang: initialLang, w
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={download} className={btnPrimary} data-testid="poster-download">{busy ? w.dlPosterBusy : w.dlPosterDownload}</button>
-        {canShare && <button type="button" disabled={busy} onClick={share} className={btnSecondary}>{w.dlPosterShare}</button>}
+        <button type="button" disabled={busy || !brandReady} onClick={download} className={btnPrimary} data-testid="poster-download">{busy ? w.dlPosterBusy : w.dlPosterDownload}</button>
+        {canShare && <button type="button" disabled={busy || !brandReady} onClick={share} className={btnSecondary}>{w.dlPosterShare}</button>}
       </div>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
       <p className="text-xs text-muted">{w.dlPosterNote}</p>
