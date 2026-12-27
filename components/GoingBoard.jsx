@@ -40,6 +40,22 @@ function ShopCard({ s, keys, top, days }) {
 const when = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const JOBS = [...PUSH_SLOTS.map((s) => ({ id: s.id, label: `${s.topic === "veg" ? "🥬" : "🍲"} ${s.id[0].toUpperCase()}${s.id.slice(1)}`, time: `${s.time} IST`, url: `/api/cron/nearby-push?slot=${s.id}` })), { id: "remind", label: "⏰ Reminders", time: "every 15–30 min", url: "/api/cron/nearby-remind" }];
 
+/** Why a run sent little or nothing, in plain words (or "" when there is nothing to explain). */
+function runNote(r) {
+  if (!r?.at) return "";
+  if (r.status === "off") return `Not sent: the notification keys are not working (${r.reason || "check the keys in Vercel"}).`;
+  const bits = [];
+  if (r.candidates === 0) bits.push("no phone is waiting for this");
+  const w = r.why;
+  if (w?.noShop) bits.push(`${w.noShop} phone${w.noShop === 1 ? "" : "s"} had no shop within 3 km`);
+  if (w?.closed) bits.push(`${w.closed} had only shops that are closed at this time or on their weekly day off`);
+  if (w?.noDeal) bits.push(`${w.noDeal} had open shops but none with a live deal of this kind`);
+  if (r.capped) bits.push(`${r.capped} had already got 3 today`);
+  if (r.failed) bits.push(`${r.failed} could not be reached (tried again next time)`);
+  if (r.removed) bits.push(`${r.removed} phone${r.removed === 1 ? "" : "s"} removed (notifications turned off there)`);
+  return r.sent > 0 && !bits.length ? "" : bits.length ? `${r.candidates ? `${r.candidates} phone${r.candidates === 1 ? "" : "s"} checked: ` : ""}${bits.join("; ")}.` : "";
+}
+
 /** Is the notification system connected? The keys, and when each job last ran (an outside scheduler has to call them). */
 function PushStatus({ push }) {
   const keysOk = push.keys === "ok";
@@ -59,6 +75,7 @@ function PushStatus({ push }) {
               <span className="w-32 text-xs text-muted">{j.time}</span>
               <code className="min-w-0 flex-1 text-xs break-all text-stone-600">{j.url}</code>
               <span className={`text-xs font-medium ${r?.at ? "text-emerald-800" : "text-amber-800"}`}>{r?.at ? `Last run ${when.format(new Date(r.at))} · ${r.sent} sent` : "Never run yet"}</span>
+              {runNote(r) && <span className={`basis-full pl-0 text-xs ${r?.status === "off" ? "font-semibold text-red-700" : "text-stone-600"}`} data-testid={`push-why-${j.id}`}>{runNote(r)}</span>}
             </li>
           );
         })}

@@ -245,7 +245,7 @@ export default function ProductSheet() {
 
   return (
     <div ref={overlay} className="nb-fade fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div ref={dialog} role="dialog" aria-modal="true" aria-label={d.name} className="nb-sheet relative max-h-[94dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 shadow-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={d.name} className="nb-sheet relative max-h-[94dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 shadow-2xl">
         <div data-sheet-bar className="sticky top-0 z-20 flex items-center justify-between px-4 pt-3 pb-1">
           <span className="mx-auto absolute left-1/2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-stone-300" aria-hidden="true" />
           <button ref={closeBtn} type="button" onClick={close} aria-label={t.close} className="nb-hit grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
@@ -301,6 +301,15 @@ export default function ProductSheet() {
             </span>
           </p>
 
+          {canGo && flags.walk && skipped && (
+            <button type="button" onClick={() => { setWalkSkipped(false); setSkipped(false); setWalk(true); }} className="mx-auto block min-h-9 text-sm font-bold text-emerald-800 underline" data-testid="walk-again">{t.walkAgain}</button>
+          )}
+          <RemindButton deal={d} />
+          <p className="pb-1 text-center text-xs text-stone-500">{t.confirmShop}</p>
+        </div>
+
+        {/* Directions and Call ride at the bottom of the sheet, so they are in reach however long the page above is. */}
+        <div data-sheet-actions className="sticky bottom-0 z-10 mt-3 border-t border-stone-200 bg-stone-50/95 px-4 pt-3 shadow-[0_-10px_24px_rgba(0,0,0,0.10)] backdrop-blur" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
           <div className="grid grid-cols-[1.5fr_1fr] gap-2.5">
             {preview ? (
               <button type="button" onClick={() => setWalk(true)} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]" data-testid="directions-preview">
@@ -321,11 +330,6 @@ export default function ProductSheet() {
               <span className="rounded-2xl bg-stone-200 py-3.5 text-center text-base font-bold text-stone-500">{t.noPhone}</span>
             )}
           </div>
-          {canGo && flags.walk && skipped && (
-            <button type="button" onClick={() => { setWalkSkipped(false); setSkipped(false); setWalk(true); }} className="mx-auto block min-h-9 text-sm font-bold text-emerald-800 underline" data-testid="walk-again">{t.walkAgain}</button>
-          )}
-          <RemindButton deal={d} />
-          <p className="pb-1 text-center text-xs text-stone-500">{t.confirmShop}</p>
         </div>
       </div>
       {walk && canGo && (

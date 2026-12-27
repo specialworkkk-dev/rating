@@ -33,7 +33,8 @@ self.addEventListener("push", (event) => {
       badge: "/icon.png",
       tag: data.tag,
       image: data.image,
-      data: { url: data.url || "/nearby" },
+      actions: Array.isArray(data.actions) ? data.actions.slice(0, 2).filter((a) => a && typeof a.action === "string" && typeof a.title === "string") : undefined,
+      data: { url: data.url || "/nearby", dir: data.dir || "" },
     })
   );
 });
@@ -47,6 +48,9 @@ self.addEventListener("pushsubscriptionchange", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  // "Directions" opens the map walking to the shop; anything else (the notification itself, "View deal") opens the shop in the app.
+  const dir = String(event.notification.data?.dir || "");
+  if (event.action === "dir" && dir.startsWith("https://www.google.com/maps/")) return event.waitUntil(self.clients.openWindow(dir));
   const url = new URL(event.notification.data?.url || "/nearby", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
