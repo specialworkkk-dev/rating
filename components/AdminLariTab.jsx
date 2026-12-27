@@ -48,6 +48,11 @@ export default function AdminLariTab({ initial, shared }) {
             <span className="block text-xs text-muted">₹ per product per day</span>
             <FieldCell row={r} field="price" label="Price per product per day" value={r.price} placeholder={String(shared.price ?? 0)} min="0" max="1000" step="0.5" onSaved={(n) => set({ price: n })} />
           </label>
+          <label className="space-y-1">
+            <span className="block text-xs text-muted">Photo slots (stored product photos){shared.slotsOn ? "" : " – switched off for all shops"}</span>
+            <FieldCell row={r} field="photoSlots" label="Photo slots" value={r.photoSlots} placeholder={String(shared.slots ?? 50)} min="1" max="500" step="1" onSaved={(n) => set({ photoSlots: n })} />
+            <span className="block text-xs text-muted" data-testid="photos-used">Using {r.photosUsed ?? 0}{shared.slotsOn ? ` of ${r.photoSlots ?? shared.slots ?? 50}` : ""}</span>
+          </label>
         </div>
         <p className="text-xs text-muted">Greyed numbers are the rule shared by all shops. Type a number to give this shop its own.{r.fee != null && <b className="text-amber-800"> This shop has a fixed monthly price below, so the per-product price is not used.</b>}</p>
         <p className="text-sm">

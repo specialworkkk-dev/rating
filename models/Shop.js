@@ -61,6 +61,7 @@ const ShopSchema = new mongoose.Schema(
     dealsFee: { type: Number, min: 1, max: 1_000_000 },
     dealsDue: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     dealsVegShop: { type: Boolean, default: false }, // admin switch (off by default): the shop sells vegetables / fruit, so its products without a type count for the morning vegetable notification
+    dealsPhotoSlots: { type: Number, min: 1, max: 500 }, // how many product photos this shop may store at once (blank = the shared number); only used while the admin has photo slots switched on
     dealsPhoto: { type: String, maxlength: 400 }, // photo of the shop front (so customers know which shop to enter); set by the owner
     dealsLandmark: { type: String, maxlength: 200 }, // one short line to find the shop ("next to the blue temple gate"); set by the owner, shown in the walk preview
     dealsEntrance: { type: String, maxlength: 400 }, // a second, small photo of the entrance / lane; set by the owner, shown in the walk preview

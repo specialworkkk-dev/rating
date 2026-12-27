@@ -11,6 +11,7 @@ import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { isShopActive } from "@/lib/shop";
 import { deleteProductReactions } from "@/lib/dealReactions";
 import { deleteImage } from "@/lib/imageStore";
+import { photoSlotsOf, slotsView } from "@/lib/photoSlots";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import Deal from "@/models/Deal";
 import DealListing from "@/models/DealListing";
@@ -83,5 +84,5 @@ export async function DELETE(_req, { params }) {
   // Only drop the photo if no other product of this shop uses it.
   if (deal.imageUrl && !(await Deal.exists({ shopId: user.shopId, imageUrl: deal.imageUrl }))) await deleteImage(deal.imageUrl).catch(() => {});
   clearNearbyCache();
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, slots: slotsView(await photoSlotsOf({ _id: user.shopId })) }); // the freed slot shows at once
 }

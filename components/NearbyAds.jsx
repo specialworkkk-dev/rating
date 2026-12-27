@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AdPicture from "@/components/AdPicture";
 import { useNb } from "@/components/NbLang";
-import { scrollBehavior, sentToday, who } from "@/components/nearbyTap";
+import { queueEvent } from "@/components/nearbyBeacon";
+import { isEco } from "@/components/nearbyEco";
+import { scrollBehavior, sentToday } from "@/components/nearbyTap";
 import { adsFor } from "@/lib/adsCore";
 import { istToday } from "@/lib/dealsCore";
 import { fillNb } from "@/lib/nearbyLang";
@@ -16,8 +18,9 @@ const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 /** Count a view or a tap (once per person per day; the server decides). Never blocks or fails the tap. */
 function count(id, kind) {
+  if (kind === "view" && isEco()) return; // economy mode: views are not counted (taps still are, and they are what an advertiser pays for)
   if (sentToday(`a:${kind}:${id}`)) return; // already sent today from this phone; the server counts once a day anyway
-  fetch("/api/nearby/ad", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, kind, d: who() }), keepalive: true }).catch(() => {});
+  queueEvent(["a", id, kind]);
 }
 
 /**
@@ -130,7 +133,7 @@ export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
           return (
             <div key={a.id} role="group" aria-roledescription="slide" aria-label={`${i + 1} / ${list.length}`} className="relative w-full shrink-0 snap-center">
               {!a.newTab && a.href.startsWith("/") ? (
-                <Link href={a.href} {...common}>{inner}</Link>
+                <Link prefetch={false} href={a.href} {...common}>{inner}</Link>
               ) : (
                 <a href={a.href} {...(a.newTab ? { target: "_blank" } : {})} rel="noopener noreferrer sponsored" {...common}>{inner}</a>
               )}

@@ -12,7 +12,7 @@ export default async function NearbyPrivacy() {
   return (
     <NearbyShell lang={lang}>
       <article className="space-y-4 leading-relaxed text-stone-700">
-        <Link href="/nearby" className="inline-block rounded-full bg-stone-200/70 px-3 py-1.5 text-sm font-medium">{t.pvBack}</Link>
+        <Link prefetch={false} href="/nearby" className="inline-block rounded-full bg-stone-200/70 px-3 py-1.5 text-sm font-medium">{t.pvBack}</Link>
         <h1 className="text-2xl font-extrabold text-ink">{t.pvTitle}</h1>
         <p>{t.pv1}</p>
         <h2 className="text-lg font-bold text-ink">{t.pvH2}</h2>

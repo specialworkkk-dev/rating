@@ -275,7 +275,7 @@ export default function ProductSheet() {
             </p>
           </div>
 
-          <Link href={`/nearby/shop/${s.slug}`} onClick={(e) => goShop(e, `/nearby/shop/${s.slug}`)} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200 active:scale-[0.99]">
+          <Link prefetch={false} href={`/nearby/shop/${s.slug}`} onClick={(e) => goShop(e, `/nearby/shop/${s.slug}`)} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200 active:scale-[0.99]">
             {s.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={s.logoUrl} alt="" className="size-12 shrink-0 rounded-xl bg-white object-cover ring-1 ring-stone-200" />
@@ -320,7 +320,7 @@ export default function ProductSheet() {
                 {t.directions}
               </a>
             ) : (
-              <Link href={`/nearby/shop/${s.slug}`} onClick={(e) => goShop(e, `/nearby/shop/${s.slug}`)} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow">{t.openShop}</Link>
+              <Link prefetch={false} href={`/nearby/shop/${s.slug}`} onClick={(e) => goShop(e, `/nearby/shop/${s.slug}`)} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow">{t.openShop}</Link>
             )}
             {tel ? (
               <a href={tel} onClick={() => tap(s.slug, "call")} className="rounded-2xl bg-white py-3.5 text-center text-base font-extrabold text-emerald-800 shadow-sm ring-2 ring-emerald-700 active:scale-[0.98]">

@@ -8,6 +8,7 @@ import NearbyAds from "@/components/NearbyAds";
 import NearbyAlerts from "@/components/NearbyAlerts";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
+import { fresh, setEco } from "@/components/nearbyEco";
 import { scrollBehavior } from "@/components/nearbyTap";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { useRecent } from "@/components/nearbyRecent";
@@ -22,7 +23,6 @@ import { categoryCounts, filterShops, flattenDeals, MIN_NEAR, pickStrips, SORTS,
 const KEY = "nb_loc";
 const WITHIN_KEY = "nb_within";
 const WALK_KEY = "nb_walk"; // "0" = the customer turned the 5-minute walk filter off (it is on until they do)
-const STALE_MS = 90_000; // coming back to the app after this long brings fresh prices
 const PAGE = 10; // shop cards drawn at first, and added each time the customer nears the end of the list
 const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
@@ -74,10 +74,10 @@ const chip = (on) => `nb-pill shrink-0 min-h-10 px-4 py-2 ring-1 transition acti
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
  * filters and saved products all happen here, on the phone, so a customer's position and favourites never leave it.
  */
-export default function NearbyApp({ initialShops = null, initialAds = null, generatedAt = 0 }) {
+export default function NearbyApp({ initialShops = null, initialAds = null, generatedAt = 0, initialEco = false }) {
   const { t, lang } = useNb();
   // The list that came with the page, judged at the moment the page was built (not "now"), so the phone draws exactly what the server drew.
-  // A page that is older than 25 seconds then asks for a fresh list (below), which drops any offer that has ended since.
+  // A page that is older than 2 minutes (15 in economy mode) then asks for a fresh list (below), which drops any offer that has ended since.
   const seed = useMemo(() => {
     const live = initialShops ? liveOnly(initialShops, generatedAt || Date.now()) : null;
     return live && live.length ? live : null;
@@ -115,6 +115,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
       window.__nbEarly = null;
       const json = (early && (await early)) || (await fetch("/api/nearby").then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad")))));
       if (!Array.isArray(json?.shops)) throw new Error("bad");
+      if (typeof json.eco === "boolean") setEco(json.eco);
       if (mine !== reqId.current) return;
       setShops(json.shops);
       if (Array.isArray(json.ads)) setAds(json.ads);
@@ -130,6 +131,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
   }
 
   useEffect(() => {
+    setEco(initialEco); // the page says whether economy mode is on; the phone keeps it for next time
     // Open filled with what the customer saw last time; the fresh list replaces it a moment later.
     try {
       const old = readSnapshot(localStorage.getItem(SNAPSHOT_KEY));
@@ -147,7 +149,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
         const l = cur ? liveOnly(cur) : cur;
         return l && cur && l.length === cur.length && l.every((x, i) => x === cur[i]) ? cur : l;
       });
-      if (Date.now() - generatedAt > 25_000) (window.requestIdleCallback || ((f) => setTimeout(f, 400)))(load);
+      // Economy mode keeps a page for longer before it asks again (2 minutes normally; see lib/economyCore.js).
+      if (Date.now() - generatedAt > fresh("page")) (window.requestIdleCallback || ((f) => setTimeout(f, 400)))(load);
     }
     try {
       setWithin(localStorage.getItem(WITHIN_KEY) === "1");
@@ -163,7 +166,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
     } catch {}
     if (new URLSearchParams(location.search).get("tab") === "saved") setTab("saved");
     const back = () => {
-      if (document.visibilityState !== "visible" || Date.now() - loadedAt.current <= STALE_MS) return;
+      if (document.visibilityState !== "visible" || Date.now() - loadedAt.current <= fresh("back")) return;
       loadedAt.current = Date.now();
       load();
       if (areaRef.current.ck) loadArea(areaRef.current.ck, areaRef.current.n, true);
@@ -197,6 +200,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, gene
       if (!quiet) setMoreBusy(n > AREA_SIZES[0]);
       const json = await fetch(`/api/nearby?c=${key}${n > AREA_SIZES[0] ? `&n=${n}` : ""}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
       if (areaRef.current.ck !== key) return; // the customer moved on
+      if (typeof json.eco === "boolean") setEco(json.eco);
       if (Array.isArray(json.ads)) setAds(json.ads);
       setArea(Array.isArray(json.shops) && json.shops.length ? { key, n, shops: json.shops } : null);
     } catch {

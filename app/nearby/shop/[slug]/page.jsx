@@ -57,7 +57,7 @@ export default async function NearbyShopPage({ params }) {
       <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-4 pt-4 pb-5 text-white shadow-lg lg:mx-0 lg:mt-3 lg:rounded-[2rem] lg:px-10 lg:py-8">
         <span className="pointer-events-none absolute -top-20 -right-12 size-64 rounded-full bg-amber-400/25 blur-3xl" aria-hidden="true" />
         <span className="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1px)", backgroundSize: "18px 18px" }} />
-        <Link href="/nearby" data-nav="back" className="relative inline-block rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 hover:bg-white/25">{t.allShopsBack}</Link>
+        <Link prefetch={false} href="/nearby" data-nav="back" className="relative inline-block rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white ring-1 ring-white/25 hover:bg-white/25">{t.allShopsBack}</Link>
         <div className="relative mt-4 flex items-center gap-4">
           {s.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

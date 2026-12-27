@@ -20,7 +20,7 @@ export function ShopCard({ s, i = 0 }) {
   const many = s.deals.length >= 3; // three or more: a sideways row of big tiles
   return (
     <article style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}flex flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
-      <Link href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex items-center gap-3 p-3.5 active:bg-stone-50">
+      <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex items-center gap-3 p-3.5 active:bg-stone-50">
         {s.logoUrl || s.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={s.logoUrl || s.photoUrl} alt="" loading="lazy" decoding="async" className="size-12 shrink-0 rounded-xl bg-white object-cover ring-1 ring-stone-200" />
@@ -68,7 +68,7 @@ export function ShopCard({ s, i = 0 }) {
         ) : (
           <span />
         )}
-        <Link href={`/nearby/shop/${s.slug}`} data-nav="forward" className="rounded-xl bg-stone-100 min-h-11 px-4 py-3 text-center flex items-center justify-center text-sm font-extrabold text-stone-800 active:scale-[0.98]">
+        <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="rounded-xl bg-stone-100 min-h-11 px-4 py-3 text-center flex items-center justify-center text-sm font-extrabold text-stone-800 active:scale-[0.98]">
           {s.deals.length === 1 ? t.offerOne : fillNb(t.offersN, { n: s.deals.length })}
         </Link>
       </div>
@@ -106,7 +106,7 @@ export function TodaysPick({ pick }) {
             🧭 {t.goNow}
           </a>
         ) : <span />}
-        <Link href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-sm font-bold text-stone-800 ring-1 ring-stone-300 active:scale-[0.98]">{t.pickSee}</Link>
+        <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-sm font-bold text-stone-800 ring-1 ring-stone-300 active:scale-[0.98]">{t.pickSee}</Link>
       </div>
     </section>
   );
@@ -143,7 +143,7 @@ export function HeadingBack({ entries, shops }) {
               </button>
             )}
             {ended && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" data-testid="heading-ended">{t.recentGone}</p>}
-            <Link href={`/nearby/shop/${s.slug}`} data-nav="forward" className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-sky-700 px-4 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="heading-shop">{t.recentSee}</Link>
+            <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-sky-700 px-4 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="heading-shop">{t.recentSee}</Link>
           </div>
         );
       })}

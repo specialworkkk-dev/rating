@@ -1,10 +1,12 @@
 import RawKeepSelect from "@/components/RawKeepSelect";
+import EconomyControl from "@/components/EconomyControl";
 import UsageAlertSetup from "@/components/UsageAlertSetup";
 import ServicePlanEditor from "@/components/ServicePlanEditor";
 import UsageMeter, { LevelLabel } from "@/components/UsageMeter";
 import { btnPrimary, btnSecondary, card, fmtDate } from "@/components/ui";
 import { fmtFull, fmtNum } from "@/lib/format";
 import { formatINR } from "@/lib/pricing";
+import { getEconomy } from "@/lib/economy";
 import { BACKUP_EVERY_DAYS, getMongoUsage, getVercelUsage, usageAlertStatus } from "@/lib/services";
 import { fmtBytes, SERVICES, usageLevel } from "@/lib/servicePlans";
 import { requirePagePerm } from "@/lib/session";
@@ -18,7 +20,7 @@ const approx = (n) => fmtNum(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(
 
 export default async function ServicesPage() {
   await requirePagePerm("services");
-  const [vercel, mongo, alertStatus] = await Promise.all([getVercelUsage(), getMongoUsage(), usageAlertStatus()]);
+  const [vercel, mongo, alertStatus, eco] = await Promise.all([getVercelUsage(), getMongoUsage(), usageAlertStatus(), getEconomy()]);
   const totalCost = vercel.cost + mongo.cost;
   const allFree = vercel.free && mongo.free;
 
@@ -35,7 +37,7 @@ export default async function ServicesPage() {
         </p>
       </div>
 
-      <VercelCard v={vercel} alertStatus={alertStatus} />
+      <VercelCard v={vercel} alertStatus={alertStatus} eco={eco} />
       <MongoCard m={mongo} />
     </div>
   );
@@ -85,7 +87,7 @@ function Footer({ id, setting, children }) {
   );
 }
 
-function VercelCard({ v, alertStatus }) {
+function VercelCard({ v, alertStatus, eco }) {
   const endLabel = fmtDate(`${v.monthEnd}T12:00:00+05:30`);
   return (
     <section className={`${card} space-y-5`}>
@@ -197,6 +199,7 @@ function VercelCard({ v, alertStatus }) {
       </div>
 
       <UsageAlertSetup status={alertStatus} />
+      <EconomyControl initial={eco} />
 
       <Footer id="vercel" setting={v}>
         Estimated from the visits the app counts (rating pages and Nearby Deals customers, plus a margin for owner dashboards, reloads and logins). Exact numbers are in{" "}

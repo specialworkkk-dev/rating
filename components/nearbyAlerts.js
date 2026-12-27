@@ -1,4 +1,5 @@
 // Notifications in the Nearby Deals app: turning them on and off, and "Remind me". Browser only.
+import { isEco } from "@/components/nearbyEco";
 const SW = "/nearby-sw.js";
 const SCOPE = "/nearby";
 export const ALERTS_EVENT = "nb-alerts";
@@ -104,10 +105,10 @@ export async function updateAlerts({ topics, loc, lang }) {
 export async function touchAlerts({ loc, lang }) {
   const sub = await currentAlertSub();
   if (!sub) return;
-  // Not on every open: only when the phone has moved about a kilometre, it has been 6 hours (the server keeps the position for a week), or the browser gave it a new subscription.
+  // Not on every open: only when the phone has moved about a kilometre, it has been 6 hours (a day in economy mode; the server keeps the position for a week), or the browser gave it a new subscription.
   try {
     const last = JSON.parse(localStorage.getItem("nb_touch") || "null");
-    if (last && last.ep === sub.endpoint && Date.now() - last.at < 6 * 3600e3 && Math.abs(last.lat - loc.lat) < 0.01 && Math.abs(last.lng - loc.lng) < 0.01 && last.lang === lang) return;
+    if (last && last.ep === sub.endpoint && Date.now() - last.at < (isEco() ? 24 : 6) * 3600e3 && Math.abs(last.lat - loc.lat) < 0.01 && Math.abs(last.lng - loc.lng) < 0.01 && last.lang === lang) return;
   } catch {}
   try {
     localStorage.setItem("nb_touch", JSON.stringify({ lat: loc.lat, lng: loc.lng, lang, at: Date.now(), ep: sub.endpoint }));

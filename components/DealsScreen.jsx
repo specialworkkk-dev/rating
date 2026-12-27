@@ -11,6 +11,7 @@ import { DEAL_DEFAULT_DAYS, istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
 import { getGuideFlags } from "@/lib/nearbyGuide";
 import { imageStore } from "@/lib/imageStore";
+import { photoSlotsOf, slotsView } from "@/lib/photoSlots";
 import { tr } from "@/lib/ownerLang";
 import Deal from "@/models/Deal";
 
@@ -40,6 +41,7 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
     shopNumbers(shop._id).catch(() => null), // a counting hiccup must never stop the products page from opening
     getGuideFlags(), // the admin's walking-help switch: the "Help customers find you" part shows only when it is on
   ]);
+  const slots = slotsView(await photoSlotsOf(shop, settings)); // product-photo slots (off unless the admin switched them on)
   const counts = tally([...found, ...ended].map((d) => String(d._id)), reactRows); // likes, shares and clicks, per product
   const deals = found.map((d) => ({ ...ownerDeal(d), stats: counts[String(d._id)] }));
   const endedDeals = ended.map((d) => ({ ...ownerDeal(d), stats: counts[String(d._id)] }));
@@ -52,7 +54,8 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   return (
     <DealsManager
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
-      key={`${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${shop.dealsLandmark || ""}|${shop.dealsEntrance || ""}|${guide.walk ? 1 : 0}|${shop.publicPhone || ""}|${shop.dealsHours?.open || ""}${shop.dealsHours?.close || ""}${shop.dealsHours?.closedDay ?? ""}|${numbers ? `${numbers.today.open}.${numbers.today.directions}.${numbers.today.call}.${numbers.week.open}` : ""}|${deals.map((d) => `${d.id}${d.hidden}${d.oldPrice}.${d.newPrice}.${d.endsAt}.${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}|${endedDeals.map((d) => d.id).join()}`}
+      key={`${slots.on}|${slots.limit}|${slots.photos.length}|${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${shop.dealsLandmark || ""}|${shop.dealsEntrance || ""}|${guide.walk ? 1 : 0}|${shop.publicPhone || ""}|${shop.dealsHours?.open || ""}${shop.dealsHours?.close || ""}${shop.dealsHours?.closedDay ?? ""}|${numbers ? `${numbers.today.open}.${numbers.today.directions}.${numbers.today.call}.${numbers.week.open}` : ""}|${deals.map((d) => `${d.id}${d.hidden}${d.oldPrice}.${d.newPrice}.${d.endsAt}.${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}|${endedDeals.map((d) => d.id).join()}`}
+      slots={slots}
       slug={slug}
       lang={lang}
       limit={shop.dealsLimit}

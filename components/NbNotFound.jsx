@@ -27,7 +27,7 @@ export default function NbNotFound() {
         <p className="text-4xl" aria-hidden="true">🏷️</p>
         <h1 className="text-xl font-bold">{t.nfTitle}</h1>
         <p className="text-sm text-stone-600">{t.nfText}</p>
-        <Link href="/nearby" className="inline-block rounded-2xl bg-emerald-700 px-5 py-3 font-bold text-white">{t.nfBtn}</Link>
+        <Link prefetch={false} href="/nearby" className="inline-block rounded-2xl bg-emerald-700 px-5 py-3 font-bold text-white">{t.nfBtn}</Link>
       </div>
     </NearbyShell>
   );

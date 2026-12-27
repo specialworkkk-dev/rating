@@ -120,7 +120,7 @@ function NumbersCard({ n, w }) {
   );
 }
 
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, slots = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -137,6 +137,8 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const failText = (err) => (err instanceof PhotoReadError ? w.dlPhotoRead : isNetworkError(err) ? w.dlNoNet : err.message);
   const httpMsg = (res, json, fallback) => json?.error || (res.status === 429 ? w.dlTooMany : res.status === 413 || res.status >= 500 ? w.dlUpFail : fallback);
   const [deals, setDeals] = useState(initialDeals);
+  const [bank, setBank] = useState(slots?.photos || []); // the product photos this shop stores (only while the admin has photo slots on)
+  const [showBank, setShowBank] = useState(false);
   const [ended, setEnded] = useState(initialEnded); // recently ended products the owner can put back
   const [upMsg, setUpMsg] = useState(null);
   const [loc, setLoc] = useState(initialLocation);
@@ -183,6 +185,8 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     const n = dayDiff(istToday(), istToday(new Date(d.endsAt))) + 1;
     return n <= 1 ? w.dlLastDay : n === 2 ? w.dlDayLeft1 : fill(w.dlDaysLeft, { n: n - 1 });
   };
+  const slotsOn = Boolean(slots?.on);
+  const slotsFull = slotsOn && bank.length >= slots.limit;
   const used = deals.length;
   const full = used >= limit;
   // The same sums the server does when saving, shown while the owner types, so nobody has to work out a percentage.
@@ -366,6 +370,10 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       body.append("file", new File([small], small.type === "image/webp" ? "product.webp" : "product.jpg", { type: small.type }));
       const res = await api("/api/dashboard/deals/image", { method: "POST", headers: hx, body });
       const json = await res.json().catch(() => ({}));
+      if (json.code === "slots_full") {
+        if (json.slots?.photos) setBank(json.slots.photos);
+        throw new Error(fill(w.dlSlotsFull, { n: json.slots?.limit ?? slots?.limit }));
+      }
       if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
       discardPhoto(photo);
       setPhoto({ url: json.url });
@@ -388,8 +396,14 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           setFront(null); // this page was opened before the rule: show the shop photo box
           throw new Error(w.dlFrontNeed);
         }
+        if (json.code === "slots_full") {
+          if (json.slots?.photos) setBank(json.slots.photos);
+          throw new Error(fill(w.dlSlotsFull, { n: json.slots?.limit ?? slots?.limit }));
+        }
         throw new Error(httpMsg(res, json, w.dlUpFail));
       }
+      if (json.slots?.photos) setBank(json.slots.photos);
+      setShowBank(false);
       setDeals((d) => [json.deal, ...d]);
       setF(blank);
       setPhoto(null);
@@ -407,7 +421,13 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     setMsg(null);
     try {
       const res = await api(`/api/dashboard/deals/${d.id}`, { method: "DELETE", headers: hx });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t remove it");
+      const rj = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(rj.error || "Couldn’t remove it");
+      if (rj.slots?.photos) {
+        setBank(rj.slots.photos); // the freed slot shows at once
+        // An earlier photo picked for the new product may have just gone with the product that owned it: don't keep a dead picture.
+        if (photo?.reused && !rj.slots.photos.some((p) => p.url === photo.url)) setPhoto(null);
+      }
       setDeals((all) => all.filter((x) => x.id !== d.id));
       setEnded((all) => all.filter((x) => x.id !== d.id));
     } catch (err) {
@@ -610,6 +630,11 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             {fill(w.dlUsed, { a: used, b: limit })}
           </span>
         </div>
+        {slotsOn && (
+          <p className={`text-sm font-medium ${slotsFull ? "text-amber-800" : "text-stone-700"}`} data-testid="photo-slots">
+            📷 {fill(w.dlSlots, { a: bank.length, b: slots.limit })}
+          </p>
+        )}
         {!loc ? (
           <p className="text-sm text-muted">{w.dlLocFirst}</p>
         ) : needFront ? (
@@ -626,14 +651,47 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
                 <div className="grid size-28 place-items-center rounded-2xl bg-stone-100 text-3xl text-stone-400" aria-hidden="true">📷</div>
               )}
               {canUploadPhoto ? (
-                <label className={`${btnSecondary} cursor-pointer focus-within:ring-2 focus-within:ring-brand-500`}>
-                  {uploading ? w.dlUploading : photo ? w.dlChangePhoto : w.dlAddPhoto}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickPhoto} disabled={uploading} className="sr-only" aria-label="Product photo" />
-                </label>
+                <div className="space-y-2">
+                  <label className={`${btnSecondary} ${slotsFull ? "pointer-events-none opacity-50" : "cursor-pointer"} focus-within:ring-2 focus-within:ring-brand-500`}>
+                    {uploading ? w.dlUploading : photo ? w.dlChangePhoto : w.dlAddPhoto}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickPhoto} disabled={uploading || slotsFull} className="sr-only" aria-label="Product photo" />
+                  </label>
+                  {slotsOn && bank.length > 0 && (
+                    <button type="button" onClick={() => setShowBank((v) => !v)} aria-expanded={showBank} className={`${btnSecondary} block`} data-testid="reuse-toggle">
+                      {showBank ? w.dlReuseHide : w.dlReuse}
+                    </button>
+                  )}
+                </div>
               ) : (
                 <p className="text-sm text-muted">{w.dlNoPhotos}</p>
               )}
             </div>
+            {slotsFull && <p className="text-sm text-amber-800" data-testid="slots-full">{fill(w.dlSlotsFull, { n: slots.limit })}</p>}
+            {slotsOn && showBank && bank.length > 0 && (
+              <div data-testid="reuse-bank">
+                <p className="text-xs text-muted">{w.dlReuseHint}</p>
+                <ul className="mt-1.5 grid max-h-56 grid-cols-4 gap-2 overflow-y-auto">
+                  {bank.map((p) => (
+                    <li key={p.url}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (photo?.url && photo.url !== p.url) discardPhoto(photo); // an upload not saved yet is dropped (a photo some product uses is always kept)
+                          setPhoto({ url: p.url, reused: true });
+                          setShowBank(false);
+                        }}
+                        aria-label={p.name}
+                        aria-pressed={photo?.url === p.url}
+                        className={`block w-full overflow-hidden rounded-xl bg-stone-100 ring-2 ${photo?.url === p.url ? "ring-emerald-600" : "ring-transparent"} focus-visible:ring-brand-500`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.url} alt={p.name} loading="lazy" className="aspect-square w-full object-cover" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <label className="block text-sm font-medium">
               {w.dlName}
               <input className={`${inputClass} mt-1`} value={f.name} onChange={set("name")} maxLength={60} placeholder={w.dlNameEx} required />

@@ -1,17 +1,33 @@
 // The walking help in the Nearby Deals app (browser side): which parts the admin switched on, and the phone's remembered place.
 
+import { fresh, setEco } from "@/components/nearbyEco";
+
 let cached = null; // { flags, at }
-const FRESH_MS = 60_000; // an admin switch-off reaches an open app within about a minute (plus the network cache)
+const KEY = "nb_flags"; // also kept on the phone, so the next visit within ten minutes (an hour in economy mode) asks nothing
 const OFF = { walk: false, compass: false };
+
+function stored() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || "null");
+    return s && typeof s.at === "number" && s.flags ? s : null;
+  } catch {
+    return null;
+  }
+}
 
 /** { walk, compass }. Asked once (then kept ten minutes); any failure means "off", so nothing new ever shows by accident. */
 export async function loadGuideFlags() {
-  if (cached && Date.now() - cached.at < FRESH_MS) return cached.flags;
+  const known = cached || stored();
+  if (known && Date.now() - known.at >= 0 && Date.now() - known.at < fresh("flags")) return known.flags;
   try {
     const res = await fetch("/api/nearby/guide");
     if (!res.ok) return OFF;
     const j = await res.json();
+    if (typeof j.eco === "boolean") setEco(j.eco);
     cached = { flags: { walk: j.walk === true, compass: j.compass === true }, at: Date.now() };
+    try {
+      localStorage.setItem(KEY, JSON.stringify(cached));
+    } catch {}
     return cached.flags;
   } catch {
     return OFF;

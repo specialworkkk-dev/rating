@@ -63,6 +63,48 @@ function SharedRules({ shared, onSaved }) {
   );
 }
 
+/** Product-photo slots: how many product photos a shop may keep stored at once. Off until switched on here; a shop can have its own number in the table. */
+function PhotoSlotSwitch({ shared, onSaved }) {
+  const [slots, setSlots] = useState(shared.slots == null ? "" : String(shared.slots));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  async function send(body) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/deals/photo-slots", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      onSaved({ ...(json.on !== undefined ? { slotsOn: json.on } : {}), ...("slots" in json ? { slots: json.slots } : {}) });
+      if ("slots" in json) setSlots(json.slots == null ? "" : String(json.slots));
+      setMsg({ ok: true, text: "Saved." });
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const changed = slots !== (shared.slots == null ? "" : String(shared.slots));
+  return (
+    <section className={`${card} space-y-3`} data-testid="photo-slots">
+      <h2 className="text-base font-bold">Photo slots</h2>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" checked={Boolean(shared.slotsOn)} disabled={busy} onChange={(e) => send({ on: e.target.checked })} data-testid="slots-on" />
+        <span>Limit how many product photos each shop can keep stored at once. Deleting a product frees its slot at once, and using an earlier photo costs no new slot. Off until you switch it on.</span>
+      </label>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="block text-sm font-medium">
+          Slots per shop
+          <input type="number" min="1" max="500" step="1" value={slots} onChange={(e) => setSlots(e.target.value)} placeholder="50" className={`${smallInputClass} mt-1 !w-28`} data-testid="slots-number" />
+        </label>
+        <button type="button" disabled={busy || !changed} onClick={() => send({ slots })} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" data-testid="slots-save">{busy ? "Saving…" : "Save"}</button>
+      </div>
+      <p className="text-xs text-muted">Blank means 50. Each shop can have its own number in the table below (for example 100 for a vegetable seller). While this is on, a shop can also upload at most 100 new photos a day.</p>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
+    </section>
+  );
+}
+
 /** The two switches of the walking help in the app (both off until turned on here). */
 function GuideSwitches({ initial }) {
   const [on, setOn] = useState(initial);
@@ -171,7 +213,8 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
         <p className="text-sm text-muted">Choose which shops can list discounted products, and how many. See how many people opened, got directions to, or called each shop. Each person counts once a day.</p>
       </div>
 
-      <SharedRules shared={shared} onSaved={setShared} />
+      <SharedRules shared={shared} onSaved={(v) => setShared((s) => ({ ...s, ...v }))} />
+      <PhotoSlotSwitch shared={shared} onSaved={(v) => setShared((s) => ({ ...s, ...v }))} />
       <GuideSwitches initial={initialGuide} />
 
       <div className="flex flex-wrap items-center gap-3">
@@ -257,6 +300,12 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
                     </td>
                     <td className="px-3 py-2">
                       <FieldCell key={r.limit} row={r} field="dealsLimit" label="Product limit" value={r.limit} min="0" max="50" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, limit: n } : x)))} />
+                      {shared.slotsOn && r.limit > 0 && (
+                        <div className="mt-2" data-testid="photo-slots-cell">
+                          <p className="text-xs text-muted">Photo slots · using {r.photosUsed}</p>
+                          <FieldCell row={r} field="photoSlots" label="Photo slots" value={r.photoSlots} placeholder={String(shared.slots ?? 50)} min="1" max="500" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, photoSlots: n } : x)))} />
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <FieldCell row={r} field="maxDays" label="Days limit" value={r.maxDays} placeholder={String(shared.maxDays ?? 60)} min="1" max="60" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, maxDays: n } : x)))} />

@@ -202,6 +202,7 @@ async function LariTab({ doc, shop }) {
     getDealsSettings(),
     shopReactionTotals(),
   ]);
+  const photosUsed = (await Deal.distinct("imageUrl", { shopId: doc._id, imageUrl: { $type: "string", $ne: "" } })).length; // stored product photos: what the photo slots count
   const loc = doc.dealsLocation;
   const row = {
     id: shop.id,
@@ -209,6 +210,8 @@ async function LariTab({ doc, shop }) {
     slug: shop.slug,
     off: pauseReason(doc, now),
     limit: doc.dealsLimit || 0,
+    photoSlots: doc.dealsPhotoSlots ?? null,
+    photosUsed,
     maxDays: doc.dealsMaxDays ?? null,
     price: doc.dealsPrice ?? null,
     fee: doc.dealsFee ?? null,
@@ -222,8 +225,8 @@ async function LariTab({ doc, shop }) {
     reacts: reacts[shop.id] || { likes: 0, shares: 0, clicks: 0 },
   };
   // The app may show a saved copy of this page first and then bring fresh data; a new key makes the tab start from the fresh data.
-  const key = [row.limit, row.maxDays, row.price, row.fee, row.due, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.showMessages, row.access.shopPoster, row.access.helpPhone, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
-  return <AdminLariTab key={key} initial={row} shared={{ maxDays: shared.maxDays, price: shared.price }} />;
+  const key = [row.limit, row.photoSlots, row.photosUsed, shared.slotsOn, shared.slots, row.maxDays, row.price, row.fee, row.due, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.showMessages, row.access.shopPoster, row.access.helpPhone, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
+  return <AdminLariTab key={key} initial={row} shared={{ maxDays: shared.maxDays, price: shared.price, slotsOn: shared.slotsOn, slots: shared.slots }} />;
 }
 
 async function DangerTab({ doc, shop }) {

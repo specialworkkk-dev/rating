@@ -4,8 +4,8 @@ import { alertMessage, alertSignature, buildAlerts, requestsOf, runOutDay, shoul
 
 const quiet = { percent: 5, projectedPercent: 10, reqPercent: 5, reqProjectedPercent: 10, reqRunOut: null, commercialWarning: 0 };
 
-test("requests: 10 per Nearby visit, 2 per rating-side call", () => {
-  assert.equal(requestsOf(1000, 500), 11_000);
+test("requests: 7 per Nearby visit, 2 per rating-side call", () => {
+  assert.equal(requestsOf(1000, 500), 8_000);
   assert.equal(requestsOf(0, 0), 0);
   assert.equal(requestsOf(undefined, null), 0);
 });

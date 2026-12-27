@@ -32,8 +32,17 @@ const AppSettingSchema = new mongoose.Schema(
     // _id "deals": Nearby Deals rules shared by all shops (a shop can have its own).
     dealsMaxDays: Number,
     dealsPrice: Number,
+    dealsSlotsOn: Boolean, // product-photo slots: off until the admin switches them on
+    dealsSlots: Number, // the shared number of slots (blank = 50)
     dealsChangedAt: Date,
     dealsChangedBy: String,
+    // _id "economy": Nearby Deals "economy mode" (both switches off until the admin turns them on; the percent is written by the hourly usage check).
+    ecoAuto: Boolean,
+    ecoManual: Boolean,
+    ecoPercent: Number,
+    ecoAt: Date,
+    ecoChangedAt: Date,
+    ecoChangedBy: String,
     // _id "ads": the master switch of the paid banners in the Nearby Deals app (missing = on; with no campaigns nothing shows anyway).
     adsOff: Boolean,
     adsChangedAt: Date,

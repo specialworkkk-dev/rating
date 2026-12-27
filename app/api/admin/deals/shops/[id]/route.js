@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import { cleanDealsLimit, DEALS_LIMIT_MAX, DEAL_MAX_DAYS } from "@/lib/dealsCore";
 import { cleanDealsDays, cleanDealsPrice, PRICE_MAX } from "@/lib/dealsBillingCore";
 import { bad, readJson } from "@/lib/http";
+import { cleanSlots, SLOTS_MAX } from "@/lib/photoSlotsCore";
 import { requireApiPerm } from "@/lib/session";
 import Shop from "@/models/Shop";
 
@@ -12,6 +13,7 @@ import Shop from "@/models/Shop";
  *  { dealsLimit }  how many products it may show (0 = none, the shop is not in the app)
  *  { maxDays }     the most days a product may stay listed (blank = the shared rule)
  *  { price }       rupees per product per day (blank = the shared price, 0 = free)
+ *  { photoSlots }  how many product photos it may store at once (blank = the shared number; only used while photo slots are switched on)
  *  { guideHidden } true / false: hide this shop's landmark line and entrance photo from customers (off by default)
  *  { vegShop }     true / false: a vegetable shop (its products without a type count for the morning vegetable notification; off by default)
  * A new days limit or price applies to products listed after the change; products already listed keep theirs.
@@ -22,7 +24,7 @@ export async function PATCH(req, { params }) {
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");
   const body = await readJson(req);
-  const keys = ["dealsLimit", "maxDays", "price", "vegShop", "guideHidden"].filter((k) => k in body);
+  const keys = ["dealsLimit", "maxDays", "price", "vegShop", "guideHidden", "photoSlots"].filter((k) => k in body);
   if (keys.length !== 1) return bad("Send one value at a time");
   const [key] = keys;
   let update;
@@ -37,6 +39,11 @@ export async function PATCH(req, { params }) {
     if (n === undefined) return bad(`Days is a whole number from 1 to ${DEAL_MAX_DAYS}, or leave it blank to use the shared rule`);
     update = n == null ? { $unset: { dealsMaxDays: "" } } : { $set: { dealsMaxDays: n } };
     out = { maxDays: n };
+  } else if (key === "photoSlots") {
+    const n = cleanSlots(body.photoSlots);
+    if (n === undefined) return bad(`Photo slots is a whole number from 1 to ${SLOTS_MAX}, or leave it blank to use the shared number`);
+    update = n == null ? { $unset: { dealsPhotoSlots: "" } } : { $set: { dealsPhotoSlots: n } };
+    out = { photoSlots: n };
   } else if (key === "guideHidden") {
     if (typeof body.guideHidden !== "boolean") return bad("guideHidden is true or false");
     update = body.guideHidden ? { $set: { dealsGuideHidden: true } } : { $unset: { dealsGuideHidden: "" } };
