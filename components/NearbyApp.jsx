@@ -121,7 +121,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       if (mine !== reqId.current) return;
       setShops(json.shops);
       if (Array.isArray(json.ads)) setAds(json.ads);
-      if (Array.isArray(json.featured)) setFeatured(json.featured);
+      if (Array.isArray(json.featured) && !areaRef.current.ck) setFeatured(json.featured); // once the customer's square is known, its own answer (which has the nearby ones too) decides
       loadedAt.current = Date.now();
       try {
         const text = packSnapshot(json.shops);
@@ -336,8 +336,20 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   // The shop list, with a heading where the group changes (only in the "Recommended" order, when nothing is searched).
   const grouped = sort === "rec" && !filtering;
   // Shops that paid to be shown first (a "Featured shop" boost) come before everything else, with a "Sponsored" tag, unless the customer is searching or filtering.
-  const featuredIds = useMemo(() => new Map(!filtering ? featuredFor(featured, { today: istToday(), loc }).map((f) => [f.slug, f.id]) : []), [featured, loc, filtering]);
-  const sponsored = result && featuredIds.size ? result.filter((s) => featuredIds.has(s.slug)) : [];
+  // Each one comes with its own shop card, so it is shown whether or not the shop is in the list the customer has (a shop 4 km away is not in
+  // the 5-minute-walk list; a whole-city one may be anywhere). When more qualify than fit, they take turns (the turn is fixed for the visit).
+  const turnAt = useRef(generatedAt || Date.now());
+  const picks = useMemo(() => (!filtering ? featuredFor(featured, { today: istToday(), loc, now: turnAt.current }) : []), [featured, loc, filtering]);
+  const featuredIds = useMemo(() => new Map(picks.map((f) => [f.slug, f.id])), [picks]);
+  const sponsored = useMemo(
+    () =>
+      result
+        ? picks
+            .map((f) => (f.shop ? { ...f.shop, distanceKm: loc ? Math.round(distanceKm(loc, f.shop) * 100) / 100 : null } : result.find((s) => s.slug === f.slug)))
+            .filter(Boolean)
+        : [],
+    [picks, loc, result]
+  );
   const rest = sponsored.length ? result.filter((s) => !featuredIds.has(s.slug)) : result;
   const restTotal = rest ? rest.length : 0;
   const rows = [];

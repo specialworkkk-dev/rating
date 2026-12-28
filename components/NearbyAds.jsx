@@ -35,7 +35,8 @@ export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
   const timers = useRef(new Map());
   useEffect(() => setToday(istToday()), []);
 
-  const list = useMemo(() => adsFor(ads, { today, loc }).filter((a) => !broken.has(a.id)), [ads, today, loc, broken]);
+  const [turn] = useState(() => generatedAt || Date.now()); // when more than three are running they take turns; the turn is fixed for the visit (and the same on the server's first draw)
+  const list = useMemo(() => adsFor(ads, { today, loc, now: turn }).filter((a) => !broken.has(a.id)), [ads, today, loc, broken, turn]);
   const many = list.length > 1;
   const key = list.map((a) => a.id).join(",");
 

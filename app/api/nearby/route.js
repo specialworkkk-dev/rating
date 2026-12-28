@@ -1,6 +1,6 @@
 import { getAdsCached, getFeaturedCached } from "@/lib/ads";
 import { getAreaCached, getNearbyCached, getNearbySearch } from "@/lib/deals";
-import { AREA_SIZES, cellOf, parseCell, searchable } from "@/lib/dealsArea";
+import { AREA_SIZES, cellOf, featuredEverywhere, featuredForCell, parseCell, searchable } from "@/lib/dealsArea";
 import { DEAL_CATEGORY_IDS } from "@/lib/dealsCore";
 import { getEconomy } from "@/lib/economy";
 import { bodyMemoMs, listCacheSeconds } from "@/lib/economyCore";
@@ -57,13 +57,13 @@ export async function GET(req) {
     const size = AREA_SIZES.includes(n) ? n : AREA_SIZES[0];
     const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}`, bodyMemoMs(eco), async () => {
       const [shops, ads, featured] = await Promise.all([getAreaCached(cell, size), getAdsCached(), getFeaturedCached()]);
-      return { shops, ads, featured, mode: "area", eco };
+      return { shops, ads, featured: featuredForCell(featured, cell), mode: "area", eco }; // only the featured shops this square could be shown
     });
     return jsonText(text, cacheFor(eco));
   }
   const text = await memoBody(`g:${eco ? "e" : ""}`, bodyMemoMs(eco), async () => {
     const [shops, ads, featured] = await Promise.all([getNearbyCached(), getAdsCached(), getFeaturedCached()]);
-    return { shops, ads, featured, mode: "global", eco };
+    return { shops, ads, featured: featuredEverywhere(featured), mode: "global", eco }; // before a position is shared, only the whole-city ones can show
   });
   return jsonText(text, cacheFor(eco));
 }

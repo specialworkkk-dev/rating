@@ -313,6 +313,16 @@ body {
     box-shadow: var(--nb-sh-2), 0 0 0 1px #6ee7b7;
   }
 }
+/* A shop that paid to be shown first ("Sponsored"): a clear gold outline and a soft warm tint that fades out under the shop's name. */
+.nb-i18n .nb-card.nb-sponsored {
+  background: linear-gradient(#fffbeb, #fff 9rem);
+  box-shadow: var(--nb-sh-1), 0 0 0 2px #fcd34d;
+}
+@media (hover: hover) {
+  .nb-i18n .nb-card.nb-sponsored:hover {
+    box-shadow: var(--nb-sh-2), 0 0 0 2px #f59e0b;
+  }
+}
 .nb-i18n .nb-photo {
   border-radius: var(--nb-r-photo);
 }

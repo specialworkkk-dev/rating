@@ -1,5 +1,6 @@
 import NearbyApp from "@/components/NearbyApp";
 import { getAdsCached, getFeaturedCached } from "@/lib/ads";
+import { featuredEverywhere } from "@/lib/dealsArea";
 import NearbyShell from "@/components/NearbyShell";
 import { getNearbyCached } from "@/lib/deals";
 import { getEconomy } from "@/lib/economy";
@@ -23,7 +24,7 @@ async function firstAds() {
 
 async function firstFeatured() {
   if (process.env.NEXT_PHASE === "phase-production-build") return [];
-  return getFeaturedCached(); // never throws
+  return featuredEverywhere(await getFeaturedCached()); // never throws; the page is the same for everyone, so only the whole-city ones (the app asks again once it knows where the customer is)
 }
 
 /**

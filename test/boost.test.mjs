@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adsFor, featuredFor } from "../lib/adsCore.js";
+import { adsFor, featuredFor, takeTurns, TURN_MS } from "../lib/adsCore.js";
+import { cellCenter, cellOf, featuredEverywhere, featuredForCell } from "../lib/dealsArea.js";
 import { bucketKey } from "../lib/photoKey.js";
 import { addDays, areasOverlap, boostState, capKey, cleanBoostConfig, DEFAULT_CONFIG, endDay, fullConfig, hasRoom, holdsPlace, offersFor, planBoost, priceFor, priceKey } from "../lib/boostCore.js";
 
@@ -192,4 +193,58 @@ test("every model is listed in the nightly index builder", () => {
     .map((f) => f.replace(/\.js$/, ""))
     .filter((m) => !src.includes(`@/models/${m}"`) || !new RegExp(`const MODELS = \\[[^\\]]*\\b${m}\\b`).test(src));
   assert.deepEqual(missing, []);
+});
+
+
+// More shops can be running than fit on the screen (5 featured shops, 3 banners). Without turns the same few always won and the later buyers were never shown.
+const many = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i).repeat(24).slice(0, 24), feature: `s${i}`, startsOn: TODAY, endsOn: "2026-12-30", area: null, order: i, card: { slug: `s${i}` } }));
+
+test("takeTurns: everything that fits is shown as it is; the rest take turns, one place along every few minutes", () => {
+  assert.deepEqual(takeTurns([1, 2, 3], 5, 123), [1, 2, 3]);
+  assert.deepEqual(takeTurns([1, 2, 3, 4, 5, 6], 3), [1, 2, 3], "without a time there are no turns");
+  const list = [0, 1, 2, 3, 4, 5, 6];
+  assert.deepEqual(takeTurns(list, 3, 0), [0, 1, 2]);
+  assert.deepEqual(takeTurns(list, 3, TURN_MS - 1), [0, 1, 2], "still the same turn");
+  assert.deepEqual(takeTurns(list, 3, TURN_MS), [1, 2, 3]);
+  assert.deepEqual(takeTurns(list, 3, 6 * TURN_MS), [6, 0, 1], "it wraps round");
+  const seen = new Set();
+  for (let i = 0; i < list.length; i++) takeTurns(list, 3, i * TURN_MS).forEach((x) => seen.add(x));
+  assert.equal(seen.size, list.length, "over a few turns every one is shown");
+});
+
+test("featuredFor: more than five qualify, they take turns; each one carries its shop card", () => {
+  const all = many(8);
+  const first = featuredFor(all, { today: TODAY, now: 0 }).map((f) => f.slug);
+  assert.deepEqual(first, ["s0", "s1", "s2", "s3", "s4"]);
+  assert.deepEqual(featuredFor(all, { today: TODAY, now: 3 * TURN_MS }).map((f) => f.slug), ["s3", "s4", "s5", "s6", "s7"]);
+  assert.deepEqual(featuredFor(all, { today: TODAY, now: 6 * TURN_MS }).map((f) => f.slug), ["s6", "s7", "s0", "s1", "s2"]);
+  assert.deepEqual(featuredFor(all, { today: TODAY, now: 0 })[0].shop, { slug: "s0" });
+  assert.equal(featuredFor([{ ...all[0], card: undefined }], { today: TODAY })[0].shop, null, "an item without a card still works (the app then looks in its list)");
+  assert.equal(featuredFor(many(4), { today: TODAY, now: 99 * TURN_MS }).length, 4, "fewer than five: all shown, in order");
+});
+
+test("adsFor: more than three banners running, they take turns; three or fewer are untouched", () => {
+  const ad = (i) => ({ id: `ad${i}`, img: { en: "x" }, startsOn: TODAY, endsOn: "2026-12-30", area: null, order: i });
+  const five = [0, 1, 2, 3, 4].map(ad);
+  assert.deepEqual(adsFor(five, { today: TODAY }).map((a) => a.id), ["ad0", "ad1", "ad2"]);
+  assert.deepEqual(adsFor(five, { today: TODAY, now: 4 * TURN_MS }).map((a) => a.id), ["ad4", "ad0", "ad1"]);
+  assert.deepEqual(adsFor(five.slice(0, 3), { today: TODAY, now: 7 * TURN_MS }).map((a) => a.id), ["ad0", "ad1", "ad2"]);
+  // a banner for another area is not part of the turns
+  const away = { ...ad(9), area: { lat: 10, lng: 10, km: 2 } };
+  assert.deepEqual(adsFor([...five.slice(0, 3), away], { today: TODAY, now: 4 * TURN_MS }).map((a) => a.id), ["ad0", "ad1", "ad2"]);
+});
+
+test("a phone is sent only the featured shops it could be shown", () => {
+  const bopal = { lat: 23.0338, lng: 72.4646 };
+  const cell = cellOf(bopal.lat, bopal.lng);
+  const c = cellCenter(cell);
+  const items = [
+    { feature: "city", area: null },
+    { feature: "here", area: { ...c, km: 2 } },
+    { feature: "next-door", area: { lat: c.lat + 0.05, lng: c.lng, km: 2 } }, // about 5.5 km away, radius 2: its circle reaches into this square
+    { feature: "far", area: { lat: c.lat + 0.5, lng: c.lng, km: 5 } },
+  ];
+  assert.deepEqual(featuredForCell(items, cell).map((f) => f.feature), ["city", "here", "next-door"]);
+  assert.deepEqual(featuredEverywhere(items).map((f) => f.feature), ["city"]);
+  assert.deepEqual(featuredForCell(null, cell), []);
 });

@@ -57,6 +57,7 @@ export async function PUT(req, { params }) {
     return Response.json({ ok: true });
   }
 
+  if (before.boostId) return bad("This banner was bought through Boost, so its dates, picture and place are kept by the booking. Change or cancel it in Deals → Boost. (You can still pause it here.)", 409);
   const r = cleanAd(body, { isImage: isAdImage });
   if (r.error) return bad(r.error);
   const set = { ...r.data };
@@ -86,6 +87,8 @@ export async function DELETE(_req, { params }) {
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid campaign");
   await connectDB();
+  const mine = await AdCampaign.findById(id).select("boostId").lean();
+  if (mine?.boostId) return bad("This banner was bought through Boost, so deleting it here would leave the booking saying it is running. Cancel the booking in Deals → Boost instead.", 409);
   const doc = await AdCampaign.findByIdAndDelete(id).lean();
   if (!doc) return bad("Campaign not found", 404);
   await AdStat.deleteMany({ adId: id });
