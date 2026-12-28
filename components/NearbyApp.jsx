@@ -342,27 +342,13 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const picks = useMemo(() => (!filtering ? featuredFor(featured, { today: istToday(), loc, now: turnAt.current }) : []), [featured, loc, filtering]);
   const featuredIds = useMemo(() => new Map(picks.map((f) => [f.slug, f.id])), [picks]);
   const sponsored = useMemo(
-    () =>
-      result
-        ? picks
-            .map((f) => (f.shop ? { ...f.shop, distanceKm: loc ? Math.round(distanceKm(loc, f.shop) * 100) / 100 : null } : result.find((s) => s.slug === f.slug)))
-            .filter(Boolean)
-        : [],
+    () => picks.map((f) => (f.shop ? { ...f.shop, distanceKm: loc ? Math.round(distanceKm(loc, f.shop) * 100) / 100 : null } : result?.find((s) => s.slug === f.slug))).filter(Boolean),
     [picks, loc, result]
   );
-  const rest = sponsored.length ? result.filter((s) => !featuredIds.has(s.slug)) : result;
+  const rest = result && sponsored.length ? result.filter((s) => !featuredIds.has(s.slug)) : result;
   const restTotal = rest ? rest.length : 0;
   const rows = [];
   if (result) {
-    if (sponsored.length) {
-      rows.push(
-        <h3 key="hs" className="flex items-center gap-2 pt-1 text-xs font-extrabold tracking-widest text-amber-800 uppercase lg:col-span-2" data-testid="sponsored-head">
-          <span>⭐ {t.sponsored}</span>
-          <span className="h-px flex-1 bg-amber-200" />
-        </h3>
-      );
-      sponsored.forEach((s, i) => rows.push(<ShopCard key={`sp-${s.slug}`} s={s} i={i} sponsor={featuredIds.get(s.slug)} />));
-    }
     let last = -1;
     rest.slice(0, shown).forEach((s, i) => {
       const tr = shopTier(s);
@@ -457,13 +443,33 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         </div>
       </section>
 
+      {/* The top of the home page, in this order: the banner, then the shops that paid to be shown first, then everything else. */}
+      {tab === "home" && !filtering && <NearbyAds ads={ads} generatedAt={generatedAt} loc={loc} />}
+
+      {tab === "home" && !filtering && sponsored.length > 0 && (
+        <section aria-label={t.sponsored} className="space-y-2" data-testid="sponsored-section">
+          <h3 className="flex items-center gap-2 text-xs font-extrabold tracking-widest text-amber-800 uppercase" data-testid="sponsored-head">
+            <span>⭐ {t.sponsored}</span>
+            <span className="h-px flex-1 bg-amber-200" />
+          </h3>
+          {/* A sideways row, so five of them don't push everything else far down the page; the next one peeks in to show there is more.
+              Keyed by who is in it: when the list changes (the customer shares a position) the row starts again at its first card; otherwise the browser's snapping keeps the card it
+              was on, which may now be the last one. */}
+          <div key={sponsored.map((x) => x.slug).join(",")} className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:scroll-px-0 lg:px-0 [&::-webkit-scrollbar]:hidden" data-testid="sponsored-row">
+            {sponsored.map((s, i) => (
+              <div key={`sp-${s.slug}`} className={`flex shrink-0 snap-start [&>article]:min-w-0 [&>article]:flex-1 ${sponsored.length === 1 ? "w-full" : "w-[88%] sm:w-[26rem] lg:w-[calc(50%-0.5rem)]"}`}>
+                <ShopCard s={s} i={i} sponsor={featuredIds.get(s.slug)} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {tab === "home" && !filtering && <HeadingBack entries={recent} shops={withKm} />}
 
       {tab === "home" && !filtering && todayPick && <TodaysPick pick={todayPick} />}
 
       {tab === "home" && !filtering && <NearbyAlerts loc={loc} />}
-
-      {tab === "home" && !filtering && <NearbyAds ads={ads} generatedAt={generatedAt} loc={loc} />}
 
       {failed && source === null && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
