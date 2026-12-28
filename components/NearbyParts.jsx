@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { countAd } from "@/components/nearbyAdCount";
+import { cardTap } from "@/components/cardTap";
 import { freshEntry } from "@/lib/recentCore";
 import { sheetShop } from "@/lib/nearbyUi";
 import Link from "next/link";
@@ -50,8 +51,8 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
   const one = s.deals.length === 1; // one product: a wide, large photo
   const many = s.deals.length >= 3; // three or more: a sideways row of big tiles
   return (
-    <article ref={ref} onClickCapture={sponsor ? () => countAd(sponsor, "click") : undefined} data-sponsored={sponsor ? "1" : undefined} style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}${sponsor ? "nb-sponsored " : ""}flex flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
-      <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex items-center gap-3 p-3.5 active:bg-stone-50">
+    <article ref={ref} onClick={cardTap} onClickCapture={sponsor ? () => countAd(sponsor, "click") : undefined} data-sponsored={sponsor ? "1" : undefined} style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}${sponsor ? "nb-sponsored " : ""}flex cursor-pointer flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
+      <Link data-card-main prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex items-center gap-3 p-3.5 active:bg-stone-50">
         {s.logoUrl || s.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={s.logoUrl || s.photoUrl} alt="" loading="lazy" decoding="async" className="size-12 shrink-0 rounded-xl bg-white object-cover ring-1 ring-stone-200" />
@@ -114,10 +115,10 @@ export function TodaysPick({ pick }) {
   const { shop: s, deal: d, reason } = pick;
   const has = Number.isFinite(s.lat) && Number.isFinite(s.lng);
   return (
-    <section aria-label={t.pickTitle} className="nb-card nb-rise overflow-hidden p-3.5 ring-2 ring-emerald-200" data-testid="todays-pick">
+    <section aria-label={t.pickTitle} onClick={cardTap} className="nb-card nb-rise cursor-pointer overflow-hidden p-3.5 ring-2 ring-emerald-200" data-testid="todays-pick">
       <p className="text-xs font-extrabold tracking-widest text-emerald-800 uppercase">⭐ {t.pickTitle}</p>
       <div className="mt-2 flex gap-3">
-        <button type="button" onClick={() => openProduct({ ...d, shop: s }, s)} className="relative w-28 shrink-0 active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
+        <button data-card-main type="button" onClick={() => openProduct({ ...d, shop: s }, s)} className="relative w-28 shrink-0 active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
           <OffBadge percent={d.percent} />
           <Photo d={d} fill className="nb-photo aspect-square" pad="p-1" />
         </button>
@@ -156,14 +157,14 @@ export function HeadingBack({ entries, shops }) {
       {entries.map((e) => {
         const { shop: s, deal: d, ended } = freshEntry(e, shops);
         return (
-          <div key={e.shop.slug} className="nb-card nb-rise p-3.5 ring-2 ring-sky-200" data-testid="heading-entry">
+          <div key={e.shop.slug} onClick={cardTap} className="nb-card nb-rise cursor-pointer p-3.5 ring-2 ring-sky-200" data-testid="heading-entry">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-extrabold tracking-widest text-sky-800 uppercase">🧭 {t.recentTitle}</p>
               <button type="button" onClick={() => forgetHeading(e.shop.slug)} aria-label={`${t.recentForget}: ${s.name}`} className="nb-hit -mt-1 -mr-1 grid size-8 place-items-center rounded-full text-stone-500 active:scale-90">✕</button>
             </div>
             <p className="mt-1 truncate text-base font-extrabold">{s.name}{s.area ? <span className="font-medium text-stone-600"> · {s.area}</span> : null}</p>
             {d && (
-              <button type="button" onClick={() => openProduct({ ...d, shop: s }, s)} className="mt-2 flex w-full items-center gap-3 rounded-xl bg-stone-50 p-2 text-left ring-1 ring-stone-200 active:scale-[0.99]" aria-label={`${d.name}: ${t.seeFull}`} data-testid="heading-product">
+              <button data-card-main type="button" onClick={() => openProduct({ ...d, shop: s }, s)} className="mt-2 flex w-full items-center gap-3 rounded-xl bg-stone-50 p-2 text-left ring-1 ring-stone-200 active:scale-[0.99]" aria-label={`${d.name}: ${t.seeFull}`} data-testid="heading-product">
                 <Photo d={d} className="nb-photo size-16 shrink-0 rounded-lg" pad="p-0.5" />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-sm font-semibold">{d.name}</span>
@@ -175,7 +176,7 @@ export function HeadingBack({ entries, shops }) {
               </button>
             )}
             {ended && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" data-testid="heading-ended">{t.recentGone}</p>}
-            <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-sky-700 px-4 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="heading-shop">{t.recentSee}</Link>
+            <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" {...(d ? {} : { "data-card-main": true })} className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-sky-700 px-4 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="heading-shop">{t.recentSee}</Link>
           </div>
         );
       })}

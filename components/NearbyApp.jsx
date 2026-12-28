@@ -22,6 +22,7 @@ import { shopTier } from "@/lib/nearbyRank";
 import { categoryCounts, filterShops, flattenDeals, MIN_NEAR, pickStrips, SORTS, sortShops, todaysPick, WALK_KM, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
 
 const KEY = "nb_loc";
+const PLACE_DAYS = 30; // how long the place stays on the phone after the app was last opened
 const WITHIN_KEY = "nb_within";
 const WALK_KEY = "nb_walk"; // "0" = the customer turned the 5-minute walk filter off (it is on until they do)
 const PAGE = 10; // shop cards drawn at first, and added each time the customer nears the end of the list
@@ -162,12 +163,11 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       setWithin(localStorage.getItem(WITHIN_KEY) === "1");
       setWalk(localStorage.getItem(WALK_KEY) !== "0");
     } catch {}
+    // They asked for shops near them before: don't ask again. The place kept on the phone is used straight away, and if the phone
+    // already allows location it is brought up to date quietly (no question is ever shown here; see rememberedPlace below).
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || "null");
-      if (s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Date.now() - s.at < 7 * 86400e3) {
-        setLoc({ lat: s.lat, lng: s.lng });
-        setSortKey((k) => k ?? "near"); // they asked for shops near them before: nearest first again
-      }
+      if (s && Number.isFinite(s.lat) && Number.isFinite(s.lng)) rememberedPlace(s);
       else if (s) localStorage.removeItem(KEY);
     } catch {}
     if (new URLSearchParams(location.search).get("tab") === "saved") setTab("saved");
@@ -275,15 +275,50 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     return () => io.disconnect();
   }, [shown, total, tab]);
 
+  /** Keep a rounded copy of the place on the phone (about 100 m), dated now. */
+  function savePlace(where) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ lat: Math.round(where.lat * 1e3) / 1e3, lng: Math.round(where.lng * 1e3) / 1e3, at: Date.now() }));
+    } catch {}
+  }
+
+  function rememberedPlace(s) {
+    const useIt = (where) => {
+      setLoc(where);
+      setSortKey((k) => k ?? "near"); // nearest first again
+    };
+    const fresh30 = Date.now() - s.at < PLACE_DAYS * 86400e3;
+    if (fresh30) {
+      useIt({ lat: s.lat, lng: s.lng });
+      savePlace(s); // used today, so it stays for another month
+    }
+    const forgetOld = () => {
+      if (!fresh30) localStorage.removeItem(KEY);
+    };
+    if (!navigator.permissions?.query || !navigator.geolocation) return forgetOld();
+    navigator.permissions.query({ name: "geolocation" }).then((p) => {
+      if (p.state !== "granted") return forgetOld(); // asking would show the phone's question: only their own tap does that
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (!localStorage.getItem(KEY)) return; // they tapped "Stop" meanwhile
+          const where = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          savePlace(where);
+          // Only move the list when they have really moved (about 200 m), so it does not reshuffle under their finger.
+          if (!fresh30 || Math.abs(where.lat - s.lat) > 0.002 || Math.abs(where.lng - s.lng) > 0.002) useIt(where);
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60_000 }
+      );
+    }, forgetOld);
+  }
+
   function locate() {
     if (!navigator.geolocation) return setStatus("error");
     setStatus("locating");
     navigator.geolocation.getCurrentPosition(
       (p) => {
         const where = { lat: p.coords.latitude, lng: p.coords.longitude };
-        try {
-          localStorage.setItem(KEY, JSON.stringify({ lat: Math.round(where.lat * 1e3) / 1e3, lng: Math.round(where.lng * 1e3) / 1e3, at: Date.now() }));
-        } catch {}
+        savePlace(where);
         setLoc(where);
         setSortKey("near"); // "shops near me" means nearest first
         setStatus("idle");

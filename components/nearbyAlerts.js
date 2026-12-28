@@ -72,13 +72,15 @@ export async function enableAlerts({ topics, loc, lang }) {
     const permission = await Notification.requestPermission();
     if (permission === "denied") return { error: "blocked" };
     if (permission !== "granted") return { error: "dismissed" };
+    // They said yes: remember it now, so a hiccup below (weak internet, a slow browser) never makes the app ask them all over
+    // again. The next time the app opens it finishes the job quietly (alertsAreOn).
+    try {
+      localStorage.setItem("nb_push", JSON.stringify({ topics }));
+    } catch {}
     const reg = await registration();
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "") }));
     const res = await post("/api/nearby/push", "POST", { subscription: sub.toJSON(), topics, lat: loc?.lat, lng: loc?.lng, lang });
     if (!res.ok) return { error: "fail" };
-    try {
-      localStorage.setItem("nb_push", JSON.stringify({ topics }));
-    } catch {}
     changed();
     return { ok: true };
   } catch {

@@ -1,12 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ALERTS_EVENT, alertsAreOn, alertsSupport, disableAlerts, enableAlerts, hasReminder, remindMe, savedTopics, touchAlerts, updateAlerts } from "@/components/nearbyAlerts";
+import { ALERTS_EVENT, alertsAreOn, alertsSupport, disableAlerts, enableAlerts, hasReminder, remindMe, savedTopics, touchAlerts, updateAlerts, wasTurnedOn } from "@/components/nearbyAlerts";
 import { useNb } from "@/components/NbLang";
 import { PUSH_TOPICS } from "@/lib/nearbyPushCore";
 
 const HIDE_KEY = "nb_alerts_hide";
 const HIDE_DAYS = 14;
+const LATER_DAYS = 3; // they closed the phone's question without answering: ask again later, not on the next visit
+
+/** Hide the card for some days (it looks at the time it was hidden). */
+const snooze = (days) => {
+  try {
+    localStorage.setItem(HIDE_KEY, String(Date.now() - (HIDE_DAYS - days) * 86400e3));
+  } catch {}
+};
+const granted = () => {
+  try {
+    return Notification.permission === "granted";
+  } catch {
+    return false;
+  }
+};
 
 /** Is this phone subscribed right now (re-checked when something changes)? null while unknown. */
 function useSubscribed(lang) {
@@ -69,14 +84,20 @@ export default function NearbyAlerts({ loc }) {
   const why = { blocked: t.alertsBlocked, dismissed: "", fail: t.alertsFail };
 
   async function turnOn() {
-    if (!topics.length) return setMsg(t.alertsPickOne);
+    if (!topics.length && (subscribed || !wasTurnedOn())) return setMsg(t.alertsPickOne); // ("Remind me" only: no kinds chosen is fine)
     setBusy(true);
     setMsg("");
     const r = subscribed ? await updateAlerts({ topics, loc, lang }) : await enableAlerts({ topics, loc, lang });
     setBusy(false);
+    if (r.error === "dismissed") snooze(LATER_DAYS);
     if (r.error) return setMsg(why[r.error] ?? t.alertsFail);
     setEditing(false);
   }
+
+  const close = () => {
+    snooze(HIDE_DAYS);
+    setHidden(true);
+  };
 
   if (!support.ok) {
     if (support.why !== "ios" || hidden) return null;
@@ -87,7 +108,7 @@ export default function NearbyAlerts({ loc }) {
           {t.alertsIos}
           <span className="mt-1 block text-xs text-stone-500">{t.alertsIosHave}</span>
         </p>
-        <button type="button" aria-label="×" onClick={() => { try { localStorage.setItem(HIDE_KEY, String(Date.now())); } catch {} setHidden(true); }} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500" data-testid="alerts-ios-hide">×</button>
+        <button type="button" aria-label="×" onClick={close} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500" data-testid="alerts-ios-hide">×</button>
       </div>
     );
   }
@@ -103,6 +124,20 @@ export default function NearbyAlerts({ loc }) {
     );
   }
   if (!subscribed && hidden) return null;
+  // Notifications are blocked for this site: asking again cannot work, so don't. (Right after they refuse, the card stays to say why.)
+  if (!subscribed && support.blocked) return null;
+  // They already said yes, but the phone couldn't finish (it is retried quietly on every visit): a small line, not the whole question again.
+  if (!subscribed && !editing && granted() && wasTurnedOn()) {
+    return (
+      <section aria-label={t.alertsTitle} className="flex items-center justify-between gap-2 rounded-2xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200" data-testid="alerts-stuck">
+        <p role="status" className="text-sm font-semibold text-amber-900">{t.alertsFail}</p>
+        <span className="flex shrink-0 gap-2">
+          <button type="button" disabled={busy} onClick={turnOn} className="nb-hit rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-emerald-900 ring-1 ring-emerald-300 disabled:opacity-50">{t.alertsEnable}</button>
+          <button type="button" aria-label="×" onClick={close} className="nb-hit rounded-lg px-2.5 py-1.5 text-xs font-bold text-stone-600 ring-1 ring-stone-300">×</button>
+        </span>
+      </section>
+    );
+  }
   return (
     <section aria-label={t.alertsTitle} className="nb-card space-y-3 p-4 ring-2 ring-emerald-200" data-testid="alerts-card">
       <div className="flex items-start justify-between gap-3">
@@ -111,7 +146,7 @@ export default function NearbyAlerts({ loc }) {
           <p className="nb-t-meta mt-0.5">{t.alertsSub}</p>
         </div>
         {!subscribed && (
-          <button type="button" aria-label="×" onClick={() => { try { localStorage.setItem(HIDE_KEY, String(Date.now())); } catch {} setHidden(true); }} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500">×</button>
+          <button type="button" aria-label="×" onClick={close} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500">×</button>
         )}
       </div>
       <div className="flex flex-wrap gap-2" role="group">

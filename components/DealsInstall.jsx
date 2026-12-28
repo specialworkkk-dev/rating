@@ -139,7 +139,7 @@ export default function DealsInstall({ lang = "en" }) {
           {kind === "prompt" ? (
             <button type="button" onClick={accept} className="flex-1 rounded-2xl bg-sky-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">⬇ {t.diInstall}</button>
           ) : (
-            <button type="button" onClick={() => setOpen(false)} className="flex-1 rounded-2xl bg-sky-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">{t.diGot}</button>
+            <button type="button" onClick={notNow} className="flex-1 rounded-2xl bg-sky-700 py-3.5 text-base font-extrabold text-white shadow active:scale-[0.98]">{t.diGot}</button>
           )}
           <button type="button" onClick={notNow} className="rounded-2xl px-4 py-3.5 text-base font-semibold text-stone-500 active:bg-stone-100">{t.diLater}</button>
         </div>

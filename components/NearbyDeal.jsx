@@ -1,5 +1,6 @@
 "use client";
 
+import { cardTap } from "@/components/cardTap";
 import { categoryById } from "@/lib/dealsCore";
 import { endsLabel, fillNb, fmtDistT, shareDealText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
@@ -163,8 +164,8 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
   const s = d.shop || shop;
   const full = { ...d, shop: s };
   return (
-    <article style={{ "--i": i }} className={`${i < 6 ? "nb-rise " : ""}nb-card group flex flex-col p-2 ${wide ? "w-full" : "w-[11.75rem] shrink-0 snap-start lg:w-auto"}`}>
-      <button type="button" onClick={() => openProduct(full, s)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
+    <article onClick={cardTap} style={{ "--i": i }} className={`${i < 6 ? "nb-rise " : ""}nb-card group flex cursor-pointer flex-col p-2 ${wide ? "w-full" : "w-[11.75rem] shrink-0 snap-start lg:w-auto"}`}>
+      <button data-card-main type="button" onClick={() => openProduct(full, s)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
         <div className="nb-photo relative ring-1 ring-stone-100">
           <OffBadge percent={d.percent} />
           <Photo d={d} eager={eager} first={eager && i === 0} fill zoom pad="p-1" className="nb-photo aspect-[4/5]" />
@@ -193,8 +194,8 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
 export function SavedRow({ d }) {
   const { t } = useNb();
   return (
-    <div className="nb-card flex gap-3 p-3">
-      <button type="button" onClick={() => openProduct(d, d.shop)} className="relative w-28 shrink-0" aria-label={`${d.name}: ${t.seeFull}`}>
+    <div onClick={cardTap} className="nb-card flex cursor-pointer gap-3 p-3">
+      <button data-card-main type="button" onClick={() => openProduct(d, d.shop)} className="relative w-28 shrink-0" aria-label={`${d.name}: ${t.seeFull}`}>
         <OffBadge percent={d.percent} />
         <Photo d={d} className="nb-photo aspect-square" />
       </button>

@@ -49,6 +49,24 @@ async function currentSubscription() {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
+/** Subscribe this phone and tell the shop's list. Used by the Follow button, and quietly when the browser lost a subscription. */
+async function subscribeAndFollow(slug, device) {
+  const reg = await navigator.serviceWorker.register(SW, { scope: SCOPE });
+  await navigator.serviceWorker.ready;
+  const sub =
+    (await reg.pushManager.getSubscription()) ||
+    (await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: base64ToBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || ""),
+    }));
+  const res = await fetch("/api/offers/follow", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, subscription: sub.toJSON(), device, from: cameFrom(slug) }),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t follow");
+}
+
 export default function FollowOffers({ slug, shopName, whatsappAlways = false }) {
   const [env, setEnv] = useState(null);
   const [following, setFollowing] = useState(false);
@@ -70,15 +88,8 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
       if (localStorage.getItem(key) && d.push && Notification.permission === "granted") {
         setFollowing(true);
         currentSubscription()
-          .then((sub) => {
-            if (alive && !sub) {
-              setFollowing(false);
-              try {
-                localStorage.removeItem(key);
-              } catch {}
-            }
-          })
-          .catch(() => {});
+          .then((sub) => sub || subscribeAndFollow(slug, d.device)) // permission is already given: no question is shown
+          .catch(() => alive && setFollowing(false)); // couldn't restore it now: offer the button; the next visit tries again
       }
     } catch {}
     return () => {
@@ -98,20 +109,7 @@ export default function FollowOffers({ slug, shopName, whatsappAlways = false })
         // Answered "default" at once: Chrome hid the question (quiet prompt). Later: the customer closed it.
         return setHelp(Date.now() - asked < 800 ? "hidden" : "dismissed");
       }
-      const reg = await navigator.serviceWorker.register(SW, { scope: SCOPE });
-      await navigator.serviceWorker.ready;
-      const sub =
-        (await reg.pushManager.getSubscription()) ||
-        (await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: base64ToBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || ""),
-        }));
-      const res = await fetch("/api/offers/follow", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, subscription: sub.toJSON(), device: env.device, from: cameFrom(slug) }),
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn’t follow");
+      await subscribeAndFollow(slug, env.device);
       try {
         localStorage.setItem(key, "1");
       } catch {}
