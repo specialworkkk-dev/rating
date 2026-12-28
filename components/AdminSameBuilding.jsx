@@ -106,7 +106,7 @@ export default function AdminSameBuilding({ shops, capped = false }) {
           </select>
         </label>
         <label className="block text-sm font-medium">Area for shops that have none <span className="font-normal text-muted">(only needed if a ticked shop has no area yet)</span>
-          <input value={fallbackArea} onChange={(e) => setFallbackArea(e.target.value)} className={`${inputClass} mt-1 !w-72`} maxLength={60} placeholder="Satellite, Ahmedabad" />
+          <input value={fallbackArea} onChange={(e) => setFallbackArea(e.target.value)} className={`${inputClass} mt-1 !w-72 max-w-full`} maxLength={60} placeholder="Satellite, Ahmedabad" />
         </label>
         {point?.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{point.error}</p>}
       </section>

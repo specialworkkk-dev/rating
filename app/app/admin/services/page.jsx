@@ -168,28 +168,28 @@ function VercelCard({ v, alertStatus, eco }) {
       <div>
         <h3 className="text-sm font-semibold">Last 6 months</h3>
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-stone-200 text-left text-xs text-muted">
-                <th className="py-2 pr-3 font-medium">Month</th>
-                <th className="py-2 pr-3 text-right font-medium">Rating visits</th>
-                <th className="py-2 pr-3 text-right font-medium">Nearby visits</th>
-                <th className="py-2 pr-3 text-right font-medium">≈ Requests</th>
-                <th className="py-2 pr-3 text-right font-medium">≈ Function calls</th>
+                <th className="py-2 pr-1.5 sm:pr-3 font-medium">Month</th>
+                <th className="py-2 pr-1.5 sm:pr-3 text-right font-medium">Rating visits</th>
+                <th className="py-2 pr-1.5 sm:pr-3 text-right font-medium">Nearby visits</th>
+                <th className="py-2 pr-1.5 sm:pr-3 text-right font-medium">≈ Requests</th>
+                <th className="py-2 pr-1.5 sm:pr-3 text-right font-medium">≈ Function calls</th>
                 <th className="py-2 text-right font-medium">Of limit</th>
               </tr>
             </thead>
             <tbody className="tabular-nums">
               {v.months.toReversed().map((m, i) => (
                 <tr key={m.month} className="border-b border-stone-100 last:border-0">
-                  <td className="py-2 pr-3">
+                  <td className="py-2 pr-1.5 sm:pr-3">
                     {fmtMonth(m.month)}
                     {i === 0 && <span className="block text-xs text-muted sm:inline"> (so far)</span>}
                   </td>
-                  <td className="py-2 pr-3 text-right">{fmtNum(m.visits)}</td>
-                  <td className="py-2 pr-3 text-right">{fmtNum(m.nearbyVisits)}</td>
-                  <td className="py-2 pr-3 text-right">{approx(m.requests)}</td>
-                  <td className="py-2 pr-3 text-right">{approx(m.calls)}</td>
+                  <td className="py-2 pr-1.5 sm:pr-3 text-right">{fmtNum(m.visits)}</td>
+                  <td className="py-2 pr-1.5 sm:pr-3 text-right">{fmtNum(m.nearbyVisits)}</td>
+                  <td className="py-2 pr-1.5 sm:pr-3 text-right">{approx(m.requests)}</td>
+                  <td className="py-2 pr-1.5 sm:pr-3 text-right">{approx(m.calls)}</td>
                   <td className="py-2 text-right">{pct(v.limit ? (m.calls / v.limit) * 100 : 0)}</td>
                 </tr>
               ))}

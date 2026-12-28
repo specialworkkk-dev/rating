@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import TabPending from "./TabPending";
 
 /**
  * The tabs under the top menu, for the pages that belong together.
@@ -42,6 +43,7 @@ export default function AdminSubTabs({ tabs }) {
                   <Link href={g.tabs[0].href} aria-current={on ? "true" : undefined} className={`nb-hit flex items-center gap-1.5 rounded-full px-4 py-1.5 font-semibold ${on ? "bg-ink text-white" : "bg-stone-200/70 text-stone-700 hover:text-ink"}`}>
                     <span aria-hidden="true">{g.icon}</span>
                     {g.name}
+                    <TabPending />
                   </Link>
                 </li>
               );
@@ -50,14 +52,15 @@ export default function AdminSubTabs({ tabs }) {
         </nav>
       )}
       <nav aria-label="Section pages" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
-        <ul className="flex w-max min-w-full gap-1 rounded-2xl bg-stone-200/60 p-1 text-sm">
+        <ul className="flex w-max min-w-full gap-1 max-sm:w-full max-sm:flex-wrap rounded-2xl bg-stone-200/60 p-1 text-sm">
           {row.map((t) => {
             const on = pathname === t.href;
             return (
-              <li key={t.href} className="flex-1">
-                <Link ref={on ? activeRef : null} href={t.href} aria-current={on ? "page" : undefined} className={`flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 font-medium whitespace-nowrap ${on ? "bg-white text-ink shadow-sm" : "text-stone-600 hover:text-ink"}`}>
+              <li key={t.href} className="flex-1 max-sm:basis-[45%]">
+                <Link ref={on ? activeRef : null} href={t.href} aria-current={on ? "page" : undefined} className={`relative flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 font-medium whitespace-nowrap ${on ? "bg-white text-ink shadow-sm" : "text-stone-600 hover:text-ink"}`}>
                   <span aria-hidden="true">{t.icon}</span>
                   {t.label}
+                  <TabPending />
                 </Link>
               </li>
             );

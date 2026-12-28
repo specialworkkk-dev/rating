@@ -8,7 +8,7 @@ export default function UrlInput({ value, onChange, placeholder, label }) {
     <div className="mt-1 flex overflow-hidden rounded-lg border border-stone-300 bg-white focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
       <span className="flex shrink-0 items-center bg-stone-100 px-3 text-sm text-muted" aria-hidden="true">https://</span>
       <input
-        className="min-w-0 flex-1 bg-white px-3 py-2 text-sm outline-none"
+        className="w-full min-w-0 flex-1 bg-white px-3 py-2 text-sm outline-none"
         value={value}
         onChange={(e) => onChange(stripScheme(e.target.value))}
         placeholder={placeholder}

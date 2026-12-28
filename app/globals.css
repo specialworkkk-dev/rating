@@ -586,3 +586,10 @@ html[data-nb-nav="back"]::view-transition-new(root) {
     transition: none;
   }
 }
+
+/* Admin on a phone: iPhones zoom the whole page when a box with small text is tapped, so admin boxes use 16px there. */
+@media (max-width: 640px) {
+  .admin-ui :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    font-size: 1rem !important;
+  }
+}

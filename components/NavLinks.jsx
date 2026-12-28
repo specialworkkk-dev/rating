@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import TabPending from "./TabPending";
 
 /**
  * Header navigation. `variant="bar"` is the inline version (tablet/desktop);
@@ -36,10 +37,10 @@ export default function NavLinks({ links, variant = "bar" }) {
               bottom
                 ? `relative flex flex-1 flex-col items-center justify-center gap-0.5 px-1 pt-2 pb-2 text-[12px] leading-tight font-semibold ${active ? "text-ink" : "text-stone-500"}`
                 : tabs
-                ? `flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 text-sm font-medium ${
+                ? `relative flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 text-sm font-medium ${
                     active ? "border-stone-900 text-ink" : "border-transparent text-stone-500"
                   }`
-                : `flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium whitespace-nowrap transition-colors ${
+                : `relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium whitespace-nowrap transition-colors ${
                     active ? "bg-stone-100 text-ink" : "text-stone-500 hover:bg-stone-50 hover:text-ink"
                   }`
             }
@@ -76,6 +77,7 @@ export default function NavLinks({ links, variant = "bar" }) {
                 {l.badge > 99 ? "99+" : l.badge}
               </span>
             )}
+            <TabPending />
           </Link>
         );
       })}

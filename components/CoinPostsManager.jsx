@@ -96,7 +96,7 @@ export default function CoinPostsManager({ posts }) {
             <input type="datetime-local" className={`${smallInputClass} mt-1`} value={f.startsAt} onChange={set("startsAt")} required />
           </label>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="text-xs font-medium">Link (optional)</span>
             <UrlInput value={f.link} onChange={(v) => setF((p) => ({ ...p, link: v }))} placeholder="t.me/your_group" label="Link" />

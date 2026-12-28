@@ -44,7 +44,7 @@ export default function AdminAttention({ rows, counts, total, capped }) {
           <ul className="divide-y divide-stone-100">
             {list.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3" data-testid="att-row">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-full">
                   <Link href={`/app/admin/shops/${r.id}?tab=lari`} className="font-semibold underline-offset-2 hover:underline">{r.name}</Link>
                   <p className="text-xs text-muted">{r.area || "no area"} · {r.live} live product{r.live === 1 ? "" : "s"}{r.lari ? ` · opened ${ago(r.lastSeenAt)}` : ""}</p>
                 </div>

@@ -261,9 +261,9 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
       </div>
       {msg && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{msg}</p>}
 
-      <div className={`${card} overflow-x-auto !p-0`}>
-        <table className="w-full min-w-[46rem] text-left text-sm">
-          <thead className="bg-stone-50 text-xs text-stone-600 uppercase">
+      <div className={`${card} relative overflow-x-auto !p-0 max-lg:overflow-visible max-lg:!rounded-none max-lg:!bg-transparent max-lg:!shadow-none max-lg:!ring-0`}>
+        <table className="w-full text-left text-sm max-lg:block lg:min-w-[46rem]">
+          <thead className="bg-stone-50 text-xs text-stone-600 uppercase max-lg:hidden">
             <tr>
               <th className="px-3 py-2">Shop</th>
               <th className="px-3 py-2">Product limit</th>
@@ -274,19 +274,19 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
               <th className="px-3 py-2"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100">
+          <tbody className="divide-y divide-stone-100 max-lg:block max-lg:space-y-3 max-lg:divide-y-0">
             {shown.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-muted">{q || onlyOn ? "No shop matches." : "No shops yet."}</td>
+              <tr className="max-lg:block">
+                <td colSpan={7} className="max-lg:block px-3 py-6 text-center text-muted">{q || onlyOn ? "No shop matches." : "No shops yet."}</td>
               </tr>
             )}
             {shown.map((r) => {
               const t = r.taps[range];
               return (
                 <Fragment key={r.id}>
-                  <tr className={r.limit > 0 ? "" : "text-stone-500"}>
-                    <td className="px-3 py-2">
-                      <p className="font-medium text-ink">{r.name}</p>
+                  <tr className={`max-lg:grid max-lg:grid-cols-2 sm:max-lg:grid-cols-4 max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-3 max-lg:rounded-2xl max-lg:bg-white max-lg:p-4 max-lg:shadow-sm max-lg:ring-1 max-lg:ring-stone-200 ${r.limit > 0 ? "" : "text-stone-500"}`}>
+                    <td className="px-3 py-2 max-lg:block max-lg:p-0 max-lg:col-span-full">
+                      <p className="font-medium break-words text-ink max-lg:text-base">{r.name}</p>
                       <p className="text-xs text-muted">
                         {r.hasLocation ? `📍 ${r.area}` : r.limit > 0 ? "⚠ no location yet" : "no location"}
                         {r.off === "paused" ? " · paused" : ""}
@@ -310,7 +310,7 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2">
+                    <td data-label="Product limit" className="px-3 py-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before:block max-lg:before:text-xs max-lg:before:text-muted max-lg:before:content-[attr(data-label)]">
                       <FieldCell key={r.limit} row={r} field="dealsLimit" label="Product limit" value={r.limit} min="0" max="50" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, limit: n } : x)))} />
                       {shared.slotsOn && r.limit > 0 && (
                         <div className="mt-2" data-testid="photo-slots-cell">
@@ -319,20 +319,20 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2">
+                    <td data-label="Days limit" className="px-3 py-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before:block max-lg:before:text-xs max-lg:before:text-muted max-lg:before:content-[attr(data-label)]">
                       <FieldCell row={r} field="maxDays" label="Days limit" value={r.maxDays} placeholder={String(shared.maxDays ?? 60)} min="1" max="60" step="1" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, maxDays: n } : x)))} />
                     </td>
-                    <td className="px-3 py-2">
+                    <td data-label="₹ per product per day" className="px-3 py-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before:block max-lg:before:text-xs max-lg:before:text-muted max-lg:before:content-[attr(data-label)]">
                       <FieldCell row={r} field="price" label="Price per product per day" value={r.price} placeholder={String(shared.price ?? 0)} min="0" max="1000" step="0.5" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, price: n } : x)))} />
                     </td>
-                    <td className="px-3 py-2">{r.deals.length}{r.limit > 0 ? ` / ${r.limit}` : ""}</td>
-                    <td className="px-3 py-2 text-xs text-stone-700">
+                    <td data-label="Live products" className="px-3 py-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before:block max-lg:before:text-xs max-lg:before:text-muted max-lg:before:content-[attr(data-label)]">{r.deals.length}{r.limit > 0 ? ` / ${r.limit}` : ""}</td>
+                    <td data-label="Customers" className="px-3 py-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before:block max-lg:before:text-xs max-lg:before:text-muted max-lg:before:content-[attr(data-label)] text-xs text-stone-700 max-lg:col-span-full">
                       <p className="flex flex-wrap gap-x-2 font-semibold text-ink" data-testid="shop-taps"><span className="whitespace-nowrap">{t.open} opened</span><span className="whitespace-nowrap">· {t.directions} directions</span><span className="whitespace-nowrap">· {t.call} calls</span></p>
                       <p className="mt-1 whitespace-nowrap" data-testid="shop-reactions" title="Customers who liked, shared or opened this shop’s products (all its products, counted once per person)">
                         ❤️ {r.reacts.likes} · ↗️ {r.reacts.shares} · 👆 {r.reacts.clicks} <span className="text-muted">on products</span>
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                    <td className="px-3 py-2 max-lg:block max-lg:p-0 text-right whitespace-nowrap max-lg:col-span-full max-lg:flex max-lg:gap-2 max-lg:[&>*]:min-h-11 max-lg:[&>*]:flex-1 max-lg:[&>*]:justify-center">
                       <Link href={`/app/admin/shops/${r.id}?tab=lari`} className={`${btnSecondary} !px-2.5 !py-1 !text-xs`} title="Password link, QR page, location, limits and products for this shop">
                         Manage{r.access.on ? " ✓" : ""}
                       </Link>{" "}
@@ -344,9 +344,9 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
                     </td>
                   </tr>
                   {open?.id === r.id && (
-                    <tr className="bg-stone-50">
-                      <td colSpan={7} className="px-3 py-3">
-                        <div className="sticky left-0 w-[calc(100vw-3.5rem)] max-w-3xl">
+                    <tr className="bg-stone-50 max-lg:block max-lg:rounded-2xl max-lg:ring-1 max-lg:ring-stone-200">
+                      <td colSpan={7} className="px-3 py-3 max-lg:block">
+                        <div className="sticky left-0 max-w-3xl lg:w-[calc(100vw-3.5rem)]">
                         <ul className="space-y-2">
                           {r.deals.map((d) => (
                             <li key={d.id} className="flex items-center gap-3">

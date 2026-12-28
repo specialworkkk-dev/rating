@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }) {
     <>
       <PwaRegister />
       <AppHeader title={user.role === "admin" ? "Admin" : "Team"} user={user} links={links} />
-      <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+      <main className="admin-ui mx-auto max-w-5xl px-4 py-6">{children}</main>
     </>
   );
 }

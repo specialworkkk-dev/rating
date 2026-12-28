@@ -50,7 +50,7 @@ export default function OverdueList({ initial, canMark }) {
             {rows.map((r) => (
               <li key={r.shopId} className={`${card} !p-4`} data-testid="overdue-row">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 max-sm:basis-full">
                     <Link href={`/app/admin/shops/${r.shopId}?tab=lari`} className="font-semibold underline">{r.name}</Link>
                     <p className="text-sm text-muted">
                       {r.contact && <span>{r.contact} · </span>}

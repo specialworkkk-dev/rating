@@ -15,6 +15,7 @@ import SignedQrPanel from "@/components/SignedQrPanel";
 import ShopContactCard from "@/components/ShopContactCard";
 import ShopTabs, { SHOP_TABS } from "@/components/ShopTabs";
 import StatusBadge from "@/components/StatusBadge";
+import TabPending from "@/components/TabPending";
 import ShopForm from "@/components/ShopForm";
 import SpikeWarning from "@/components/SpikeWarning";
 import SuspiciousPanel from "@/components/SuspiciousPanel";
@@ -204,9 +205,10 @@ async function OverviewTab({ doc, shop, range, canRemove }) {
                 scroll={false}
                 replace
                 aria-current={range === r.key ? "page" : undefined}
-                className={`rounded-lg px-3 py-1.5 whitespace-nowrap ${range === r.key ? "bg-white font-medium shadow-sm" : "text-stone-600 hover:text-ink"}`}
+                className={`relative rounded-lg px-3 py-1.5 whitespace-nowrap ${range === r.key ? "bg-white font-medium shadow-sm" : "text-stone-600 hover:text-ink"}`}
               >
                 {r.label}
+                <TabPending />
               </Link>
             ))}
           </div>

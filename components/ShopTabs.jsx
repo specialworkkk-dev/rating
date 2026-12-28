@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TabPending from "./TabPending";
 
 export const SHOP_TABS = [
   { key: "overview", label: "Overview", icon: "📊" },
@@ -15,7 +16,7 @@ export default function ShopTabs({ shopId, active, allowed = null, alerts = {} }
   if (tabs.length < 2) return null; // one tab only: nothing to switch between
   return (
     <nav aria-label="Shop sections" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
-      <ul className="flex w-max min-w-full gap-1 rounded-2xl bg-stone-200/60 p-1 text-sm">
+      <ul className="flex w-max min-w-full gap-1 max-sm:grid max-sm:w-full max-sm:grid-cols-3 rounded-2xl bg-stone-200/60 p-1 text-sm">
         {tabs.map((t) => (
           <li key={t.key} className="flex-1">
             <Link
@@ -28,6 +29,7 @@ export default function ShopTabs({ shopId, active, allowed = null, alerts = {} }
             >
               <span aria-hidden="true">{t.icon}</span>
               {t.label}
+              <TabPending />
               {alerts[t.key] ? <span className="size-2 rounded-full bg-red-600" aria-label="needs attention" /> : null}
             </Link>
           </li>
