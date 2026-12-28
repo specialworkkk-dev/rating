@@ -1,4 +1,4 @@
-import { clearNearbyCache } from "@/lib/deals";
+import { clearNearbyLists } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
 import { cleanLocation } from "@/lib/dealsCore";
 import { bad, readJson } from "@/lib/http";
@@ -17,6 +17,6 @@ export async function PUT(req) {
   await connectDB();
   const res = await Shop.updateOne({ _id: user.shopId }, { $set: { dealsLocation: c.data } });
   if (!res.matchedCount) return bad("Shop not found", 404);
-  clearNearbyCache();
+  clearNearbyLists();
   return Response.json({ ok: true, location: c.data });
 }

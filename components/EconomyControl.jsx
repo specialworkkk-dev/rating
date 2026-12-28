@@ -29,7 +29,7 @@ export default function EconomyControl({ initial }) {
     <div className={`rounded-xl p-4 text-sm ring-1 ${eco.on ? "bg-amber-50 ring-amber-200" : "bg-white ring-stone-200"}`} data-testid="economy-control">
       <h3 className="font-semibold">Economy mode for Nearby Deals: <span data-testid="economy-state">{state}</span></h3>
       <p className="mt-1 text-stone-700">
-        Used so far this month (an estimate from the visits the app counts, refreshed every hour): <b data-testid="economy-percent">{eco.percent}%</b>. When it is on, customers’ phones remember the shop list longer and ask the server less often, so the allowance lasts to the end of the month. Rating pages, ratings and notifications are not changed. It can take about a minute to reach everyone.
+        Used so far this month (an estimate from the visits the app counts, refreshed every hour): <b data-testid="economy-percent">{eco.percent}%</b>. When it is on, customers’ phones remember the shop list longer and ask the server less often, so the allowance lasts to the end of the month. Rating pages, ratings and notifications are not changed. It can take a few minutes to reach everyone.
       </p>
       <div className="mt-3 space-y-2">
         <label className="flex items-start gap-2">

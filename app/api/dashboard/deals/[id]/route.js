@@ -1,4 +1,4 @@
-import { clearNearbyCache, ownerDeal } from "@/lib/deals";
+import { clearNearbyLists, ownerDeal } from "@/lib/deals";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { recordsOf, stopCharging } from "@/lib/dealsBilling";
@@ -76,7 +76,7 @@ export async function PUT(req, { params }) {
     await undo(); // never show days that aren't on the bill
     throw e;
   }
-  clearNearbyCache();
+  clearNearbyLists();
   return Response.json({ deal: ownerDeal(deal) });
 }
 
@@ -93,6 +93,6 @@ export async function DELETE(_req, { params }) {
   await deleteProductReactions(deal._id); // its likes, shares and clicks go with it
   // Only drop the photo if no other product of this shop uses it.
   if (deal.imageUrl && !(await Deal.exists({ shopId: user.shopId, imageUrl: deal.imageUrl }))) await deleteImage(deal.imageUrl).catch(() => {});
-  clearNearbyCache();
+  clearNearbyLists();
   return Response.json({ ok: true, slots: slotsView(await photoSlotsOf({ _id: user.shopId })) }); // the freed slot shows at once
 }

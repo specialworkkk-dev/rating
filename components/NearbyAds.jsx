@@ -33,9 +33,13 @@ export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
   const track = useRef(null);
   const seen = useRef(new Set());
   const timers = useRef(new Map());
-  useEffect(() => setToday(istToday()), []);
-
-  const [turn] = useState(() => generatedAt || Date.now()); // when more than three are running they take turns; the turn is fixed for the visit (and the same on the server's first draw)
+  // When more than three are running they take turns. The first draw uses the page's own time (the same as the server's), then this phone's, fixed
+  // for the visit: one saved page is shown to everyone for up to half an hour, and must not show the same three to all of them.
+  const [turn, setTurn] = useState(() => generatedAt || Date.now());
+  useEffect(() => {
+    setToday(istToday());
+    setTurn(Date.now());
+  }, []);
   const list = useMemo(() => adsFor(ads, { today, loc, now: turn }).filter((a) => !broken.has(a.id)), [ads, today, loc, broken, turn]);
   const many = list.length > 1;
   const key = list.map((a) => a.id).join(",");

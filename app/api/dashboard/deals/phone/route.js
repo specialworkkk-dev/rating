@@ -1,5 +1,5 @@
 import { connectDB } from "@/lib/db";
-import { clearNearbyCache } from "@/lib/deals";
+import { clearNearbyLists } from "@/lib/deals";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import { bad, readJson } from "@/lib/http";
 import { cleanPhoneNative } from "@/lib/phone";
@@ -25,7 +25,7 @@ export async function PUT(req) {
   if (!(await DealsAccess.exists({ _id: user.shopId, on: true }))) return bad("Not available", 403);
   const shop = await Shop.findOneAndUpdate({ _id: user.shopId }, r.value ? { $set: { publicPhone: r.value } } : { $unset: { publicPhone: "" } }, { returnDocument: "after" }).select("slug publicPhone").lean();
   if (!shop) return bad("Shop not found", 404);
-  clearNearbyCache(); // the Nearby Deals list is kept for a few seconds: show the new number at once
+  clearNearbyLists(); // the Nearby Deals list is kept for a few seconds: show the new number at once
   clearShopCache(shop.slug);
   return Response.json({ ok: true, phone: shop.publicPhone || "" });
 }

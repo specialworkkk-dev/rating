@@ -1,8 +1,9 @@
+import { unstable_cache } from "next/cache";
 import NearbyApp from "@/components/NearbyApp";
-import { getAdsCached, getFeaturedCached } from "@/lib/ads";
+import { getAdsFresh, getFeaturedFresh } from "@/lib/ads";
 import { featuredEverywhere } from "@/lib/dealsArea";
 import NearbyShell from "@/components/NearbyShell";
-import { getNearbyCached } from "@/lib/deals";
+import { getNearbyGlobal, NEARBY_TAG, plain } from "@/lib/deals";
 import { getOpts } from "@/lib/nearbyOpts";
 import { getEconomy } from "@/lib/economy";
 
@@ -11,33 +12,48 @@ const EARLY = `window.__nbEarly=fetch("/api/nearby").then(function(r){return r.o
 
 const LIGHT_FIRST = 36; // shops carried by the "lighter first page"
 
-async function firstList() {
-  if (process.env.NEXT_PHASE === "phase-production-build") return null; // never wait for the database while building
+// Next.js gives a page the shortest life, and all the tags, of the saved copies used to build it. The list itself is read from the database, so
+// these two small ones decide: with shops in it the page lives its half hour, and the admin's changes drop it by its tag (clearNearbyCache).
+
+// A page with no shops in it must not stay for half an hour: this one lives 30 seconds.
+const keepShort = unstable_cache(async () => true, ["nearby-page-short"], { revalidate: 30, tags: [NEARBY_TAG] });
+
+// Remembers that a language's page has been built with shops in it. Without `now` it only asks (an error when it has not been).
+const builtOnce = (lang, now = false) =>
+  unstable_cache(
+    async () => {
+      if (!now) throw new Error("not built yet");
+      return true;
+    },
+    ["nearby-page-built", lang],
+    { tags: [NEARBY_TAG] }
+  )();
+
+async function readAll(lang) {
   try {
-    return await getNearbyCached();
-  } catch {
-    return null;
+    const [all, ads, featured] = await Promise.all([getNearbyGlobal(), getAdsFresh(), getFeaturedFresh()]);
+    return [plain(all), ads, featuredEverywhere(featured)]; // the page is the same for everyone, so only the whole-city ones (the app asks again once it knows where the customer is)
+  } catch (err) {
+    // The database doesn't answer. An error keeps the last good page up, and this is tried again soon. Only when there is no such page
+    // (the admin's change has just dropped it) does the app open without its list.
+    if (await builtOnce(lang).catch(() => false)) throw err;
+    console.error("[nearby] the home page is built without its list:", err?.message);
+    return [null, [], []];
   }
 }
 
-async function firstAds() {
-  if (process.env.NEXT_PHASE === "phase-production-build") return [];
-  return getAdsCached(); // never throws; no banner is better than no app
-}
-
-async function firstFeatured() {
-  if (process.env.NEXT_PHASE === "phase-production-build") return [];
-  return featuredEverywhere(await getFeaturedCached()); // never throws; the page is the same for everyone, so only the whole-city ones (the app asks again once it knows where the customer is)
-}
-
 /**
- * The home page in one language. It is built with the shop list already inside it and rebuilt at most every 30 seconds
- * (the same freshness as /api/nearby), so a customer sees shops the moment the page arrives. If the list can't be read
- * (or while the site is being built), the page opens empty and the app asks /api/nearby.
+ * The home page in one language. It is built with the shop list already inside it, so a customer sees shops the moment the page arrives,
+ * and is kept for half an hour (PAGE_SECONDS in lib/economyCore.js) or until the admin changes something. A phone that gets a copy older
+ * than 2 minutes asks /api/nearby for the fresh list by itself. If the list can't be read (or while the site is being built), the page
+ * opens empty, the app asks /api/nearby, and the page is built again half a minute later.
  */
 export default async function NearbyHome({ lang }) {
-  const building = process.env.NEXT_PHASE === "phase-production-build";
-  const [all, ads, featured, eco, opts] = await Promise.all([firstList(), firstAds(), firstFeatured(), building ? { on: false } : getEconomy(), building ? { lightPage: false } : getOpts()]);
+  const building = process.env.NEXT_PHASE === "phase-production-build"; // never wait for the database while building
+  // The admin's switches come first, and are read fresh: the list is made by them, and an old one would stay in the page for half an hour.
+  const [eco, opts] = building ? [{ on: false }, { lightPage: false }] : await Promise.all([getEconomy({ fresh: true }), getOpts({ fresh: true })]);
+  const [all, ads, featured] = building ? [null, [], []] : await readAll(lang);
+  await (all?.length ? builtOnce(lang, true) : keepShort());
   // "Lighter first page" (off unless the admin switched it on): the page carries only the first shops, and the app asks for the rest
   // the moment it is idle. The shops come already in the order the app shows them, so the first screen is the same.
   const partial = Boolean(opts.lightPage && all && all.length > LIGHT_FIRST);

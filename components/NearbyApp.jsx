@@ -157,7 +157,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       });
       // Economy mode keeps a page for longer before it asks again (2 minutes normally; see lib/economyCore.js).
       // ("partial": the page carried only the first shops, so the rest are asked for right away, as soon as the phone is idle.)
-      if (partial || Date.now() - generatedAt > fresh("page")) (window.requestIdleCallback || ((f) => setTimeout(f, 400)))(load);
+      // (Either way round: a phone whose clock is slow must not take a half-hour-old page for a new one.)
+      if (partial || Math.abs(Date.now() - generatedAt) > fresh("page")) (window.requestIdleCallback || ((f) => setTimeout(f, 400)))(load);
     }
     try {
       setWithin(localStorage.getItem(WITHIN_KEY) === "1");
@@ -382,9 +383,11 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const grouped = sort === "rec" && !filtering;
   // Shops that paid to be shown first (a "Featured shop" boost) come before everything else, with a "Sponsored" tag, unless the customer is searching or filtering.
   // Each one comes with its own shop card, so it is shown whether or not the shop is in the list the customer has (a shop 4 km away is not in
-  // the 5-minute-walk list; a whole-city one may be anywhere). When more qualify than fit, they take turns (the turn is fixed for the visit).
-  const turnAt = useRef(generatedAt || Date.now());
-  const picks = useMemo(() => (!filtering ? featuredFor(featured, { today: istToday(), loc, now: turnAt.current }) : []), [featured, loc, filtering]);
+  // the 5-minute-walk list; a whole-city one may be anywhere). When more qualify than fit, they take turns: the first draw uses the page's own time
+  // (the same as the server's), then this phone's, fixed for the visit, because one saved page is shown to everyone for up to half an hour.
+  const [turnAt, setTurnAt] = useState(() => generatedAt || Date.now());
+  useEffect(() => setTurnAt(Date.now()), []);
+  const picks = useMemo(() => (!filtering ? featuredFor(featured, { today: istToday(new Date(turnAt)), loc, now: turnAt }) : []), [featured, loc, filtering, turnAt]);
   const featuredIds = useMemo(() => new Map(picks.map((f) => [f.slug, f.id])), [picks]);
   const sponsored = useMemo(
     () => picks.map((f) => (f.shop ? { ...f.shop, distanceKm: loc ? Math.round(distanceKm(loc, f.shop) * 100) / 100 : null } : result?.find((s) => s.slug === f.slug))).filter(Boolean),

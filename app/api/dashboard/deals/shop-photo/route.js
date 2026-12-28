@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { connectDB } from "@/lib/db";
-import { clearNearbyCache } from "@/lib/deals";
+import { clearNearbyLists } from "@/lib/deals";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import { bad } from "@/lib/http";
 import { imageMatches } from "@/lib/imageSniff";
@@ -43,7 +43,7 @@ export async function POST(req) {
   }
   // Swap in one step and delete whatever was there at that moment, so two uploads at once can't leave a photo behind.
   const before = await Shop.findOneAndUpdate({ _id: shop._id }, { $set: { dealsPhoto: url } }, { new: false }).select("dealsPhoto").lean();
-  clearNearbyCache();
+  clearNearbyLists();
   if (before?.dealsPhoto && before.dealsPhoto !== url) await deleteImage(before.dealsPhoto).catch(() => {}); // the one it replaces
   return Response.json({ url });
 }

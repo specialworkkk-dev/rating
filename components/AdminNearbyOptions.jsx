@@ -36,7 +36,7 @@ export default function AdminNearbyOptions({ initial }) {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
       setOn(json.opts);
-      setMsg({ ok: true, text: "Saved. Vendors and customers see the change within about a minute." });
+      setMsg({ ok: true, text: "Saved. Vendors and customers see the change within a few minutes." });
     } catch (e) {
       setMsg({ ok: false, text: e.message });
     } finally {

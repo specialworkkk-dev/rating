@@ -1,5 +1,5 @@
 import { connectDB } from "@/lib/db";
-import { clearNearbyCache } from "@/lib/deals";
+import { clearNearbyLists } from "@/lib/deals";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import { bad, readJson } from "@/lib/http";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
@@ -25,7 +25,7 @@ export async function PUT(req) {
   const shop = await Shop.findOne(r.data ? { _id: user.shopId, dealsLimit: { $gt: 0 } } : { _id: user.shopId }).select("_id slug").lean();
   if (!shop) return bad("Products on discount aren’t switched on for your shop", 403);
   await Shop.updateOne({ _id: shop._id }, r.data ? { $set: { dealsLandmark: r.data } } : { $unset: { dealsLandmark: "" } });
-  clearNearbyCache();
+  clearNearbyLists();
   clearShopCache(shop.slug);
   return Response.json({ ok: true, landmark: r.data });
 }

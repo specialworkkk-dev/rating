@@ -1,5 +1,5 @@
 import { connectDB } from "@/lib/db";
-import { clearNearbyCache } from "@/lib/deals";
+import { clearNearbyLists } from "@/lib/deals";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import { cleanHours } from "@/lib/dealsHours";
 import { bad, hasKey, readJson } from "@/lib/http";
@@ -26,7 +26,7 @@ export async function PUT(req) {
   if (!r.data) await Shop.updateOne({ _id: shop._id }, { $unset: { dealsHours: "" } });
   else if (r.data.closedDay == null) await Shop.updateOne({ _id: shop._id }, { $set: { "dealsHours.open": r.data.open, "dealsHours.close": r.data.close }, $unset: { "dealsHours.closedDay": "" } });
   else await Shop.updateOne({ _id: shop._id }, { $set: { dealsHours: r.data } });
-  clearNearbyCache();
+  clearNearbyLists();
   clearShopCache(shop.slug);
   return Response.json({ ok: true, hours: r.data });
 }

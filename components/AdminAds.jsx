@@ -146,7 +146,7 @@ function Editor({ start, uploads, places, placesCapped, onSaved, onCancel }) {
       const res = await fetch(f.id ? `/api/admin/ads/${f.id}` : "/api/admin/ads", { method: f.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(toBody(f, start.paused)) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      onSaved(f.id ? "Campaign saved." : "Campaign created. It shows in the app within a minute once its first day arrives.");
+      onSaved(f.id ? "Campaign saved." : "Campaign created. It shows in the app within a few minutes once its first day arrives.");
     } catch (e2) {
       setErr(e2.message);
       setBusy(false);

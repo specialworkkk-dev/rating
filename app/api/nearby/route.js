@@ -1,5 +1,5 @@
-import { getAdsCached, getFeaturedCached } from "@/lib/ads";
-import { getAreaCached, getNearbyCached, getNearbySearch } from "@/lib/deals";
+import { getAds, getFeatured } from "@/lib/ads";
+import { getNearbyArea, getNearbyGlobal, getNearbySearch } from "@/lib/deals";
 import { AREA_SIZES, cellOf, featuredEverywhere, featuredForCell, parseCell, searchable } from "@/lib/dealsArea";
 import { DEAL_CATEGORY_IDS } from "@/lib/dealsCore";
 import { getEconomy } from "@/lib/economy";
@@ -9,7 +9,8 @@ import { bad } from "@/lib/http";
 import { memLimit } from "@/lib/memLimit";
 import { getClientIp, hashIp, ipGroup, MINUTE, tooMany } from "@/lib/rateLimit";
 
-// The built answer is reused for 5 seconds on this server (the shared cache underneath is 30 seconds); in economy mode both are longer.
+// The built answer is reused for 5 seconds on this server, and the network keeps it for everyone for 2 minutes (listCacheSeconds); in economy
+// mode they are longer.
 const jsonText = (text, headers) => new Response(text, { headers: { "Content-Type": "application/json", ...headers } });
 const cacheFor = (eco) => {
   const c = listCacheSeconds(eco);
@@ -43,26 +44,26 @@ export async function GET(req) {
 
   const eco = (await getEconomy()).on;
   const searching = (q && searchable(q)) || cat;
-  // Shared, cached answers are guarded in memory (no database write per app open); a search asks the database, so it is guarded tighter.
+  // Shared answers are guarded in memory (no database write per app open); a search asks the database, so it is guarded tighter.
   const rl = memLimit(`nearby${searching ? "s" : cell ? "a" : ""}:${ip}`, { limit: searching ? 40 : cell ? 60 : 90, windowMs: MINUTE });
   if (!rl.ok) return tooMany(rl.retryAfter);
 
   if (searching) {
-    const [shops, ads] = await Promise.all([getNearbySearch({ q: searchable(q) ? q : "", category: cat, cell }), getAdsCached()]);
+    const [shops, ads] = await Promise.all([getNearbySearch({ q: searchable(q) ? q : "", category: cat, cell }), getAds()]);
     return Response.json({ shops, ads, mode: "search", eco }, { headers: { "Cache-Control": `private, max-age=${eco ? 60 : 15}` } });
   }
-  if (q) return Response.json({ shops: [], ads: await getAdsCached(), mode: "search", eco }); // one letter is too short to search
+  if (q) return Response.json({ shops: [], ads: await getAds(), mode: "search", eco }); // one letter is too short to search
   if (cell) {
     const n = Number(sp.get("n"));
     const size = AREA_SIZES.includes(n) ? n : AREA_SIZES[0];
     const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}`, bodyMemoMs(eco), async () => {
-      const [shops, ads, featured] = await Promise.all([getAreaCached(cell, size), getAdsCached(), getFeaturedCached()]);
+      const [shops, ads, featured] = await Promise.all([getNearbyArea({ ...cell, n: size }), getAds(), getFeatured()]);
       return { shops, ads, featured: featuredForCell(featured, cell), mode: "area", eco }; // only the featured shops this square could be shown
     });
     return jsonText(text, cacheFor(eco));
   }
   const text = await memoBody(`g:${eco ? "e" : ""}`, bodyMemoMs(eco), async () => {
-    const [shops, ads, featured] = await Promise.all([getNearbyCached(), getAdsCached(), getFeaturedCached()]);
+    const [shops, ads, featured] = await Promise.all([getNearbyGlobal(), getAds(), getFeatured()]);
     return { shops, ads, featured: featuredEverywhere(featured), mode: "global", eco }; // before a position is shared, only the whole-city ones can show
   });
   return jsonText(text, cacheFor(eco));

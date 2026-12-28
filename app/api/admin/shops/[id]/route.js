@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { followShopRename } from "@/lib/boost";
+import { clearNearbyCache } from "@/lib/deals";
 import { bad, readJson } from "@/lib/http";
 import { can, shopPatchNeeds } from "@/lib/permissions";
 import { requireApiPerm } from "@/lib/session";
@@ -53,6 +54,7 @@ export async function PATCH(req, { params }) {
   // Customers' rating page must reflect the change right away (both links if renamed).
   clearShopCache(oldSlug, shop.slug);
   if (oldSlug !== shop.slug || oldName !== shop.name) await followShopRename(shop).catch((err) => console.error("[boost] rename sync failed:", err?.message)); // paid boosts follow the shop's new name
+  if (shop.dealsLimit > 0) clearNearbyCache(); // Nearby Deals too: a shop that was paused, renamed or whose plan changed
 
   const owner = shop.ownerId ? await User.findById(shop.ownerId).select("name email").lean() : null;
   await clearAdminShops();

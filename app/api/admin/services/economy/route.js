@@ -1,3 +1,4 @@
+import { clearNearbyCache } from "@/lib/deals";
 import { bad, readJson } from "@/lib/http";
 import { getEconomy, setEconomy } from "@/lib/economy";
 import { memLimit } from "@/lib/memLimit";
@@ -24,5 +25,6 @@ export async function PUT(req) {
   if (typeof body.manual === "boolean") patch.manual = body.manual;
   if (!Object.keys(patch).length) return bad("Nothing to change");
   await setEconomy(patch, user.email);
+  clearNearbyCache(); // the saved home page tells the phones whether it is on
   return Response.json(await getEconomy());
 }
