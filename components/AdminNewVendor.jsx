@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import VendorMessage from "@/components/VendorMessage";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { addMonthToKey } from "@/lib/dealsBillingCore";
@@ -18,11 +18,37 @@ export default function AdminNewVendor({ supportPhone = "", origin = "" }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [done, setDone] = useState(null); // { id, slug, name, password, phone, help }
+  const [geo, setGeo] = useState(null); // { finding } | { error } | { lat, lng, accuracy }
+  const asked = useRef(0); // a slow answer is dropped if the box was typed in (or the form cleared) meanwhile
 
   const set = (k) => (e) => {
     const v = e.target.value;
     setF((x) => ({ ...x, [k]: v, ...(k === "name" && !slugTouched ? { slug: slugify(v) } : {}) }));
   };
+  const forgetGeo = () => {
+    asked.current += 1;
+    setGeo(null);
+  };
+  /** Optional: stand at the cart and fill the place box with this device's position, instead of pasting a link. */
+  function useHere() {
+    if (!navigator.geolocation) return setGeo({ error: "This browser can’t share its location. Paste the Google Maps link instead." });
+    const mine = ++asked.current;
+    setGeo({ finding: true });
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (mine !== asked.current) return;
+        const lat = Math.round(coords.latitude * 1e5) / 1e5;
+        const lng = Math.round(coords.longitude * 1e5) / 1e5;
+        setF((x) => ({ ...x, place: `${lat}, ${lng}` }));
+        setGeo({ lat, lng, accuracy: Math.round(coords.accuracy) });
+      },
+      (e) => {
+        if (mine !== asked.current) return;
+        setGeo({ error: e.code === 1 ? "Location is blocked for this site. Allow it in the browser settings and press again, or paste the Google Maps link." : "Couldn’t find your location. Switch on GPS and press again, or paste the Google Maps link." });
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 } // always a fresh reading: the last one may be the previous cart
+    );
+  }
   const link = (slug) => `${origin || (typeof window === "undefined" ? "" : window.location.origin)}/deals/${slug}`;
 
   async function submit(e) {
@@ -53,7 +79,7 @@ export default function AdminNewVendor({ supportPhone = "", origin = "" }) {
           <VendorMessage shopName={done.name} link={link(done.slug)} password={done.password} help={done.help} phone={done.phone} />
           <div className="flex flex-wrap gap-2">
             <Link href={`/app/admin/shops/${done.id}?tab=lari`} className={btnPrimary}>Open this vendor</Link>
-            <button type="button" className={btnSecondary} onClick={() => { setDone(null); setF(blank()); setSlugTouched(false); }}>Add another vendor</button>
+            <button type="button" className={btnSecondary} onClick={() => { setDone(null); setF(blank()); setSlugTouched(false); forgetGeo(); }}>Add another vendor</button>
           </div>
         </section>
       </div>
@@ -80,10 +106,23 @@ export default function AdminNewVendor({ supportPhone = "", origin = "" }) {
           <span className="mt-1 block break-all text-xs font-normal text-muted">{link(f.slug || "…")}</span>
         </label>
       </div>
-      <label className="block text-sm font-medium">Where the cart or shop stands: a Google Maps link, or “lat, lng”
-        <input className={`${inputClass} mt-1`} value={f.place} onChange={set("place")} maxLength={600} placeholder="https://www.google.com/maps/…@23.03,72.52,17z   or   23.0300, 72.5200" required data-testid="nv-place" />
-        <span className="mt-1 block text-xs font-normal text-muted">Use the long Google Maps link (not the short maps.app.goo.gl one). Many shops in one building? Add them all, then use “Same building” to give them one pin.</span>
-      </label>
+      <div className="space-y-2">
+        <label className="block text-sm font-medium">Where the cart or shop stands: a Google Maps link, or “lat, lng”
+          <input className={`${inputClass} mt-1`} value={f.place} onChange={(e) => { forgetGeo(); set("place")(e); }} maxLength={600} placeholder="https://www.google.com/maps/…@23.03,72.52,17z   or   23.0300, 72.5200" required data-testid="nv-place" />
+          <span className="mt-1 block text-xs font-normal text-muted">Use the long Google Maps link (not the short maps.app.goo.gl one). Many shops in one building? Add them all, then use “Same building” to give them one pin.</span>
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={`${btnSecondary} !py-2 !text-sm`} onClick={useHere} disabled={geo?.finding} data-testid="nv-here">{geo?.finding ? "Finding your location…" : "📍 Use my current location"}</button>
+          <span className="text-xs text-muted">Optional. Press it only when you are standing at the cart or shop.</span>
+        </div>
+        {geo?.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800" data-testid="nv-geo-error">{geo.error}</p>}
+        {geo?.lat != null && (
+          <p role="status" className={`rounded-lg px-3 py-2 text-xs ${geo.accuracy > 100 ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`} data-testid="nv-geo-ok">
+            Location filled in, accurate to about {geo.accuracy} m.{geo.accuracy > 100 ? " That is rough: press again in the open, or paste the Google Maps link." : ""}{" "}
+            <a href={`https://www.google.com/maps?q=${geo.lat},${geo.lng}`} target="_blank" rel="noreferrer" className="font-semibold underline">Check on map</a>
+          </p>
+        )}
+      </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="block text-sm font-medium">Products allowed
           <input className={`${inputClass} mt-1`} inputMode="numeric" value={f.limit} onChange={set("limit")} data-testid="nv-limit" />
