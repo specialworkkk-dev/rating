@@ -75,7 +75,7 @@ const chip = (on) => `nb-pill shrink-0 min-h-10 px-4 py-2 ring-1 transition acti
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
  * filters and saved products all happen here, on the phone, so a customer's position and favourites never leave it.
  */
-export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false }) {
+export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false, partial = false }) {
   const { t, lang } = useNb();
   // The list that came with the page, judged at the moment the page was built (not "now"), so the phone draws exactly what the server drew.
   // A page that is older than 2 minutes (15 in economy mode) then asks for a fresh list (below), which drops any offer that has ended since.
@@ -107,6 +107,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const loadedAt = useRef(generatedAt);
   const late = useRef(!seed); // no list came with the page: the numbers appear after it opens, so they count up from zero
   const reqId = useRef(0); // only the newest request may fill the screen, so a slow older one can't overwrite it
+  const gotAll = useRef(!partial); // a page that carried only the first shops has not got the rest yet: if asking for it fails, say so and offer "Try again"
 
   async function load() {
     const mine = ++reqId.current;
@@ -120,6 +121,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       if (typeof json.eco === "boolean") setEco(json.eco);
       if (mine !== reqId.current) return;
       setShops(json.shops);
+      gotAll.current = true;
       if (Array.isArray(json.ads)) setAds(json.ads);
       if (Array.isArray(json.featured) && !areaRef.current.ck) setFeatured(json.featured); // once the customer's square is known, its own answer (which has the nearby ones too) decides
       loadedAt.current = Date.now();
@@ -144,7 +146,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     if (!seed) load();
     else {
       try {
-        const text = packSnapshot(seed);
+        const text = partial ? null : packSnapshot(seed); // a page that carries only the first shops is not what the phone should keep for next time
         if (text) localStorage.setItem(SNAPSHOT_KEY, text);
       } catch {}
       // Drop any offer that ended since the page was built (only after drawing, so the first draw matches the server's).
@@ -153,7 +155,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         return l && cur && l.length === cur.length && l.every((x, i) => x === cur[i]) ? cur : l;
       });
       // Economy mode keeps a page for longer before it asks again (2 minutes normally; see lib/economyCore.js).
-      if (Date.now() - generatedAt > fresh("page")) (window.requestIdleCallback || ((f) => setTimeout(f, 400)))(load);
+      // ("partial": the page carried only the first shops, so the rest are asked for right away, as soon as the phone is idle.)
+      if (partial || Date.now() - generatedAt > fresh("page")) (window.requestIdleCallback || ((f) => setTimeout(f, 400)))(load);
     }
     try {
       setWithin(localStorage.getItem(WITHIN_KEY) === "1");
@@ -376,7 +379,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
           <div className="space-y-3.5 lg:space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-extrabold tracking-[0.14em] text-amber-300 uppercase ring-1 ring-white/15">
+                <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-extrabold tracking-[0.14em] text-amber-300 uppercase ring-1 ring-white/15">
                   <span className="size-1.5 rounded-full bg-amber-300" aria-hidden="true" /> {t.fresh}
                 </p>
                 <h1 className="mt-3 text-[1.75rem] leading-[1.1] font-black tracking-tight lg:text-6xl lg:leading-[1.05]">
@@ -471,7 +474,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
 
       {tab === "home" && !filtering && <NearbyAlerts loc={loc} />}
 
-      {failed && source === null && (
+      {failed && (source === null || !gotAll.current) && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
           <span>{t.loadFail}</span>
           <button type="button" onClick={load} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white">{t.tryAgain}</button>
@@ -523,7 +526,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
                     <span className={`grid size-[4.4rem] place-items-center rounded-2xl bg-gradient-to-b text-[2rem] shadow-sm ring-2 transition group-hover:-translate-y-0.5 group-hover:shadow-md lg:size-24 lg:text-5xl ${c.id ? CAT_TINT[c.id] || "from-stone-100 to-white" : "from-stone-100 to-white"} ${category === c.id ? "scale-105 ring-emerald-600" : "ring-transparent"}`} aria-hidden="true">
                       <span className="drop-shadow-md">{c.emoji}</span>
                     </span>
-                    <span className={`text-center text-[11px] leading-tight font-bold ${category === c.id ? "text-emerald-800" : "text-stone-700"}`}>{c.label}</span>
+                    <span className={`text-center text-xs leading-tight font-bold ${category === c.id ? "text-emerald-800" : "text-stone-700"}`}>{c.label}</span>
                   </button>
                 ))}
               </div>
@@ -601,7 +604,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
 
       {/* Bottom bar, like a shopping app */}
       <nav aria-label={t.menuAria} className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white shadow-[0_-6px_20px_rgba(0,0,0,0.06)] lg:inset-x-auto lg:bottom-5 lg:left-1/2 lg:w-[30rem] lg:-translate-x-1/2 lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-2xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="mx-auto grid max-w-xl grid-cols-4 text-[11px] font-bold text-stone-500">
+        <div className="mx-auto grid max-w-xl grid-cols-4 text-xs font-bold text-stone-500">
           {[
             { k: "home", label: t.navHome, on: tab === "home", act: () => go("home") },
             { k: "search", label: t.navSearch, on: false, act: () => { setTab("home"); window.scrollTo({ top: 0, behavior: scrollBehavior() }); setTimeout(() => searchRef.current?.focus(), 250); } },
@@ -612,7 +615,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
               <NavIcon name={b.k} />
               {b.label}
               {b.on && <span className="absolute top-0 h-[3px] w-9 rounded-full bg-emerald-600" />}
-              {b.badge > 0 && <span key={b.badge} className="nb-bump absolute top-1 right-[28%] grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white">{b.badge}</span>}
+              {b.badge > 0 && <span key={b.badge} className="nb-bump absolute top-1 right-[28%] grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-xs font-extrabold text-white">{b.badge}</span>}
             </button>
           ))}
         </div>

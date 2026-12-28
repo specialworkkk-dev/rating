@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanPhone } from "../lib/phone.js";
+import { cleanPhone, cleanPhoneNative } from "../lib/phone.js";
 import { parseShopInput } from "../lib/shopInput.js";
 
 test("a date typed in the admin's date box means the end of that day in India", () => {
@@ -23,4 +23,11 @@ test("Indian mobile numbers typed the usual different ways all become +91 xxxxx 
   assert.equal(cleanPhone("079 26589412").value, "07926589412"); // a landline with its city code stays as typed
   assert.equal(cleanPhone("+1 415 555 2671").value, "+14155552671");
   assert.ok(cleanPhone("12345").error);
+});
+
+test("on the products-only screens a mobile number typed with Hindi or Gujarati digits is read like any other, while the rating forms keep the strict cleaner", () => {
+  assert.equal(cleanPhoneNative("९८७६५ ४३२१०").value, "+91 98765 43210");
+  assert.equal(cleanPhoneNative("૯૮૭૬૫ ૪૩૨૧૦").value, "+91 98765 43210");
+  assert.equal(cleanPhoneNative("+૯૧ ૯૮૭૬૫૪૩૨૧૦").value, "+91 98765 43210");
+  assert.ok(cleanPhone("૯૮૭૬૫ ૪૩૨૧૦").error); // the plain cleaner (feedback, offers) is exactly as before
 });

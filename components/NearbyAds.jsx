@@ -132,7 +132,7 @@ export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
               ) : (
                 <a href={a.href} {...(a.newTab ? { target: "_blank" } : {})} rel="noopener noreferrer sponsored" {...common}>{inner}</a>
               )}
-              <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-[10px] leading-none font-extrabold tracking-wide text-white uppercase backdrop-blur-sm">{t.adTag}</span>
+              <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs leading-none font-extrabold tracking-wide text-white uppercase backdrop-blur-sm">{t.adTag}</span>
             </div>
           );
         })}

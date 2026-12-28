@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
-import { cleanPhone } from "@/lib/phone";
+import { cleanPhoneNative } from "@/lib/phone";
 import { requireApiPerm } from "@/lib/session";
 import DealsAccess from "@/models/DealsAccess";
 
@@ -14,7 +14,9 @@ export async function PUT(req, { params }) {
   if (error) return error;
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return bad("Invalid shop id");
-  const r = cleanPhone((await readJson(req)).phone);
+  const { phone } = await readJson(req);
+  if (typeof phone !== "string") return bad("Enter a phone number (leave it empty to remove it)");
+  const r = cleanPhoneNative(phone);
   if (r.error) return bad(r.error);
   await connectDB();
   const res = await DealsAccess.updateOne({ _id: id }, r.value ? { $set: { helpPhone: r.value } } : { $unset: { helpPhone: "" } });

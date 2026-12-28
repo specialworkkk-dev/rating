@@ -46,3 +46,21 @@ test("parseMapsPoint reads the place out of what an admin pastes", () => {
   assert.equal(parseMapsPoint("hello"), null);
   assert.equal(parseMapsPoint(null), null);
 });
+
+test("Hindi and Gujarati digits are read as the numbers they are", () => {
+  assert.deepEqual(workOutPrices({ oldPrice: "१०००", newPrice: "७००" }), { oldPrice: 1000, newPrice: 700, percent: 30 });
+  assert.deepEqual(workOutPrices({ oldPrice: "૧૦૦૦", newPrice: "૭૫૦" }), { oldPrice: 1000, newPrice: 750, percent: 25 });
+  assert.equal(workOutPrices({ oldPrice: "૪૯૯", percent: "૨૦" }).newPrice, 399.2);
+  assert.equal(workOutPrices({ oldPrice: "५००", percent: "२०%" }).newPrice, 400);
+});
+
+test("a comma is a thousands mark only where thousands marks go; otherwise it is a decimal comma", () => {
+  assert.equal(workOutPrices({ oldPrice: "1,299", newPrice: "999" }).oldPrice, 1299);
+  assert.equal(workOutPrices({ oldPrice: "12,50,000", newPrice: "1000" }).oldPrice, 1250000); // India's grouping
+  assert.equal(workOutPrices({ oldPrice: "1,234,567", newPrice: "1000" }).oldPrice, 1234567);
+  assert.equal(workOutPrices({ oldPrice: "1,23,456", newPrice: "100" }).oldPrice, 123456);
+  assert.equal(workOutPrices({ oldPrice: "499,50", newPrice: "300" }).oldPrice, 499.5); // was read as 49,950
+  assert.equal(workOutPrices({ oldPrice: "10,5", newPrice: "5" }).oldPrice, 10.5);
+  assert.equal(workOutPrices({ oldPrice: "1,2,3", newPrice: "5" }).code, "num");
+  assert.equal(workOutPrices({ oldPrice: "49,9500", newPrice: "5" }).code, "num");
+});

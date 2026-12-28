@@ -25,6 +25,15 @@ const AppSettingSchema = new mongoose.Schema(
     origin: String,
     coinChangedAt: Date,
     coinChangedBy: String,
+    // _id "nearbyopts": the optional new parts of the lari wala screen and the customer app (all off until the admin switches them on).
+    optLariFirst: Boolean,
+    optLariKeepAll: Boolean,
+    optLariCat: Boolean,
+    optLariLoc: Boolean,
+    optNewChips: Boolean,
+    optLightPage: Boolean,
+    optChangedAt: Date,
+    optChangedBy: String,
     // _id "support": the phone shops call or WhatsApp to renew (Admin → Shops). Shown in the "plan ends soon" pop-up.
     supportPhone: String,
     supportChangedAt: Date,

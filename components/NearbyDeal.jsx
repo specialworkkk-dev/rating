@@ -109,7 +109,7 @@ export function OffBadge({ percent, className = "" }) {
   const { t } = useNb();
   if (percent == null) return null;
   return (
-    <span className={`nb-badge-in absolute top-0 left-2 z-10 rounded-b-lg bg-blue-600 px-2 pt-1.5 pb-1 text-center text-[10px] leading-[1.05] font-black tracking-wide text-white uppercase shadow [clip-path:polygon(0_0,100%_0,100%_100%,50%_86%,0_100%)] ${className}`}>
+    <span className={`nb-badge-in absolute top-0 left-2 z-10 rounded-b-lg bg-blue-600 px-2 pt-1.5 pb-1 text-center text-xs leading-[1.05] font-black tracking-wide text-white uppercase shadow [clip-path:polygon(0_0,100%_0,100%_100%,50%_86%,0_100%)] ${className}`}>
       <span className="block text-sm">{percent}%</span>{t.off}
     </span>
   );
@@ -139,7 +139,7 @@ export function Photo({ d, className = "", fill = false, pad = "p-2", eager = fa
 export function TimeChip({ d, className = "" }) {
   const { t } = useNb();
   const e = endsIn(d.endsAt);
-  return <span suppressHydrationWarning className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide uppercase ${TONE[e.tone]} ${className}`}>{e.tone === "red" ? "⏰ " : ""}{endsLabel(t, e.days)}</span>;
+  return <span suppressHydrationWarning className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-extrabold tracking-wide uppercase ${TONE[e.tone]} ${className}`}>{e.tone === "red" ? "⏰ " : ""}{endsLabel(t, e.days)}</span>;
 }
 
 export function Price({ d, big = false }) {
@@ -168,7 +168,7 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
         <div className="nb-photo relative ring-1 ring-stone-100">
           <OffBadge percent={d.percent} />
           <Photo d={d} eager={eager} first={eager && i === 0} fill zoom pad="p-1" className="nb-photo aspect-[4/5]" />
-          {isNew(d.addedAt) && <span suppressHydrationWarning className="absolute right-1.5 bottom-1.5 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-black text-white">{t.newBadge}</span>}
+          {isNew(d.addedAt) && <span suppressHydrationWarning className="absolute right-1.5 bottom-1.5 rounded-md bg-emerald-700 px-1.5 py-0.5 text-xs font-black text-white">{t.newBadge}</span>}
         </div>
         <div className="mt-1.5">
           <TimeChip d={d} />

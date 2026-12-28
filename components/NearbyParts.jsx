@@ -67,10 +67,10 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
           <NearbyHours hours={s.hours} className="mt-0.5" />
           {s.going > 0 && <p className="mt-0.5 text-xs font-bold text-emerald-800" data-testid="going-today">{fillNb(t.goingToday, { n: s.going })}</p>}
           <p className="mt-1 flex flex-wrap gap-1.5">
-            {sponsor && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-900 uppercase ring-1 ring-amber-300" data-testid="sponsored-tag">{t.sponsored}</span>}
-            {s.popular && <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-orange-700 uppercase ring-1 ring-orange-200" data-testid="popular-today">{t.popularToday}</span>}
-            {essential && <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-emerald-800 uppercase ring-1 ring-emerald-200">{t.dailyEss}</span>}
-            {s.bestPercent != null && <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-blue-700 uppercase ring-1 ring-blue-200">{fillNb(t.upTo, { n: s.bestPercent })}</span>}
+            {sponsor && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-amber-900 uppercase ring-1 ring-amber-300" data-testid="sponsored-tag">{t.sponsored}</span>}
+            {s.popular && <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-orange-700 uppercase ring-1 ring-orange-200" data-testid="popular-today">{t.popularToday}</span>}
+            {essential && <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-emerald-800 uppercase ring-1 ring-emerald-200">{t.dailyEss}</span>}
+            {s.bestPercent != null && <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-blue-700 uppercase ring-1 ring-blue-200">{fillNb(t.upTo, { n: s.bestPercent })}</span>}
           </p>
         </div>
         <span className="shrink-0 text-2xl text-stone-300" aria-hidden="true">›</span>
@@ -115,7 +115,7 @@ export function TodaysPick({ pick }) {
   const has = Number.isFinite(s.lat) && Number.isFinite(s.lng);
   return (
     <section aria-label={t.pickTitle} className="nb-card nb-rise overflow-hidden p-3.5 ring-2 ring-emerald-200" data-testid="todays-pick">
-      <p className="text-[11px] font-extrabold tracking-widest text-emerald-800 uppercase">⭐ {t.pickTitle}</p>
+      <p className="text-xs font-extrabold tracking-widest text-emerald-800 uppercase">⭐ {t.pickTitle}</p>
       <div className="mt-2 flex gap-3">
         <button type="button" onClick={() => openProduct({ ...d, shop: s }, s)} className="relative w-28 shrink-0 active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
           <OffBadge percent={d.percent} />
@@ -158,7 +158,7 @@ export function HeadingBack({ entries, shops }) {
         return (
           <div key={e.shop.slug} className="nb-card nb-rise p-3.5 ring-2 ring-sky-200" data-testid="heading-entry">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[11px] font-extrabold tracking-widest text-sky-800 uppercase">🧭 {t.recentTitle}</p>
+              <p className="text-xs font-extrabold tracking-widest text-sky-800 uppercase">🧭 {t.recentTitle}</p>
               <button type="button" onClick={() => forgetHeading(e.shop.slug)} aria-label={`${t.recentForget}: ${s.name}`} className="nb-hit -mt-1 -mr-1 grid size-8 place-items-center rounded-full text-stone-500 active:scale-90">✕</button>
             </div>
             <p className="mt-1 truncate text-base font-extrabold">{s.name}{s.area ? <span className="font-medium text-stone-600"> · {s.area}</span> : null}</p>

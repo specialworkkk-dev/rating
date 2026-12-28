@@ -25,8 +25,8 @@ export default function NearbyShell({ lang, children }) {
           <Link prefetch={false} href="/nearby" data-nav="back" className="flex min-w-0 items-center gap-2.5 text-lg font-black tracking-tight">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-lg shadow-md ring-1 ring-amber-200/60" aria-hidden="true">🏷️</span>
             <span className="min-w-0 leading-none">
-              Nearby Deals
-              <span className="mt-0.5 block truncate text-[10px] font-semibold tracking-[0.16em] text-amber-300 uppercase">{t.tagline}</span>
+              <span className="block truncate">Nearby Deals</span>
+              <span className="mt-0.5 block truncate text-xs font-semibold tracking-[0.16em] text-amber-300 uppercase">{t.tagline}</span>
             </span>
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">

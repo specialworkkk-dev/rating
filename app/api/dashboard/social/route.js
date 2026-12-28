@@ -1,4 +1,4 @@
-import { bad, readJson } from "@/lib/http";
+import { bad, hasKey, readJson } from "@/lib/http";
 import { cleanSocialUrl } from "@/lib/socialLinks";
 import { requireApiRole } from "@/lib/session";
 import { clearShopCache } from "@/lib/shopCache";
@@ -8,7 +8,9 @@ import Shop from "@/models/Shop";
 export async function PATCH(req) {
   const { user, error } = await requireApiRole("owner");
   if (error) return error;
-  const { instagram, facebook } = await readJson(req);
+  const body = await readJson(req);
+  if (!hasKey(body, "instagram", "facebook")) return bad("Nothing to change");
+  const { instagram, facebook } = body;
   const ig = cleanSocialUrl(instagram, "instagram");
   if (ig.error) return bad(`Instagram: ${ig.error}`);
   const fb = cleanSocialUrl(facebook, "facebook");

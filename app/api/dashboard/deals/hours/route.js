@@ -2,7 +2,7 @@ import { connectDB } from "@/lib/db";
 import { clearNearbyCache } from "@/lib/deals";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import { cleanHours } from "@/lib/dealsHours";
-import { bad, readJson } from "@/lib/http";
+import { bad, hasKey, readJson } from "@/lib/http";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { clearShopCache } from "@/lib/shopCache";
 import Shop from "@/models/Shop";
@@ -16,7 +16,9 @@ export async function PUT(req) {
   if (error) return error;
   const rl = await rateLimit(`dealhours:${user.shopId}`, { limit: 30, windowMs: HOUR });
   if (!rl.ok) return tooMany(rl.retryAfter);
-  const r = cleanHours(await readJson(req));
+  const body = await readJson(req);
+  if (!hasKey(body, "open", "close", "closedDay")) return bad("Nothing to change"); // clearing the hours sends empty times, never nothing
+  const r = cleanHours(body);
   if (r.error) return bad(r.error);
   await connectDB();
   const shop = await Shop.findOne({ _id: user.shopId, dealsLimit: { $gt: 0 } }).select("_id slug").lean();

@@ -9,6 +9,7 @@ export async function PATCH(req) {
   const { user, error } = await requireApiRole("owner");
   if (error) return error;
   const { phone } = await readJson(req);
+  if (typeof phone !== "string") return bad("Enter a phone number (leave it empty to remove it)");
   const r = cleanPhone(phone);
   if (r.error) return bad(r.error);
   const shop = await Shop.findByIdAndUpdate(user.shopId, { $set: { publicPhone: r.value } }, { new: true }).select("slug publicPhone").lean();

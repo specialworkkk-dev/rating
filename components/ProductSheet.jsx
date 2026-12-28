@@ -257,14 +257,14 @@ export default function ProductSheet() {
 
         <div className="px-4 pt-2">
           <Stage d={d} />
-          <p className="mt-2 text-center text-[11px] font-semibold tracking-wide text-stone-500 uppercase">{t.slideHint}</p>
+          <p className="mt-2 text-center text-xs font-semibold tracking-wide text-stone-500 uppercase">{t.slideHint}</p>
         </div>
 
         <div className="space-y-3 px-4 pt-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <TimeChip d={d} />
-              {cat && <span className="rounded-md bg-stone-200/70 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-stone-600 uppercase">{cat[lang] || cat.en}</span>}
+              {cat && <span className="rounded-md bg-stone-200/70 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-stone-600 uppercase">{cat[lang] || cat.en}</span>}
             </div>
             <h2 className="mt-1.5 text-xl leading-snug font-extrabold">{d.name}</h2>
             <div className="mt-1">

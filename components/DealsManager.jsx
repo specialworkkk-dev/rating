@@ -4,9 +4,11 @@ import { useState } from "react";
 import OwnerProductCard from "@/components/OwnerProductCard";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
-import { DEAL_CATEGORIES, istToday, workOutPrices } from "@/lib/dealsCore";
+import { suggestCategory } from "@/lib/categoryHint";
+import { categoryById, DEAL_CATEGORIES, DEAL_CATEGORY_IDS, istToday, workOutPrices } from "@/lib/dealsCore";
 import { fmtWeekday } from "@/lib/dealsHours";
 import { withPhotoImage } from "@/lib/readPhoto";
+import { whatsappDigits, whatsappLink } from "@/lib/vendorMessage";
 
 class PhotoReadError extends Error {}
 
@@ -120,7 +122,7 @@ function NumbersCard({ n, w }) {
   );
 }
 
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, slots = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, slots = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null, lari = null, categories = DEAL_CATEGORIES, defaultCategory = "", supportPhone = "", shopName = "", newChips = false }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -147,6 +149,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [locMsg, setLocMsg] = useState(null);
   const [locating, setLocating] = useState(false);
   const [rough, setRough] = useState(false); // the phone could only place the shop roughly
+  const [locDenied, setLocDenied] = useState(false); // the phone said no to the location (lari wala: step-by-step help and "ask us to set it" appear)
   const [savingLoc, setSavingLoc] = useState(false);
   const [phone, setPhone] = useState(initialPhone || ""); // the shop's phone number for the "Call" button (optional; only in the password-link app: initialPhone is null elsewhere)
   const [savedPhone, setSavedPhone] = useState(initialPhone || "");
@@ -168,7 +171,9 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [entMsg, setEntMsg] = useState(null);
   const needFront = canUploadPhoto && !front; // products need the shop photo first, so customers can recognise the shop
 
-  const blank = { name: "", oldPrice: "", newPrice: "", percent: "", endsOn: defaultEnds, category: "" };
+  // Lari wala only, and only while the admin has it on: the category most of this shop's products have is already chosen (still one tap to change).
+  const startCategory = lari?.cat && DEAL_CATEGORY_IDS.includes(defaultCategory) ? defaultCategory : "";
+  const blank = { name: "", oldPrice: "", newPrice: "", percent: "", endsOn: defaultEnds, category: startCategory };
   const catName = (c) => c[lang] || c.en;
   const [f, setF] = useState(blank);
   const [photo, setPhoto] = useState(null); // { url, preview }
@@ -191,6 +196,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const full = used >= limit;
   // The same sums the server does when saving, shown while the owner types, so nobody has to work out a percentage.
   const typedPrice = ["oldPrice", "newPrice", "percent"].some((k) => String(f[k]).trim() !== "");
+  const suggested = lari?.cat ? suggestCategory(f.name, newChips) : ""; // lari wala only: a guess from the name, offered as one tap
   const calc = typedPrice ? workOutPrices(f) : null;
   const calcOk = calc && !calc.error ? calc : null;
   const calcBad = calc?.error && calc.code !== "none" ? w[`dlE_${calc.code}`] : null;
@@ -204,12 +210,14 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       (p) => {
         setLocDraft((d) => ({ ...d, lat: Math.round(p.coords.latitude * 1e5) / 1e5, lng: Math.round(p.coords.longitude * 1e5) / 1e5 }));
         setLocating(false);
+        setLocDenied(false);
         setRough(p.coords.accuracy > 300);
         // A phone indoors, or a computer, can be a kilometre off: say so, so the shop isn't put in the wrong street.
         setLocMsg(p.coords.accuracy > 300 ? { type: "error", text: fill(w.dlRough, { m: Math.round(p.coords.accuracy / 50) * 50 }) } : { type: "ok", text: w.dlGot });
       },
       (err) => {
         setLocating(false);
+        setLocDenied(err.code === 1);
         setLocMsg({ type: "error", text: err.code === 1 ? w.dlBlocked : w.dlFail });
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -408,6 +416,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       setF(blank);
       setPhoto(null);
       setMsg({ type: "ok", text: w.dlAdded });
+      window.dispatchEvent(new Event("dl-product-saved")); // the password-link page may now ask to put the app on the phone
     } catch (err) {
       setMsg({ type: "error", text: failText(err) });
     } finally {
@@ -453,33 +462,32 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       return failText(err);
     }
   }
-  const upProps = (d) => ({ lang, minEnds, maxEnds, price, onSave: (body) => updateDeal(d, body) });
+  const upProps = (d) => ({ lang, minEnds, maxEnds, price, categories, onSave: (body) => updateDeal(d, body) });
+
+  // Lari wala, when the admin has it on: every product that ends today carries on tomorrow with the same prices, in one tap.
+  const tomorrowKey = istToday(new Date(new Date(`${minEnds}T00:00:00Z`).getTime() + 86400e3));
+  const keepable = lari?.keepAll && tomorrowKey <= maxEnds ? deals.filter((d) => istToday(new Date(d.endsAt)) <= minEnds) : [];
+  const [keeping, setKeeping] = useState(false);
+  async function keepAll() {
+    setKeeping(true);
+    setUpMsg(null);
+    let done = 0;
+    for (const d of keepable) {
+      const out = await updateDeal(d, { oldPrice: d.oldPrice ?? "", newPrice: d.newPrice ?? "", percent: d.oldPrice == null ? d.percent ?? "" : "", endsOn: tomorrowKey });
+      if (out) break; // stop at the first problem (no internet, a limit): the rest can be done one by one
+      done++;
+    }
+    setKeeping(false);
+    setUpMsg(done === keepable.length ? { type: "ok", text: fill(w.dlKeepAllDone, { n: done }) } : { type: "error", text: fill(w.dlKeepAllPart, { n: done, m: keepable.length }) });
+  }
 
   const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
 
-  return (
-    <div className="space-y-5">
-      {numbers && <NumbersCard n={numbers} w={w} />}
-      {fee && (
-        <section className={`space-y-1 rounded-2xl p-4 ring-1 ${FEE_TONE[fee.state] || FEE_TONE.ok}`} data-testid="fee-card" aria-label={w.dlFeeTitle}>
-          <p className="text-xs font-semibold tracking-wide uppercase opacity-80">{w.dlFeeTitle}</p>
-          <p className="text-3xl font-extrabold tabular-nums">
-            {fmtRs(Math.round(fee.amount * 100))} <span className="text-base font-semibold opacity-80">{w.dlFeePer}</span>
-          </p>
-          {fee.due && (
-            <p className="text-sm font-medium" data-testid="fee-due">
-              {fill(w.dlFeeDue, { d: dueFmt.format(new Date(`${fee.due}T00:00:00Z`)) })}
-              {fee.state === "today" && <> · <b>{w.dlFeeToday}</b></>}
-              {fee.state === "soon" && <> · <b>{fill(w.dlFeeSoon, { n: fee.days })}</b></>}
-            </p>
-          )}
-          {fee.state === "late" && (
-            <p role="alert" className="text-sm font-bold" data-testid="fee-late">
-              {fill(w.dlFeeLate, { n: -fee.days })}
-            </p>
-          )}
-        </section>
-      )}
+  // Lari wala, when the admin has it on: the products come first and the one-time setup cards fold below. The cards that block adding a
+  // product (the shop photo, the location) stay on top until they are done, so a new vendor still does them first.
+  const productsFirst = Boolean(lari?.first) && Boolean(loc) && !needFront;
+  const setupBlocks = (
+    <>
       {canUploadPhoto && (
         <section className={`${card} space-y-3 ${front ? "" : "ring-2 ring-red-300"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -577,6 +585,25 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           </form>
         )}
         <Msg m={locMsg} />
+        {lari?.loc && locDenied && (
+          <div className="space-y-2 rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-950 ring-1 ring-sky-200" data-testid="loc-help">
+            <p className="font-bold">{w.dlLocHelpTitle}</p>
+            <p>{w.dlLocHelp1}</p>
+            <p>{w.dlLocHelp2}</p>
+            <p>{w.dlLocHelp3}</p>
+            {whatsappDigits(supportPhone) && (
+              <a
+                href={whatsappLink(supportPhone, fill(w.dlLocAskMsg, { name: shopName, link: typeof location === "undefined" ? "" : `${location.origin}/deals/${slug}` }))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block rounded-xl bg-emerald-700 py-2.5 text-center font-bold text-white"
+                data-testid="loc-ask"
+              >
+                {w.dlLocAsk}
+              </a>
+            )}
+          </div>
+        )}
       </section>
 
       {initialPhone !== null && (
@@ -623,6 +650,10 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         <Msg m={hoursMsg} />
       </section>
 
+    </>
+  );
+  const addBlock = (
+    <>
       <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">{w.dlAdd}</h2>
@@ -699,7 +730,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             <div>
               <p className="text-sm font-medium">{w.dlCategory}</p>
               <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label={w.dlCategory}>
-                {DEAL_CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <button key={c.id} type="button" aria-pressed={f.category === c.id} onClick={() => setF((v) => ({ ...v, category: v.category === c.id ? "" : c.id }))} className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${f.category === c.id ? "bg-ink text-white ring-ink" : "bg-white text-stone-700 ring-stone-300"}`}>
                     {c.emoji} {catName(c)}
                   </button>
@@ -708,6 +739,11 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
               <p className={`mt-1.5 text-xs ${f.category === "vegetables" || f.category === "food" ? "font-medium text-emerald-800" : "text-muted"}`} data-testid="cat-hint">
                 {f.category === "vegetables" || f.category === "food" ? w.dlCatOn : w.dlCatHint}
               </p>
+              {lari?.cat && suggested && suggested !== f.category && (
+                <button type="button" onClick={() => setF((v) => ({ ...v, category: suggested }))} className="mt-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-300" data-testid="cat-suggest">
+                  {categoryById(suggested)?.emoji} {fill(w.dlCatSuggest, { c: catName(categoryById(suggested)) })}
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-3 gap-2">
               <label className="block text-sm font-medium">
@@ -755,6 +791,10 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         <Msg m={msg} />
       </section>
 
+    </>
+  );
+  const listBlock = (
+    <>
       <section className="space-y-3">
         <h2 className="text-lg font-bold">{w.dlYours}</h2>
         {(price > 0 || bill.paise > 0) && (
@@ -770,6 +810,11 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           </div>
         )}
         <Msg m={upMsg} />
+        {keepable.length >= 2 && (
+          <button type="button" onClick={keepAll} disabled={keeping} className="w-full rounded-2xl bg-ink px-4 py-3 text-base font-bold text-white disabled:opacity-60" data-testid="keep-all">
+            {keeping ? w.dlKeepAllBusy : fill(w.dlKeepAll, { n: keepable.length })}
+          </button>
+        )}
         {deals.length === 0 ? (
           <p className="rounded-2xl bg-stone-100 px-4 py-6 text-center text-sm text-muted">{w.dlNone}</p>
         ) : (
@@ -791,6 +836,57 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           </div>
         )}
       </section>
+    </>
+  );
+  const mainBlocks = (
+    <>
+      {addBlock}
+      {listBlock}
+    </>
+  );
+  // A vendor who already has products opens the page to change a price or keep them for tomorrow, not to add: the products come
+  // first and the "Add a product" form (about a screen and a half tall) follows. A vendor with no products yet sees the form first.
+  const hasProducts = deals.length > 0 || ended.length > 0;
+  return (
+    <div className="space-y-5">
+      {!productsFirst && numbers && <NumbersCard n={numbers} w={w} />}
+      {fee && (
+        <section className={`space-y-1 rounded-2xl p-4 ring-1 ${FEE_TONE[fee.state] || FEE_TONE.ok}`} data-testid="fee-card" aria-label={w.dlFeeTitle}>
+          <p className="text-xs font-semibold tracking-wide uppercase opacity-80">{w.dlFeeTitle}</p>
+          <p className="text-3xl font-extrabold tabular-nums">
+            {fmtRs(Math.round(fee.amount * 100))} <span className="text-base font-semibold opacity-80">{w.dlFeePer}</span>
+          </p>
+          {fee.due && (
+            <p className="text-sm font-medium" data-testid="fee-due">
+              {fill(w.dlFeeDue, { d: dueFmt.format(new Date(`${fee.due}T00:00:00Z`)) })}
+              {fee.state === "today" && <> · <b>{w.dlFeeToday}</b></>}
+              {fee.state === "soon" && <> · <b>{fill(w.dlFeeSoon, { n: fee.days })}</b></>}
+            </p>
+          )}
+          {fee.state === "late" && (
+            <p role="alert" className="text-sm font-bold" data-testid="fee-late">
+              {fill(w.dlFeeLate, { n: -fee.days })}
+            </p>
+          )}
+        </section>
+      )}
+      {productsFirst ? (
+        <>
+          {hasProducts ? <>{listBlock}{addBlock}</> : mainBlocks}
+          <details className="rounded-2xl bg-white ring-1 ring-stone-200" data-testid="setup-fold">
+            <summary className="cursor-pointer list-none px-4 py-3.5 text-base font-bold">⚙️ {w.dlSetupTitle}</summary>
+            <div className="space-y-5 px-3 pb-4">
+              {numbers && <NumbersCard n={numbers} w={w} />}
+              {setupBlocks}
+            </div>
+          </details>
+        </>
+      ) : (
+        <>
+          {setupBlocks}
+          {mainBlocks}
+        </>
+      )}
     </div>
   );
 }

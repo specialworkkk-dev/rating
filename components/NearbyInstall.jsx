@@ -112,7 +112,7 @@ export default function NearbyInstall() {
 
   if (thanks) {
     return (
-      <div role="status" className="fixed inset-x-4 bottom-20 z-[70] mx-auto max-w-sm rounded-2xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white shadow-xl">
+      <div role="status" className="fixed inset-x-4 bottom-20 z-[70] mx-auto max-w-sm rounded-2xl bg-emerald-700 px-4 py-3 text-center text-sm font-bold text-white shadow-xl">
         {t.installedOk}
       </div>
     );

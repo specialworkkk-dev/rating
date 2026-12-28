@@ -30,7 +30,7 @@ export default function NearbyShopActions({ slug, directionsUrl, phone, name = "
         {t.directions}
       </a>
       {tel ? (
-        <a href={`tel:${tel}`} onClick={() => tap(slug, "call")} className="rounded-2xl bg-emerald-600 py-3.5 text-center text-base font-bold text-white shadow-sm active:scale-[0.98]">
+        <a href={`tel:${tel}`} onClick={() => tap(slug, "call")} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-bold text-white shadow-sm active:scale-[0.98]">
           {t.call}
         </a>
       ) : (

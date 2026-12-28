@@ -70,6 +70,7 @@ const ShopSchema = new mongoose.Schema(
     dealsVegShop: { type: Boolean, default: false }, // admin switch (off by default): the shop sells vegetables / fruit, so its products without a type count for the morning vegetable notification
     dealsPhotoSlots: { type: Number, min: 1, max: 500 }, // how many product photos this shop may store at once (blank = the shared number); only used while the admin has photo slots switched on
     dealsPhoto: { type: String, maxlength: 400 }, // photo of the shop front (so customers know which shop to enter); set by the owner
+    dealsCat: { type: String, maxlength: 20 }, // lari wala only: the category most of this shop's products belong to (set by the admin; pre-selected when the owner adds a product)
     dealsLandmark: { type: String, maxlength: 200 }, // one short line to find the shop ("next to the blue temple gate"); set by the owner, shown in the walk preview
     dealsEntrance: { type: String, maxlength: 400 }, // a second, small photo of the entrance / lane; set by the owner, shown in the walk preview
     dealsGuideHidden: { type: Boolean, default: false }, // admin: hide this shop's landmark line and entrance photo from customers

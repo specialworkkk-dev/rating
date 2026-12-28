@@ -127,7 +127,7 @@ export default function NearbyAlerts({ loc }) {
         <button type="button" disabled={busy || (!loc && !subscribed)} onClick={turnOn} className="flex-1 rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white disabled:opacity-50" data-testid="alerts-enable">{subscribed ? t.alertsSave : t.alertsEnable}</button>
         {subscribed && <button type="button" onClick={() => setEditing(false)} className="rounded-xl px-4 text-sm font-bold text-stone-600 ring-1 ring-stone-300">×</button>}
       </div>
-      <p className="text-[11px] text-stone-500">{t.alertsPrivacy}</p>
+      <p className="text-xs text-stone-500">{t.alertsPrivacy}</p>
     </section>
   );
 }

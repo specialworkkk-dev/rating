@@ -15,6 +15,8 @@ const DealsAccessSchema = new mongoose.Schema(
     helpPhone: { type: String, trim: true }, // the admin's number shown on the sign-in box after 5 wrong passwords, so the owner can ask for a new one
     qrPage: { type: Boolean, default: false }, // the admin lets this owner also see the rating-QR poster page (off: products only)
     shopPoster: { type: Boolean, default: false }, // the admin lets this owner make the "Special offer" poster that sends customers to the shop in the Nearby Deals app
+    newScreen: { type: Boolean, default: false }, // the admin tries the new lari screen (products first, Keep all, default category, location help) on this vendor only
+    lastSeenAt: Date, // the last time this vendor opened their page (written at most every 6 hours), so the admin can see who stopped using it
   },
   { versionKey: false }
 );

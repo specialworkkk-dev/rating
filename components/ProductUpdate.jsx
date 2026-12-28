@@ -19,7 +19,7 @@ const nextDay = (key) => new Date(Date.parse(`${key}T00:00:00Z`) + DAY_MS).toISO
  * The product type (category) can be changed too: it decides who is told about the product in the daily notifications.
  * `onSave({ oldPrice, newPrice, percent, endsOn, category })` resolves to an error text, or null when it worked.
  */
-export default function ProductUpdate({ d, w, lang, ended, minEnds, maxEnds, price, onSave, onClose }) {
+export default function ProductUpdate({ d, w, lang, ended, minEnds, maxEnds, price, categories = DEAL_CATEGORIES, onSave, onClose }) {
   const today = minEnds;
   const currentEnd = istToday(new Date(d.endsAt));
   // A product that ends today carries on tomorrow; an ended one is put back for today (a longer run is one tap away).
@@ -77,7 +77,7 @@ export default function ProductUpdate({ d, w, lang, ended, minEnds, maxEnds, pri
       <div>
         <p className="text-xs font-medium">{w.dlCategory}</p>
         <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={w.dlCategory}>
-          {DEAL_CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <button key={c.id} type="button" aria-pressed={f.category === c.id} onClick={() => setF((v) => ({ ...v, category: v.category === c.id ? "" : c.id }))} className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${f.category === c.id ? "bg-ink text-white ring-ink" : "bg-white text-stone-700 ring-stone-300"}`} data-testid={`up-cat-${c.id}`}>
               {c.emoji} {c[lang] || c.en}
             </button>

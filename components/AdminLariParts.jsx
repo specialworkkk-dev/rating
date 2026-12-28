@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import VendorMessage from "@/components/VendorMessage";
 import { btnSecondary, smallInputClass } from "@/components/ui";
+import { cryptoRandomInt, generatePassword } from "@/lib/dealsPasswordGen";
 import { addMonthToKey } from "@/lib/dealsBillingCore";
 
 /** One number the admin sets for a shop (limit, days, or price) with its own Save button. Blank = use the shared rule (days and price only). */
@@ -49,6 +51,7 @@ export function AccessPanel({ row, onChange }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [sentPw, setSentPw] = useState(null); // the password just saved (kept only in this open page, so the message can include it)
   const link = `${typeof window === "undefined" ? "" : window.location.origin}/deals/${row.slug}`;
   const a = row.access;
 
@@ -60,6 +63,7 @@ export function AccessPanel({ row, onChange }) {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
       onChange(json.access, json.limit);
+      if (body.password) setSentPw(body.password);
       setPw("");
       setMsg({ ok: true, text: json.limit ? `${okText} The product limit was 0, so it is now ${json.limit}: change it in the table if you want a different number.` : okText });
     } catch (e) {
@@ -76,12 +80,13 @@ export function AccessPanel({ row, onChange }) {
       const res = await fetch(`/api/admin/deals/shops/${row.id}/qr-page`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: on }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      onChange({ ...a, qrPage: json.qrPage, showCount: json.showCount, showMessages: json.showMessages, shopPoster: json.shopPoster });
+      onChange({ ...a, qrPage: json.qrPage, showCount: json.showCount, showMessages: json.showMessages, shopPoster: json.shopPoster, newScreen: json.newScreen });
       const texts = {
         count: json.showCount ? "The owner now sees the rating count and stats." : "The owner no longer sees the rating count and stats.",
         messages: json.showMessages ? "The owner now sees the messages customers wrote." : "The owner no longer sees customer messages.",
         poster: json.shopPoster ? "The owner now has the “Shop poster” tab: a loud Special offer poster with a QR that opens the shop in Nearby Deals." : "The owner no longer has the Shop poster tab.",
         on: json.qrPage ? "Rating QR poster switched on for this owner." : "Rating QR poster switched off for this owner.",
+        newScreen: json.newScreen ? "This vendor now sees the new screen (products first, Keep all for tomorrow, default category, location help)." : "This vendor is back on the usual screen.",
       };
       setMsg({ ok: true, text: texts[field] });
     } catch (e) {
@@ -122,6 +127,7 @@ export function AccessPanel({ row, onChange }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input value={pw} onChange={(e) => setPw(e.target.value)} placeholder={a.hasPassword ? "New password (at least 6)" : "Choose a password (at least 6)"} maxLength={72} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} className={`${smallInputClass} min-w-[12rem] flex-1`} aria-label="Password for this shop’s link" />
+        <button type="button" disabled={busy} onClick={() => setPw(generatePassword(cryptoRandomInt()))} className={`${btnSecondary} !px-3 !py-1.5 !text-xs`} data-testid="suggest-password">Suggest one</button>
         <button type="button" disabled={busy || pw.length < 6} onClick={() => send({ password: pw }, a.on ? "New password saved. Anyone signed in before has been signed out." : "Password saved and the link is ON. Give the owner the link and this password.")} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
           {a.on ? "Change password" : "Save password & switch on"}
         </button>
@@ -132,7 +138,21 @@ export function AccessPanel({ row, onChange }) {
           <button type="button" disabled={busy} onClick={() => send({ on: true }, "Switched on with the password set before.")} className={`${btnSecondary} !px-3 !py-1.5 !text-xs`}>Switch on again</button>
         )}
       </div>
-      <p className="text-xs text-muted">You choose the password and tell the owner yourself. It is stored scrambled and can’t be shown again.</p>
+      <p className="text-xs text-muted">You choose the password (or tap “Suggest one”) and send it to the owner. It is stored scrambled and can’t be shown again.</p>
+      {sentPw && <VendorMessage shopName={row.name} link={link} password={sentPw} help={row.helpForMessage || ""} phone={row.publicPhone || row.contactPhone || ""} />}
+      <ExtraSwitch
+        title="New lari screen for this vendor (try it here first)"
+        text="Products first with the setup cards folded below, a “Keep all for tomorrow” button, the default category below pre-selected, and step-by-step help if the phone refuses its location. To turn these on for every vendor, use “New options” at the top of Admin → Deals."
+        on={a.newScreen}
+        busy={busy || !a.on}
+        hint={a.on ? "" : "Switch the products-only link on first"}
+        testid="new-screen-switch"
+        onToggle={() => sendQrPage(!a.newScreen, "newScreen")}
+      />
+      {/* The four extras are rarely needed for a hand cart: folded away (open when one of them is on). */}
+      <details open={Boolean(a.qrPage || a.showCount || a.showMessages || a.shopPoster)} className="rounded-xl border border-stone-200 p-3" data-testid="lari-extras">
+        <summary className="cursor-pointer text-sm font-semibold">Extras for this vendor (rating QR poster, rating count, customer messages, shop poster)</summary>
+        <div className="mt-3 space-y-3">
       <div className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3">
         <div className="min-w-0">
           <p className="font-semibold">Rating QR poster for this owner</p>
@@ -189,6 +209,8 @@ export function AccessPanel({ row, onChange }) {
         testid="shop-poster-switch"
         onToggle={() => sendQrPage(!a.shopPoster, "poster")}
       />
+        </div>
+      </details>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
     </div>
   );
@@ -361,6 +383,90 @@ export function HelpPhonePanel({ row, onSaved }) {
           <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} placeholder="e.g. 98765 43210" className={`${smallInputClass} !w-48`} aria-label="Help phone number" />
         </label>
         <button disabled={busy || phone.trim() === saved} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy ? "…" : "Save"}</button>
+      </div>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
+    </form>
+  );
+}
+
+/** The shop's own phone number, for the "Call" button in the Nearby Deals app (so the vendor doesn't have to type it). */
+export function ShopPhonePanel({ row, onSaved }) {
+  const saved = row.publicPhone || "";
+  const [phone, setPhone] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/deals/shops/${row.id}/phone`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      setPhone(json.phone);
+      onSaved(json.phone);
+      setMsg({ ok: true, text: json.phone ? "Saved. Customers see a Call button with this number." : "Removed. Customers see no Call button until the shop adds a number." });
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-3 text-sm" data-testid="shop-phone-panel">
+      <h2 className="font-semibold">Shop phone (for the Call button)</h2>
+      <p className="text-muted">The number customers call from the shop in the Nearby Deals app. The owner can also type it on their own page; whichever is saved last is used. Hindi and Gujarati digits are fine.</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1">
+          <span className="block text-xs text-muted">Phone number</span>
+          <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} placeholder="e.g. 98765 43210" className={`${smallInputClass} !w-48`} aria-label="Shop phone number" />
+        </label>
+        <button disabled={busy || phone.trim() === saved} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy ? "…" : "Save"}</button>
+      </div>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
+    </form>
+  );
+}
+
+/** The category most of this vendor's products belong to: pre-selected when the vendor adds a product (when the new lari screen is on). */
+export function CategoryPanel({ row, categories, onSaved }) {
+  const [cat, setCat] = useState(row.dealsCat || "");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/deals/shops/${row.id}/category`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category: cat }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      onSaved(json.category);
+      setMsg({ ok: true, text: json.category ? "Saved. The vendor’s “Add product” form starts with this category (when the new lari screen is on)." : "Removed. The vendor chooses a category each time." });
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-3 text-sm" data-testid="category-panel">
+      <h2 className="font-semibold">Usual category of this shop’s products</h2>
+      <p className="text-muted">Most hand carts sell one kind of thing (vegetables, shoes, purses). Choose it here and it is already selected when the vendor adds a product; they can still change it.</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1">
+          <span className="block text-xs text-muted">Category</span>
+          <select value={cat} onChange={(e) => setCat(e.target.value)} className={`${smallInputClass} !w-56`} aria-label="Usual category">
+            <option value="">None (the vendor chooses)</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.en}</option>)}
+            {cat && !categories.some((c) => c.id === cat) && <option value={cat}>{cat} (its chip is switched off, so the vendor won’t see it)</option>}
+          </select>
+        </label>
+        <button disabled={busy || cat === (row.dealsCat || "")} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy ? "…" : "Save"}</button>
       </div>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
     </form>

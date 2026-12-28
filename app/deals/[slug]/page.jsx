@@ -9,7 +9,7 @@ import LangSwitch from "@/components/LangSwitch";
 import PausedNotice from "@/components/PausedNotice";
 import PlanEndingPopup from "@/components/PlanEndingPopup";
 import { connectDB } from "@/lib/db";
-import { shopFromAccessCookie, validSlug } from "@/lib/dealsAccess";
+import { shopFromAccessCookie, touchSeen, validSlug } from "@/lib/dealsAccess";
 import { failKey, loginHelpState } from "@/lib/dealsLockout";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
@@ -50,6 +50,7 @@ export default async function DealsLinkPage({ params }) {
     );
   }
 
+  await touchSeen(shop);
   const paused = pauseReason(shop);
   const ending = paused ? null : planEnding(shop);
   const supportPhone = ending ? await getSupportPhone() : "";

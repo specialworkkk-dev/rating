@@ -27,6 +27,9 @@ import { shopReactionTotals } from "@/lib/dealReactions";
 import { ownerDeal } from "@/lib/deals";
 import { isShopActive, pauseReason } from "@/lib/shop";
 import { telHref } from "@/lib/phone";
+import { categoriesFor } from "@/lib/dealsCore";
+import { getOpts } from "@/lib/nearbyOpts";
+import { getSupportPhone } from "@/lib/supportPhone";
 import Deal from "@/models/Deal";
 import DealsAccess from "@/models/DealsAccess";
 import { adminShop } from "@/lib/shopInput";
@@ -62,12 +65,14 @@ export default async function AdminShopPage({ params, searchParams }) {
   const wanted = SHOP_TABS.some((t) => t.key === tabParam) ? tabParam : created ? "owner" : "overview"; // a new shop opens on the owner tab
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
 
-  const doc = await Shop.findById(id).lean();
+  const [doc, lariAccess] = await Promise.all([Shop.findById(id).lean(), DealsAccess.findById(id).select("on").lean()]);
   if (!doc) notFound();
+  const lariOn = Boolean(lariAccess?.on); // a products-only (lari wala) shop: its products link matters more than the rating link
   const owner = doc.ownerId ? await User.findById(doc.ownerId).select("name email").lean() : null;
   const shop = adminShop(doc, owner, await getTermsVersion());
   const base = await siteUrl();
   const ratingUrl = `${base}/r/${shop.slug}`;
+  const productsUrl = `${base}/deals/${shop.slug}`;
   const live = isShopActive(doc);
   const expired = doc.status !== "paused" && !live;
   const ends = doc.status === "trial" ? doc.trialEndsAt : doc.status === "active" ? doc.paidUntil : null;
@@ -91,8 +96,21 @@ export default async function AdminShopPage({ params, searchParams }) {
           {" · "}
           {shop.owner ? shop.owner.email : "no owner login"}
         </p>
+        {lariOn && (
+          <div className="space-y-1" data-testid="products-link-row">
+            <p className="text-xs font-semibold text-stone-600">Products link (the vendor opens this)</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 rounded-lg bg-stone-100 px-3 py-2 text-sm break-all">{productsUrl}</code>
+              <CopyButton text={productsUrl} />
+              <a href={productsUrl} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+                Open
+              </a>
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          <code className="min-w-0 rounded-lg bg-stone-100 px-3 py-2 text-sm break-all">{ratingUrl}</code>
+          {lariOn && <span className="w-full text-xs font-semibold text-stone-600">Rating page link</span>}
+          <code className={`min-w-0 rounded-lg bg-stone-100 px-3 py-2 break-all ${lariOn ? "text-xs text-stone-600" : "text-sm"}`}>{ratingUrl}</code>
           <CopyButton text={ratingUrl} />
           <a href={ratingUrl} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
             Open
@@ -202,11 +220,13 @@ async function OverviewTab({ doc, shop, range, canRemove }) {
 /** Deals / products-only (lari wala): rules, password link, location and products, all in one place. */
 async function LariTab({ doc, shop }) {
   const now = new Date();
-  const [access, live, shared, reacts] = await Promise.all([
-    DealsAccess.findById(doc._id).select("on hash setAt qrPage showCount showMessages shopPoster helpPhone").lean(),
+  const [access, live, shared, reacts, supportPhone, opts] = await Promise.all([
+    DealsAccess.findById(doc._id).select("on hash setAt qrPage showCount showMessages shopPoster helpPhone newScreen").lean(),
     Deal.find({ shopId: doc._id, endsAt: { $gte: now } }).sort({ createdAt: -1 }).limit(200).lean(),
     getDealsSettings(),
     shopReactionTotals(),
+    getSupportPhone().catch(() => ""),
+    getOpts({ fresh: true }),
   ]);
   const photosUsed = (await Deal.distinct("imageUrl", { shopId: doc._id, imageUrl: { $type: "string", $ne: "" } })).length; // stored product photos: what the photo slots count
   const loc = doc.dealsLocation;
@@ -222,17 +242,21 @@ async function LariTab({ doc, shop }) {
     price: doc.dealsPrice ?? null,
     fee: doc.dealsFee ?? null,
     due: doc.dealsDue || null,
+    publicPhone: doc.publicPhone || "",
+    dealsCat: doc.dealsCat || "",
+    contactPhone: shop.contact?.phone || "",
+    helpForMessage: access?.helpPhone || supportPhone || "", // the number the vendor is told to call if they forget the password
     area: loc?.area || "",
     hasLocation: Number.isFinite(loc?.lat),
     loc: Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null,
     qrSigned: Boolean(doc.qrSigned),
-    access: { on: Boolean(access?.on), hasPassword: Boolean(access?.hash), setAt: access?.setAt ? access.setAt.toISOString() : null, qrPage: Boolean(access?.qrPage), showCount: Boolean(access?.showCount), showMessages: Boolean(access?.showMessages), shopPoster: Boolean(access?.shopPoster), helpPhone: access?.helpPhone || "" },
+    access: { newScreen: Boolean(access?.newScreen), on: Boolean(access?.on), hasPassword: Boolean(access?.hash), setAt: access?.setAt ? access.setAt.toISOString() : null, qrPage: Boolean(access?.qrPage), showCount: Boolean(access?.showCount), showMessages: Boolean(access?.showMessages), shopPoster: Boolean(access?.shopPoster), helpPhone: access?.helpPhone || "" },
     deals: live.map(ownerDeal),
     reacts: reacts[shop.id] || { likes: 0, shares: 0, clicks: 0 },
   };
   // The app may show a saved copy of this page first and then bring fresh data; a new key makes the tab start from the fresh data.
-  const key = [row.limit, row.photoSlots, row.photosUsed, shared.slotsOn, shared.slots, row.maxDays, row.price, row.fee, row.due, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.showMessages, row.access.shopPoster, row.access.helpPhone, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
-  return <AdminLariTab key={key} initial={row} shared={{ maxDays: shared.maxDays, price: shared.price, slotsOn: shared.slotsOn, slots: shared.slots }} />;
+  const key = [row.publicPhone, row.dealsCat, row.access.newScreen, opts.newChips, row.limit, row.photoSlots, row.photosUsed, shared.slotsOn, shared.slots, row.maxDays, row.price, row.fee, row.due, row.loc?.lat, row.loc?.lng, row.loc?.area, row.qrSigned, row.access.on, row.access.qrPage, row.access.showCount, row.access.showMessages, row.access.shopPoster, row.access.helpPhone, row.access.setAt, row.deals.map((d) => d.id + d.hidden).join()].join("|");
+  return <AdminLariTab key={key} initial={row} shared={{ maxDays: shared.maxDays, price: shared.price, slotsOn: shared.slotsOn, slots: shared.slots }} categories={categoriesFor(opts.newChips)} />;
 }
 
 async function DangerTab({ doc, shop }) {

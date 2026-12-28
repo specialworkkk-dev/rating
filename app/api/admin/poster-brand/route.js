@@ -1,4 +1,4 @@
-import { bad, readJson } from "@/lib/http";
+import { bad, hasKey, readJson } from "@/lib/http";
 import { imageMatches } from "@/lib/imageSniff";
 import { getPosterBrand, resetPosterBrandLogo, savePosterBrandLogo, savePosterBrandText } from "@/lib/posterBrand";
 import { BRAND_LOGO_MAX_BYTES } from "@/lib/posterBrandCore";
@@ -29,6 +29,7 @@ export async function PUT(req) {
   const limited = await guard(user);
   if (limited) return limited;
   const body = await readJson(req);
+  if (!hasKey(body, "text")) return bad("Nothing to change");
   const r = await savePosterBrandText(body.text, user.email);
   if (r.error) return bad(r.error);
   const b = await getPosterBrand({ fresh: true });

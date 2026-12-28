@@ -7,6 +7,7 @@ import { mayNudge } from "@/lib/nearbyInstall";
 import { tr } from "@/lib/ownerLang";
 
 const OPEN = "dl-install-open";
+const SAVED = "dl-product-saved"; // sent by the products screen after a product was saved
 const STORE = "dl_inst";
 
 /** A small "Install app" button for the top of the lari wala page: works at any time, hidden once installed. */
@@ -34,7 +35,7 @@ function Steps({ items }) {
 }
 
 /**
- * Asks the shop owner (on the password-link page) to put the app on the phone: a card a few seconds after opening,
+ * Asks the shop owner (on the password-link page) to put the app on the phone: a card right after a product was saved,
  * with the right steps for their phone. "Not now" hides it 3 days, then 14, then 60, like in the customer app.
  */
 export default function DealsInstall({ lang = "en" }) {
@@ -45,6 +46,9 @@ export default function DealsInstall({ lang = "en" }) {
   const [thanks, setThanks] = useState(false);
   const asked = useRef(false);
 
+  // The card used to cover the form a few seconds after the page opened (every new vendor was typing their first product then).
+  // Now the page stays clear: it asks once, right after a product was saved (a good moment: the vendor has just seen it work).
+  // The "Install app" button at the top is always there for anyone who wants it sooner.
   useEffect(() => {
     if (!kind) return;
     let timer;
@@ -58,8 +62,15 @@ export default function DealsInstall({ lang = "en" }) {
       asked.current = true;
       setOpen(true);
     };
-    timer = setTimeout(ask, 4000);
-    return () => clearTimeout(timer);
+    const onSaved = () => {
+      clearTimeout(timer);
+      timer = setTimeout(ask, 1500);
+    };
+    window.addEventListener(SAVED, onSaved);
+    return () => {
+      window.removeEventListener(SAVED, onSaved);
+      clearTimeout(timer);
+    };
   }, [kind]);
 
   useEffect(() => {

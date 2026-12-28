@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { AccessPanel, FeePanel, FieldCell, HelpPhonePanel, LocationPanel } from "@/components/AdminLariParts";
+import { AccessPanel, CategoryPanel, FeePanel, FieldCell, HelpPhonePanel, LocationPanel, ShopPhonePanel } from "@/components/AdminLariParts";
+import { DEAL_CATEGORIES } from "@/lib/dealsCore";
 import { btnSecondary, card } from "@/components/ui";
 
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -10,7 +11,7 @@ const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
  * Everything for one shop's Deals / products-only (lari wala) setup, in one place:
  * product rules, the password link and its extras, the location, and the products with Hide/Show.
  */
-export default function AdminLariTab({ initial, shared }) {
+export default function AdminLariTab({ initial, shared, categories = DEAL_CATEGORIES }) {
   const [r, setR] = useState(initial);
   const [busyDeal, setBusyDeal] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -61,7 +62,7 @@ export default function AdminLariTab({ initial, shared }) {
       </section>
 
       <section className={card}>
-        <AccessPanel row={r} onChange={(access, limit) => set({ access, ...(limit ? { limit } : {}) })} />
+        <AccessPanel row={r} onChange={(access, limit) => set({ access: { ...r.access, ...access }, ...(limit ? { limit } : {}) })} />
       </section>
 
       {r.access.hasPassword && (
@@ -73,6 +74,18 @@ export default function AdminLariTab({ initial, shared }) {
       {r.access.hasPassword && (
         <section className={card}>
           <FeePanel row={r} onSaved={({ fee, due }) => set({ fee, due })} />
+        </section>
+      )}
+
+      {r.access.on && (
+        <section className={card}>
+          <CategoryPanel row={r} categories={categories} onSaved={(dealsCat) => set({ dealsCat })} />
+        </section>
+      )}
+
+      {r.access.on && (
+        <section className={card}>
+          <ShopPhonePanel row={r} onSaved={(publicPhone) => set({ publicPhone })} />
         </section>
       )}
 
