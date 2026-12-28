@@ -169,3 +169,19 @@ test("overdue list: only late fixed-price shops, most late first, with a total",
   const x = overdueWorkbook(rows);
   assert.equal(x.subarray(0, 2).toString(), "PK");
 });
+
+test("a product with two records (put back, or a new price) is counted as one product, with all its days", async () => {
+  const { summarize } = await import("../lib/dealsBillingCore.js");
+  const s = summarize(
+    [
+      { _id: "d1", shopId: "s", price: 5, from: "2026-03-01", to: "2026-03-02" },
+      { _id: "r2", dealId: "d1", shopId: "s", price: 6, from: "2026-03-05", to: "2026-03-06" },
+      { _id: "d2", shopId: "s", price: 5, from: "2026-03-01", to: "2026-03-01" },
+    ],
+    "2026-03-01",
+    "2026-03-31"
+  ).get("s");
+  assert.equal(s.products, 2);
+  assert.equal(s.days, 5);
+  assert.equal(s.paise, (2 * 5 + 2 * 6 + 1 * 5) * 100);
+});

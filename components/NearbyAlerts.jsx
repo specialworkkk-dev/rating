@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ALERTS_EVENT, alertsAreOn, alertsSupport, disableAlerts, enableAlerts, hasReminder, remindMe, savedTopics, touchAlerts, updateAlerts, wasTurnedOn } from "@/components/nearbyAlerts";
+import { ALERTS_EVENT, alertsAreOn, alertsSupport, disableAlerts, enableAlerts, hasReminder, recentPlace, remindMe, savedTopics, touchAlerts, updateAlerts, wasTurnedOn } from "@/components/nearbyAlerts";
 import { useNb } from "@/components/NbLang";
 import { PUSH_TOPICS } from "@/lib/nearbyPushCore";
 
@@ -29,12 +29,7 @@ function useSubscribed(lang) {
   useEffect(() => {
     let alive = true;
     const check = async () => {
-      let loc;
-      try {
-        const l = JSON.parse(localStorage.getItem("nb_loc") || "null");
-        if (l && Number.isFinite(l.lat) && Number.isFinite(l.lng)) loc = { lat: l.lat, lng: l.lng };
-      } catch {}
-      const now = await alertsAreOn({ loc, lang });
+      const now = await alertsAreOn({ loc: recentPlace(), lang });
       if (alive) setOn(now);
     };
     check();
@@ -182,12 +177,7 @@ export function RemindButton({ deal }) {
   async function go() {
     setState("busy");
     setMsg("");
-    let loc;
-    try {
-      const l = JSON.parse(localStorage.getItem("nb_loc") || "null");
-      if (l && Number.isFinite(l.lat) && Number.isFinite(l.lng)) loc = { lat: l.lat, lng: l.lng };
-    } catch {}
-    const r = await remindMe({ dealId: deal.id, loc, lang });
+    const r = await remindMe({ dealId: deal.id, loc: recentPlace(), lang });
     if (r.ok) return setState("on");
     setState("idle");
     setMsg(r.error === "blocked" ? t.alertsBlocked : r.error === "soon" ? t.remindSoon : r.error === "dismissed" ? "" : t.remindFail);

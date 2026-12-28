@@ -259,9 +259,15 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec"; // "rec" = daily essentials first, then nearer, then the bigger discount
   const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q, category, under }), sort) : null), [withDistance, q, category, under, sort]);
   const strips = useMemo(() => (withDistance ? pickStrips(withDistance) : null), [withDistance]);
-  const cats = useMemo(() => (withDistance ? categoryCounts(withDistance) : []), [withDistance]);
+  // Saved products and the category tiles come from the whole list around the customer: a filter or a search must not make a saved
+  // product "disappear", or remove the other categories the moment one is chosen.
+  const everyShop = useMemo(() => (base ? base.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null })) : null), [base, loc]);
+  const cats = useMemo(() => (everyShop ? categoryCounts(limited ? withinKm(everyShop, WITHIN_KM) : everyShop) : []), [everyShop, limited]);
   const allDeals = useMemo(() => (withDistance ? flattenDeals(withDistance) : []), [withDistance]);
-  const savedDeals = useMemo(() => saved.ids.map((id) => allDeals.find((d) => d.id === id)).filter(Boolean), [saved.ids, allDeals]);
+  const savedDeals = useMemo(() => {
+    const every = [...flattenDeals(everyShop || []), ...allDeals]; // allDeals too: something saved from a search result farther away
+    return saved.ids.map((id) => every.find((d) => d.id === id)).filter(Boolean);
+  }, [saved.ids, everyShop, allDeals]);
   const productCount = result ? result.reduce((n, s) => n + s.deals.length, 0) : 0;
 
   // A new search, filter or order starts the list again from its first shops.
@@ -275,10 +281,10 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     return () => io.disconnect();
   }, [shown, total, tab]);
 
-  /** Keep a rounded copy of the place on the phone (about 100 m), dated now. */
-  function savePlace(where) {
+  /** Keep a rounded copy of the place on the phone (about 100 m). `at` is when it was really read, `seen` when the app last used it. */
+  function savePlace(where, at = Date.now()) {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ lat: Math.round(where.lat * 1e3) / 1e3, lng: Math.round(where.lng * 1e3) / 1e3, at: Date.now() }));
+      localStorage.setItem(KEY, JSON.stringify({ lat: Math.round(where.lat * 1e3) / 1e3, lng: Math.round(where.lng * 1e3) / 1e3, at, seen: Date.now() }));
     } catch {}
   }
 
@@ -287,13 +293,13 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       setLoc(where);
       setSortKey((k) => k ?? "near"); // nearest first again
     };
-    const fresh30 = Date.now() - s.at < PLACE_DAYS * 86400e3;
-    if (fresh30) {
-      useIt({ lat: s.lat, lng: s.lng });
-      savePlace(s); // used today, so it stays for another month
+    const kept = Date.now() - (s.seen || s.at) < PLACE_DAYS * 86400e3;
+    if (kept) {
+      useIt({ lat: s.lat, lng: s.lng, at: s.at });
+      savePlace(s, s.at); // used today, so it stays for another month; the reading itself is not made any newer
     }
     const forgetOld = () => {
-      if (!fresh30) localStorage.removeItem(KEY);
+      if (!kept) localStorage.removeItem(KEY);
     };
     if (!navigator.permissions?.query || !navigator.geolocation) return forgetOld();
     navigator.permissions.query({ name: "geolocation" }).then((p) => {
@@ -301,10 +307,11 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           if (!localStorage.getItem(KEY)) return; // they tapped "Stop" meanwhile
-          const where = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          const where = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: Date.now() };
           savePlace(where);
           // Only move the list when they have really moved (about 200 m), so it does not reshuffle under their finger.
-          if (!fresh30 || Math.abs(where.lat - s.lat) > 0.002 || Math.abs(where.lng - s.lng) > 0.002) useIt(where);
+          if (!kept || Math.abs(where.lat - s.lat) > 0.002 || Math.abs(where.lng - s.lng) > 0.002) useIt(where);
+          else if (Date.now() - s.at > 86400e3) setLoc((cur) => cur && { ...cur, at: where.at });
         },
         () => {},
         { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60_000 }
@@ -317,7 +324,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     setStatus("locating");
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        const where = { lat: p.coords.latitude, lng: p.coords.longitude };
+        const where = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
         savePlace(where);
         setLoc(where);
         setSortKey("near"); // "shops near me" means nearest first
@@ -428,7 +435,10 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         {loc ? (
           <p className="relative flex items-center justify-between gap-2 rounded-2xl bg-white/15 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/25">
             <span>📍 {sort === "near" ? t.nearestFirst : sort === "rec" ? t.essThenNear : t.showingDist}</span>
-            <button type="button" onClick={forget} className="nb-hit rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/30">{t.stop}</button>
+            <span className="flex shrink-0 gap-2.5">
+              <button type="button" onClick={locate} disabled={status === "locating"} className="nb-hit rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/30 disabled:opacity-60" data-testid="loc-update">{status === "locating" ? t.finding : t.locUpdate}</button>
+              <button type="button" onClick={forget} className="nb-hit rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/30">{t.stop}</button>
+            </span>
           </p>
         ) : (
           <button type="button" onClick={locate} disabled={status === "locating"} className="relative flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 py-3.5 text-base font-black text-emerald-950 shadow-lg shadow-black/25 ring-1 ring-amber-200 transition hover:brightness-105 active:scale-[0.98] disabled:opacity-70">

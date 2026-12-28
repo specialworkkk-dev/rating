@@ -5,9 +5,13 @@
 // told to update its figures (or to reload, after a new site version or a
 // logout). Login/logout wipe the saved copies. Without internet, the saved
 // copy (or a friendly offline page) is shown. The admin area (/app/admin) is the exception: always fresh, saved copy only offline.
+// So are the owner pages where something is typed or edited (menu, products, messages): a form started from an old copy could
+// save the old values back over the newer ones. And after anything is saved, every saved copy is thrown away.
 const CACHE = "rb-shell-v4";
 const PAGES = "rb-pages-v1";
 const OFFLINE_URL = "/offline.html";
+// Always loaded fresh (the saved copy only without internet): the admin area, and the owner's editing pages.
+const FRESH_FIRST = ["/app/admin", "/app/dashboard/shop", "/app/dashboard/deals", "/app/dashboard/feedback"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([OFFLINE_URL])));
@@ -53,17 +57,27 @@ const buildOf = (html) => (html.match(/<meta name="rb-build" content="([^"]*)"/)
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.mode !== "navigate") return; // only page loads
   const url = new URL(req.url);
+  // Something was saved (a form, a switch, a logout): the saved pages now show old values, so drop them before the app goes on.
+  if (req.method !== "GET" && req.method !== "HEAD" && url.origin === self.location.origin && req.mode !== "navigate") {
+    event.respondWith(
+      fetch(req).then(async (res) => {
+        if (res.ok) await caches.delete(PAGES);
+        return res;
+      })
+    );
+    return;
+  }
+  if (req.mode !== "navigate") return; // otherwise only page loads
   const appPage = url.pathname.startsWith("/app/") && !url.pathname.startsWith("/app/login");
   if (!appPage) {
     event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
     return;
   }
 
-  // The admin area always loads fresh: what an admin sees (and is allowed to see) must never be an old copy.
-  // A saved copy is used only when there is no internet.
-  if (url.pathname.startsWith("/app/admin")) {
+  // These always load fresh: what an admin sees (and is allowed to see) must never be an old copy, and an editing page must
+  // start from what is stored now. A saved copy is used only when there is no internet.
+  if (FRESH_FIRST.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(PAGES);

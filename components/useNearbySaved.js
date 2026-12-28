@@ -66,12 +66,13 @@ export async function shareOut({ title, text, url, copied = "" }) {
   } catch (e) {
     if (e?.name === "AbortError") return;
   }
+  const full = url && !text.includes(url) ? `${text} ${url}` : text;
   if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
     try {
-      await navigator.clipboard.writeText(url && !text.includes(url) ? `${text} ${url}` : text);
+      await navigator.clipboard.writeText(full);
       if (copied) toast(copied);
       return;
     } catch {}
   }
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  window.open(`https://wa.me/?text=${encodeURIComponent(full)}`, "_blank", "noopener,noreferrer");
 }

@@ -50,6 +50,7 @@ test("a search word is escaped for the database and the longest word is used", (
   assert.equal(searchWord("   "), null);
   assert.equal(searchWord(null), null);
   assert.ok(searchWord("x".repeat(200)).length <= 40);
+  assert.doesNotThrow(() => new RegExp(searchWord("a".repeat(39) + ".com"))); // cutting must never leave half an escape
 });
 
 test("a search needs two characters (Hindi and Gujarati letters count once)", () => {

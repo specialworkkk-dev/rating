@@ -3,6 +3,16 @@ import { isEco } from "@/components/nearbyEco";
 const SW = "/nearby-sw.js";
 const SCOPE = "/nearby";
 export const ALERTS_EVENT = "nb-alerts";
+export const PLACE_FRESH_MS = 7 * 86400e3; // an older remembered place is good enough to sort shops, not to tell the server "I am here"
+
+/** The place kept on this phone, only if it was really read in the last week. */
+export function recentPlace() {
+  try {
+    const l = JSON.parse(localStorage.getItem("nb_loc") || "null");
+    if (l && Number.isFinite(l.lat) && Number.isFinite(l.lng) && Date.now() - l.at < PLACE_FRESH_MS) return { lat: l.lat, lng: l.lng };
+  } catch {}
+  return undefined;
+}
 
 function base64ToBytes(b64) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -107,17 +117,21 @@ export async function updateAlerts({ topics, loc, lang }) {
 export async function touchAlerts({ loc, lang }) {
   const sub = await currentAlertSub();
   if (!sub) return;
+  // An old remembered place is not where the customer is now: keep the subscription alive without moving it.
+  const place = loc && Date.now() - loc.at < PLACE_FRESH_MS ? loc : null;
   // Not on every open: only when the phone has moved about a kilometre, it has been 6 hours (a day in economy mode; the server keeps the position for a week), or the browser gave it a new subscription.
+  let last = null;
   try {
-    const last = JSON.parse(localStorage.getItem("nb_touch") || "null");
-    if (last && last.ep === sub.endpoint && Date.now() - last.at < (isEco() ? 24 : 6) * 3600e3 && Math.abs(last.lat - loc.lat) < 0.01 && Math.abs(last.lng - loc.lng) < 0.01 && last.lang === lang) return;
+    last = JSON.parse(localStorage.getItem("nb_touch") || "null");
   } catch {}
+  const still = !place || (Math.abs(last?.lat - place.lat) < 0.01 && Math.abs(last?.lng - place.lng) < 0.01);
+  if (last && last.ep === sub.endpoint && Date.now() - last.at < (isEco() ? 24 : 6) * 3600e3 && still && last.lang === lang) return;
   try {
-    localStorage.setItem("nb_touch", JSON.stringify({ lat: loc.lat, lng: loc.lng, lang, at: Date.now(), ep: sub.endpoint }));
+    localStorage.setItem("nb_touch", JSON.stringify({ lat: place?.lat ?? last?.lat, lng: place?.lng ?? last?.lng, lang, at: Date.now(), ep: sub.endpoint }));
   } catch {}
-  const res = await fetch("/api/nearby/push", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, lat: loc.lat, lng: loc.lng, lang }), keepalive: true }).catch(() => null);
+  const res = await fetch("/api/nearby/push", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, lat: place?.lat, lng: place?.lng, lang }), keepalive: true }).catch(() => null);
   const json = res?.ok ? await res.json().catch(() => ({})) : {};
-  if (json.known === false && wasTurnedOn()) await enableAlerts({ topics: savedTopics() || [], loc, lang }); // the server had forgotten this phone: tell it again (no question: the permission is given)
+  if (json.known === false && wasTurnedOn()) await enableAlerts({ topics: savedTopics() || [], loc: place, lang }); // the server had forgotten this phone: tell it again (no question: the permission is given)
 }
 
 export async function disableAlerts() {
@@ -128,6 +142,7 @@ export async function disableAlerts() {
   }
   try {
     localStorage.removeItem("nb_push");
+    for (const k of Object.keys(localStorage)) if (k.startsWith("nb_rem_")) localStorage.removeItem(k); // the reminders are gone with it
   } catch {}
   changed();
 }

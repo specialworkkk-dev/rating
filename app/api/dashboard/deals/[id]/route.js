@@ -1,7 +1,7 @@
 import { clearNearbyCache, ownerDeal } from "@/lib/deals";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import { stopCharging } from "@/lib/dealsBilling";
+import { recordsOf, stopCharging } from "@/lib/dealsBilling";
 import { rulesFor } from "@/lib/dealsBillingCore";
 import { istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
@@ -58,10 +58,20 @@ export async function PUT(req, { params }) {
   }
   // The bill: days already shown keep the price they had; only the new days are added.
   try {
-    const listing = await DealListing.findById(id).select("price from to").lean();
+    // The newest record of this product: a put-back or a new price makes a new one, and it is the one that carries on.
+    const listing = await DealListing.findOne(recordsOf(id)).sort({ from: -1, createdAt: -1 }).select("price from to").lean();
     const plan = listingPlan({ listing, live, price: rules.price, endsOn: istToday(c.data.endsAt), hidden: Boolean(before.hidden), now });
-    if (plan.set) await DealListing.updateOne({ _id: id }, { $set: plan.set });
-    if (plan.create) await DealListing.create({ shopId: shop._id, name: before.name, ...plan.create });
+    if (plan.set) {
+      const { to } = plan.set;
+      // A shorter run: a record that would only start after the new last day was never shown; none may reach past it.
+      await DealListing.deleteMany({ dealId: id, from: { $gt: to } });
+      await DealListing.updateMany({ ...recordsOf(id), to: { $gt: to } }, { $set: { to } });
+      if (to > listing.to) await DealListing.updateOne({ _id: listing._id }, { $set: { to } });
+    }
+    if (plan.create) {
+      const { from, to, price, hides } = plan.create;
+      await DealListing.updateOne({ dealId: id, from }, { $set: { to }, $setOnInsert: { shopId: shop._id, name: before.name, price, hides } }, { upsert: true });
+    }
   } catch (e) {
     await undo(); // never show days that aren't on the bill
     throw e;

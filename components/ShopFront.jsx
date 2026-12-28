@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { fillNb } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 
@@ -30,12 +31,13 @@ export default function ShopFront({ url, name = "", className = "", caption = tr
           </span>
         )}
       </button>
-      {big && (
+      {big && createPortal(
         <div role="dialog" aria-modal="true" aria-label={t.shopPhotoAria} className="nb-fade fixed inset-0 z-[60] grid place-items-center bg-black/85 p-3" onClick={() => setBig(false)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={url} alt={name ? `${name}, ${t.shopFront}` : t.shopFront} className="max-h-[88dvh] max-w-full rounded-xl object-contain shadow-2xl" />
           <button type="button" aria-label={t.closePhoto} className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow active:scale-90">✕</button>
-        </div>
+        </div>,
+        document.querySelector(".nb-i18n") || document.body
       )}
     </>
   );
