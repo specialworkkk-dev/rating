@@ -7,6 +7,16 @@ import { btnSecondary, card } from "@/components/ui";
 
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
 
+/** A labelled card that holds several related settings, one under the other, with a thin line between them. (Outside the page component so typing in a box is never reset.) */
+function Group({ title, children }) {
+  return (
+    <div className="space-y-2">
+      <p className="px-1 text-xs font-bold tracking-wide text-stone-500 uppercase">{title}</p>
+      <section className={`${card} divide-y divide-stone-200 [&>*]:py-5 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0`}>{children}</section>
+    </div>
+  );
+}
+
 /**
  * Everything for one shop's Deals / products-only (lari wala) setup, in one place:
  * product rules, the password link and its extras, the location, and the products with Hide/Show.
@@ -33,8 +43,9 @@ export default function AdminLariTab({ initial, shared, categories = DEAL_CATEGO
   }
 
   return (
-    <div className="space-y-4">
-      <section className={`${card} space-y-3`}>
+    <div className="space-y-5">
+      <Group title="Limits and price">
+      <div className="space-y-3">
         <h2 className="font-semibold">Product rules for this shop</h2>
         <div className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
           <label className="space-y-1">
@@ -59,40 +70,22 @@ export default function AdminLariTab({ initial, shared, categories = DEAL_CATEGO
         <p className="text-sm">
           Live products: <b>{r.deals.length}{r.limit > 0 ? ` / ${r.limit}` : ""}</b> · ❤️ {r.reacts.likes} · ↗️ {r.reacts.shares} · 👆 {r.reacts.clicks}
         </p>
-      </section>
+      </div>
 
-      <section className={card}>
+        {r.access.hasPassword && <FeePanel row={r} onSaved={({ fee, due }) => set({ fee, due })} />}
+      </Group>
+
+      <Group title="Password link">
         <AccessPanel row={r} onChange={(access, limit) => set({ access: { ...r.access, ...access }, ...(limit ? { limit } : {}) })} />
-      </section>
-
-      {r.access.hasPassword && (
-        <section className={card}>
-          <HelpPhonePanel row={r} onSaved={(helpPhone) => set({ access: { ...r.access, helpPhone } })} />
-        </section>
-      )}
-
-      {r.access.hasPassword && (
-        <section className={card}>
-          <FeePanel row={r} onSaved={({ fee, due }) => set({ fee, due })} />
-        </section>
-      )}
+        {r.access.hasPassword && <HelpPhonePanel row={r} onSaved={(helpPhone) => set({ access: { ...r.access, helpPhone } })} />}
+      </Group>
 
       {r.access.on && (
-        <section className={card}>
+        <Group title="What the app shows about this shop">
           <CategoryPanel row={r} categories={categories} onSaved={(dealsCat) => set({ dealsCat })} />
-        </section>
-      )}
-
-      {r.access.on && (
-        <section className={card}>
           <ShopPhonePanel row={r} onSaved={(publicPhone) => set({ publicPhone })} />
-        </section>
-      )}
-
-      {r.access.on && (
-        <section className={card}>
           <LocationPanel row={r} onSaved={(loc) => set({ loc, hasLocation: true, area: loc.area })} />
-        </section>
+        </Group>
       )}
 
       <section className={`${card} space-y-3`}>

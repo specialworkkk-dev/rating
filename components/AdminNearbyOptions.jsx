@@ -50,7 +50,7 @@ export default function AdminNearbyOptions({ initial }) {
       <div className="mt-3 space-y-4">
         {GROUPS.map((g) => (
           <div key={g.title} className="space-y-2">
-            <h3 className="text-sm font-semibold text-stone-700">{g.title}</h3>
+            <h2 className="text-sm font-semibold text-stone-700">{g.title}</h2>
             {g.items.map(([key, title, text]) => (
               <label key={key} className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" checked={Boolean(on[key])} disabled={busy === key} onChange={(e) => flip(key, e.target.checked)} data-testid={`opt-${key}`} />

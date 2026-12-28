@@ -3,6 +3,7 @@ import Link from "next/link";
 import DashboardHero from "@/components/DashboardHero";
 import OwnerActions from "@/components/OwnerActions";
 import { getOwnerLang } from "@/lib/ownerLangServer";
+import { tr } from "@/lib/ownerLang";
 import Offer from "@/models/Offer";
 import FairReviewRules from "@/components/FairReviewRules";
 import FairRulesAgree from "@/components/FairRulesAgree";
@@ -68,6 +69,7 @@ export default async function DashboardPage({ searchParams }) {
   const sparkDays = range === "7" ? 7 : 30;
   // Everything loads in parallel; the day-by-day series feeds the sparklines.
   const lang = await getOwnerLang();
+  const words = tr(lang);
   const [stats, base, series, everRated, spike, termsVersion, hold, sentAny, shopPageDoc, oldFeedbackCount] = await Promise.all([
     getShopStats(shop._id, sinceFor(range)),
     siteUrl(),
@@ -160,16 +162,28 @@ export default async function DashboardPage({ searchParams }) {
           ratingUrl={ratingUrl}
           version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${shop.qrSigned ? shop.qrVersion || 1 : 0}-${POSTER_DESIGN}-${await brandVersion(shop)}`}
         />
-        <ShopSocialCard instagram={shop.instagramUrl || ""} facebook={shop.facebookUrl || ""} />
-        {(shop.offersEnabled || shopPageLive) && (
-          <LinkCardSetup
-            baseUrl={base}
-            slug={shop.slug}
-            shopName={shop.name}
-            initial={plainLinkCard(shop.linkCard)}
-            can={{ offers: Boolean(shop.offersEnabled), shop: shopPageLive }}
-          />
-        )}
+        {/* The poster above is the main thing to share. The extras (social buttons, Link card) wait in one closed box so the page stays short. */}
+        <details className="group" data-testid="more-share">
+          <summary className={`${card} flex cursor-pointer list-none items-center justify-between gap-3 !py-3`}>
+            <span>
+              <span className="block font-semibold">{words.moreShare}</span>
+              <span className="block text-xs text-muted">{shop.offersEnabled || shopPageLive ? words.moreShareSub : words.moreShareSub1}</span>
+            </span>
+            <span aria-hidden="true" className="text-stone-500 transition group-open:rotate-180">▾</span>
+          </summary>
+          <div className="mt-4 space-y-4">
+            <ShopSocialCard instagram={shop.instagramUrl || ""} facebook={shop.facebookUrl || ""} />
+            {(shop.offersEnabled || shopPageLive) && (
+              <LinkCardSetup
+                baseUrl={base}
+                slug={shop.slug}
+                shopName={shop.name}
+                initial={plainLinkCard(shop.linkCard)}
+                can={{ offers: Boolean(shop.offersEnabled), shop: shopPageLive }}
+              />
+            )}
+          </div>
+        </details>
         {shop.rulesAcceptedAt && (
           <details className={`${card} group`}>
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">

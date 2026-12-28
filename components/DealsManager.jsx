@@ -485,7 +485,12 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
 
   // Lari wala, when the admin has it on: the products come first and the one-time setup cards fold below. The cards that block adding a
   // product (the shop photo, the location) stay on top until they are done, so a new vendor still does them first.
-  const productsFirst = Boolean(lari?.first) && Boolean(loc) && !needFront;
+  // The same tidy order is used for a full shop owner once the shop is set up (place saved, photo done): products first, the settings in one closed box.
+  // A full owner's order is decided when the page opens, so it does not jump about while they are saving the place or the photo.
+  const [readyAtStart] = useState(() => Boolean(loc) && !needFront);
+  const productsFirst = lari ? Boolean(lari.first) && Boolean(loc) && !needFront : readyAtStart;
+  // "1. Where is your shop?" / "2. Add a product" only make sense while setting up. Once the settings are folded away the numbers would point at nothing.
+  const unnumber = (t) => (productsFirst ? String(t).replace(/^\s*\d+\s*[.)]\s*/, "") : t);
   const setupBlocks = (
     <>
       {canUploadPhoto && (
@@ -541,7 +546,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       )}
 
       <section className={`${card} space-y-3`}>
-        <h2 className="text-lg font-bold">{w.dlWhere}</h2>
+        <h2 className="text-lg font-bold">{unnumber(w.dlWhere)}</h2>
         {loc && !editingLoc ? (
           <>
             <p className="text-sm text-stone-700">
@@ -656,7 +661,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     <>
       <section className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">{w.dlAdd}</h2>
+          <h2 className="text-lg font-bold">{unnumber(w.dlAdd)}</h2>
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${full ? "bg-amber-100 text-amber-900" : "bg-emerald-50 text-emerald-800"}`}>
             {fill(w.dlUsed, { a: used, b: limit })}
           </span>
@@ -849,7 +854,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const hasProducts = deals.length > 0 || ended.length > 0;
   return (
     <div className="space-y-5">
-      {!productsFirst && numbers && <NumbersCard n={numbers} w={w} />}
+      {(!productsFirst || !lari) && numbers && <NumbersCard n={numbers} w={w} />}
       {fee && (
         <section className={`space-y-1 rounded-2xl p-4 ring-1 ${FEE_TONE[fee.state] || FEE_TONE.ok}`} data-testid="fee-card" aria-label={w.dlFeeTitle}>
           <p className="text-xs font-semibold tracking-wide uppercase opacity-80">{w.dlFeeTitle}</p>
@@ -876,7 +881,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           <details className="rounded-2xl bg-white ring-1 ring-stone-200" data-testid="setup-fold">
             <summary className="cursor-pointer list-none px-4 py-3.5 text-base font-bold">⚙️ {w.dlSetupTitle}</summary>
             <div className="space-y-5 px-3 pb-4">
-              {numbers && <NumbersCard n={numbers} w={w} />}
+              {lari && numbers && <NumbersCard n={numbers} w={w} />}
               {setupBlocks}
             </div>
           </details>

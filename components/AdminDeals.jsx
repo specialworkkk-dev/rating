@@ -143,7 +143,7 @@ function GuideSwitches({ initial }) {
 }
 
 /** Per-shop product limit, how many products are live, and how many people tapped each shop. */
-export default function AdminDeals({ rows: initial, shared: initialShared, guide: initialGuide, view }) {
+export default function AdminDeals({ rows: initial, shared: initialShared, guide: initialGuide, view, children }) {
   const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [shared, setShared] = useState(initialShared);
@@ -213,9 +213,24 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
         <p className="text-sm text-muted">Choose which shops can list discounted products, and how many. See how many people opened, got directions to, or called each shop. Each person counts once a day.</p>
       </div>
 
-      <SharedRules shared={shared} onSaved={(v) => setShared((s) => ({ ...s, ...v }))} />
-      <PhotoSlotSwitch shared={shared} onSaved={(v) => setShared((s) => ({ ...s, ...v }))} />
-      <GuideSwitches initial={initialGuide} />
+      {/* The settings that apply to every shop sit in one closed box, so the shops (what is opened most) come first. Nothing inside is changed. */}
+      <details className="group" data-testid="shared-settings">
+        <summary className={`${card} flex cursor-pointer list-none items-center justify-between gap-3 !py-3`}>
+          <span>
+            <span className="block text-base font-bold">⚙️ Settings for all shops</span>
+            <span className="block text-xs text-muted">
+              Listed {shared.maxDays ?? 60} days · {shared.price ? `₹${shared.price} per product per day` : "free"} · photo slots {shared.slotsOn ? "on" : "off"} · walking help · new options
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-stone-500 transition group-open:rotate-180">▾</span>
+        </summary>
+        <div className="mt-3 space-y-5">
+          {children}
+          <SharedRules shared={shared} onSaved={(v) => setShared((s) => ({ ...s, ...v }))} />
+          <PhotoSlotSwitch shared={shared} onSaved={(v) => setShared((s) => ({ ...s, ...v }))} />
+          <GuideSwitches initial={initialGuide} />
+        </div>
+      </details>
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex rounded-xl bg-stone-200/60 p-1 text-sm" role="group" aria-label="Period">
@@ -247,7 +262,7 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
       {msg && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{msg}</p>}
 
       <div className={`${card} overflow-x-auto !p-0`}>
-        <table className="w-full min-w-[52rem] text-left text-sm">
+        <table className="w-full min-w-[46rem] text-left text-sm">
           <thead className="bg-stone-50 text-xs text-stone-600 uppercase">
             <tr>
               <th className="px-3 py-2">Shop</th>
@@ -255,17 +270,14 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
               <th className="px-3 py-2">Days limit</th>
               <th className="px-3 py-2">₹ / product / day</th>
               <th className="px-3 py-2">Live products</th>
-              <th className="px-3 py-2 text-right">Opened</th>
-              <th className="px-3 py-2 text-right">Directions</th>
-              <th className="px-3 py-2 text-right">Calls</th>
-              <th className="px-3 py-2 text-right" title="Customers who liked, shared or opened this shop’s products (all its products, counted once per person)">❤️ ↗️ 👆 on products</th>
-              <th className="px-3 py-2" />
+              <th className="px-3 py-2" title="How many people opened the shop, got directions or called (each person once a day), and how many liked, shared or opened its products">Customers</th>
+              <th className="px-3 py-2"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
             {shown.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-3 py-6 text-center text-muted">{q || onlyOn ? "No shop matches." : "No shops yet."}</td>
+                <td colSpan={7} className="px-3 py-6 text-center text-muted">{q || onlyOn ? "No shop matches." : "No shops yet."}</td>
               </tr>
             )}
             {shown.map((r) => {
@@ -314,11 +326,11 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
                       <FieldCell row={r} field="price" label="Price per product per day" value={r.price} placeholder={String(shared.price ?? 0)} min="0" max="1000" step="0.5" onSaved={(n) => setRows((all) => all.map((x) => (x.id === r.id ? { ...x, price: n } : x)))} />
                     </td>
                     <td className="px-3 py-2">{r.deals.length}{r.limit > 0 ? ` / ${r.limit}` : ""}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{t.open}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{t.directions}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{t.call}</td>
-                    <td className="px-3 py-2 text-right text-xs font-semibold whitespace-nowrap" data-testid="shop-reactions">
-                      ❤️ {r.reacts.likes} · ↗️ {r.reacts.shares} · 👆 {r.reacts.clicks}
+                    <td className="px-3 py-2 text-xs text-stone-700">
+                      <p className="flex flex-wrap gap-x-2 font-semibold text-ink" data-testid="shop-taps"><span className="whitespace-nowrap">{t.open} opened</span><span className="whitespace-nowrap">· {t.directions} directions</span><span className="whitespace-nowrap">· {t.call} calls</span></p>
+                      <p className="mt-1 whitespace-nowrap" data-testid="shop-reactions" title="Customers who liked, shared or opened this shop’s products (all its products, counted once per person)">
+                        ❤️ {r.reacts.likes} · ↗️ {r.reacts.shares} · 👆 {r.reacts.clicks} <span className="text-muted">on products</span>
+                      </p>
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
                       <Link href={`/app/admin/shops/${r.id}?tab=lari`} className={`${btnSecondary} !px-2.5 !py-1 !text-xs`} title="Password link, QR page, location, limits and products for this shop">
@@ -333,7 +345,7 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
                   </tr>
                   {open?.id === r.id && (
                     <tr className="bg-stone-50">
-                      <td colSpan={10} className="px-3 py-3">
+                      <td colSpan={7} className="px-3 py-3">
                         <div className="sticky left-0 w-[calc(100vw-3.5rem)] max-w-3xl">
                         <ul className="space-y-2">
                           {r.deals.map((d) => (
