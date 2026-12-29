@@ -105,8 +105,9 @@ function PathScene({ shop, deal }) {
  * The walk preview: shown when a customer taps Directions (if the admin switched it on). The animated path, how far and how long, which way
  * to head, whether the shop is open, how many are going today, how long the offer lasts, the shop photo and the owner's landmark / entrance
  * photo. "Start walking" opens Google Maps in walking mode and counts the directions tap; "Skip preview" does the same at once and is remembered.
+ * `deal` is empty when they go to the shop itself (from its page or card): then `best`, the shop's biggest discount, is said instead.
  */
-export default function WalkGuide({ deal, shop, onClose, onSkip }) {
+export default function WalkGuide({ deal, shop, best = null, onClose, onSkip }) {
   const { t } = useNb();
   const box = useRef(null);
   const [from] = useState(() => (typeof window === "undefined" ? null : savedLocation()));
@@ -153,7 +154,8 @@ export default function WalkGuide({ deal, shop, onClose, onSkip }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <NearbyHours hours={shop.hours} />
           {shop.going > 0 && <p className="text-xs font-bold text-emerald-800">{fillNb(t.goingToday, { n: shop.going })}</p>}
-          <TimeChip d={deal} />
+          {deal && <TimeChip d={deal} />}
+          {!deal && best > 0 && <span className="rounded-md bg-rose-600 px-2 py-0.5 text-xs font-extrabold text-white" data-testid="walk-best">🏷️ {fillNb(t.upTo, { n: best })}</span>}
         </div>
         {shop.landmark && (
           <p className="rounded-2xl bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950 ring-1 ring-amber-200" data-testid="walk-landmark">

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import DirectionsButton from "@/components/DirectionsButton";
 import { tap } from "@/components/nearbyTap";
-import { pruneHeading, rememberHeading } from "@/components/nearbyRecent";
+import { pruneHeading } from "@/components/nearbyRecent";
 import { teach } from "@/components/nearbyTaste";
 import { pruneCopies } from "@/components/nearbySavedCopies";
 import { shareOut } from "@/components/useNearbySaved";
@@ -10,9 +11,10 @@ import { istToday } from "@/lib/dealsCore";
 import { shareShopText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 
-/** Counts the visit, and the two big buttons count a tap before they open Maps or the phone. */
-export default function NearbyShopActions({ slug, directionsUrl, phone, name = "", area = "", best = null, liveIds = null }) {
+/** Counts the visit, and the two big buttons: Directions (the walk preview, then Maps; `walkOn` = the admin has the preview on) and Call. */
+export default function NearbyShopActions({ shop, walkOn = false, best = null, liveIds = null }) {
   const { t } = useNb();
+  const { slug, phone, name, area } = shop;
   useEffect(() => {
     tap(slug, "open");
     teach("page", { slug });
@@ -50,9 +52,9 @@ export default function NearbyShopActions({ slug, directionsUrl, phone, name = "
         <span className="ml-auto text-xl font-black text-emerald-700 motion-safe:animate-bounce" aria-hidden="true">⬇</span>
       </p>
     <div className="grid grid-cols-[1fr_1fr_auto] gap-2.5">
-      <a href={directionsUrl} target="_blank" rel="noopener noreferrer" onClick={() => { tap(slug, "directions"); rememberHeading({ slug, name, area, phone }); }} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-bold text-white shadow-sm ring-4 ring-amber-300/70 active:scale-[0.98]">
+      <DirectionsButton shop={shop} best={best} walkOn={walkOn} again className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-bold text-white shadow-sm ring-4 ring-amber-300/70 active:scale-[0.98]" testid="shop-go">
         {t.directions}
-      </a>
+      </DirectionsButton>
       {tel ? (
         <a href={`tel:${tel}`} onClick={() => tap(slug, "call")} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-bold text-white shadow-sm active:scale-[0.98]">
           {t.call}

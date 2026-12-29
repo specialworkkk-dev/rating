@@ -9,9 +9,10 @@ import Link from "next/link";
 import { fillNb, fmtDistT } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 import NearbyHours from "@/components/NearbyHours";
+import DirectionsButton from "@/components/DirectionsButton";
 import { OffBadge, Photo, inr } from "@/components/NearbyDeal";
-import { mapsUrl, openProduct, tap } from "@/components/nearbyTap";
-import { forgetHeading, rememberHeading } from "@/components/nearbyRecent";
+import { openProduct } from "@/components/nearbyTap";
+import { forgetHeading } from "@/components/nearbyRecent";
 import { markPaid } from "@/components/nearbyTaste";
 import { shopTier } from "@/lib/nearbyRank";
 
@@ -96,9 +97,9 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
 
       <div className="grid grid-cols-[1fr_auto] gap-2 px-3.5 pb-3.5">
         {Number.isFinite(s.lat) && Number.isFinite(s.lng) ? (
-          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions", info); rememberHeading(info); }} className="rounded-xl bg-emerald-700 min-h-11 py-3 text-center flex items-center justify-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]">
+          <DirectionsButton shop={info} best={s.bestPercent} className="rounded-xl bg-emerald-700 min-h-11 py-3 text-center flex items-center justify-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" testid="card-go">
             {t.directionsGet}
-          </a>
+          </DirectionsButton>
         ) : (
           <span />
         )}
@@ -136,9 +137,9 @@ export function TodaysPick({ pick }) {
       </div>
       <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
         {has ? (
-          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions"); rememberHeading(s, d); }} className="flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="pick-go">
+          <DirectionsButton shop={sheetShop(s)} deal={d} className="flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white shadow-sm active:scale-[0.98]" testid="pick-go">
             🧭 {t.goNow}
-          </a>
+          </DirectionsButton>
         ) : <span />}
         <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-sm font-bold text-stone-800 ring-1 ring-stone-300 active:scale-[0.98]">{t.pickSee}</Link>
       </div>
