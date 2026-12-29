@@ -1,7 +1,8 @@
 import AdminSubTabs from "@/components/AdminSubTabs";
 import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
 import OverdueList from "@/components/OverdueList";
-import { overdueShops } from "@/lib/dealsOverdue";
+import Pagination from "@/components/Pagination";
+import { overduePage } from "@/lib/dealsOverdue";
 import { can } from "@/lib/permissions";
 import { requirePagePerm } from "@/lib/session";
 
@@ -10,10 +11,12 @@ export const dynamic = "force-dynamic";
 
 const pill = "rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200";
 
+const hrefFor = (n) => `/app/admin/deals/overdue${n > 1 ? `?page=${n}` : ""}`;
+
 /** Shops on a fixed monthly advertising price whose payment date has passed. Paid ones leave the list; the list downloads as Excel or CSV. */
-export default async function OverduePage() {
+export default async function OverduePage({ searchParams }) {
   const me = await requirePagePerm("deals_billing");
-  const { rows } = await overdueShops();
+  const { rows, count, rupees, page, pages, per } = await overduePage((await searchParams).page);
   return (
     <div className="space-y-5">
       <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
@@ -23,7 +26,8 @@ export default async function OverduePage() {
         <a href="/api/admin/deals/overdue?format=csv" className={pill} data-testid="overdue-csv">⬇ CSV</a>
       </div>
       <p className="text-sm text-muted">Shops with a fixed monthly advertising price whose due date has passed. Their products stay on the app. Once a shop pays, mark it paid and it leaves this list.</p>
-      <OverdueList initial={rows} canMark={can(me, "deals")} />
+      <OverdueList rows={rows} count={count} rupees={rupees} canMark={can(me, "deals")} />
+      {pages > 1 && <Pagination page={page} pages={pages} total={count} pageSize={per} sizes={false} noun="shops" hrefFor={hrefFor} />}
     </div>
   );
 }

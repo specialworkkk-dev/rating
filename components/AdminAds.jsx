@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "@/components/ui";
 import AdPicture from "@/components/AdPicture";
+import ShopPicker from "@/components/ShopPicker";
 import { AD_MAX_SHOWN, adStatus, ctr } from "@/lib/adsCore";
 import { fmtRs } from "@/lib/dealsBillingCore";
 import { withPhotoImage } from "@/lib/readPhoto";
@@ -83,7 +84,7 @@ function Preview({ src, alt, kind = "link" }) {
   );
 }
 
-function Editor({ start, uploads, places, placesCapped, onSaved, onCancel }) {
+function Editor({ start, uploads, places, onSaved, onCancel }) {
   const [f, setF] = useState(start.form);
   const [busy, setBusy] = useState(false);
   const [up, setUp] = useState(null); // the slot being uploaded
@@ -119,9 +120,7 @@ function Editor({ start, uploads, places, placesCapped, onSaved, onCancel }) {
     setF((x) => (m ? { ...x, lat: m[1], lng: m[2] } : { ...x, lat: v }));
   };
 
-  function pickPlace(id) {
-    const p = places.find((x) => x.id === id);
-    if (!p) return;
+  function pickPlace(p) {
     setF((x) => ({ ...x, lat: String(p.lat), lng: String(p.lng) }));
     setGeo(`Centre set to ${p.name}${p.area ? ` (${p.area})` : ""}.`);
   }
@@ -227,15 +226,9 @@ function Editor({ start, uploads, places, placesCapped, onSaved, onCancel }) {
         {f.areaOn && (
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-              <label className={label}>Around which shop?
-                <select className={`${smallInputClass} mt-1`} value="" onChange={(e) => pickPlace(e.target.value)} data-testid="ad-place">
-                  <option value="">{places.length ? "Choose a shop…" : "No shop has a saved location yet"}</option>
-                  {places.map((p) => <option key={p.id} value={p.id}>{p.name}{p.area ? ` — ${p.area}` : ""}</option>)}
-                </select>
-              </label>
+              <ShopPicker screen="ads" first={places} label="Around which shop?" none="No shop has a saved location yet" onPick={pickPlace} testid="ad-place" />
               <div className="flex items-end"><button type="button" onClick={useHere} className={`${btnSecondary} w-full sm:w-auto`} data-testid="ad-here">📍 Use my location now</button></div>
             </div>
-            {placesCapped && <p className="text-xs text-stone-500">Only the first {places.length} shops (by name) are listed. For any other shop, use “Use my location now” or type its latitude and longitude below.</p>}
             {geo && <p role="status" className="text-sm text-stone-600">{geo}</p>}
             <div>
               <p className={label}>How far around it?</p>
@@ -311,7 +304,7 @@ function Report({ id }) {
 }
 
 /** The admin's Ads page: the master switch, every campaign with its figures, and the editor. */
-export default function AdminAds({ initial, initialOn, today, uploads, places = [], placesCapped = false }) {
+export default function AdminAds({ initial, initialOn, today, uploads, places }) {
   const router = useRouter();
   const [ads, setAds] = useState(initial);
   const [on, setOn] = useState(initialOn);
@@ -355,7 +348,7 @@ export default function AdminAds({ initial, initialOn, today, uploads, places = 
   const tot = ads.reduce((s, a) => ({ v: s.v + a.views, c: s.c + a.clicks }), { v: 0, c: 0 });
 
   if (edit) {
-    return <Editor start={edit} uploads={uploads} places={places} placesCapped={placesCapped} onCancel={() => setEdit(null)} onSaved={async (text) => { setEdit(null); await reload(); setMsg({ ok: true, text }); }} />;
+    return <Editor start={edit} uploads={uploads} places={places} onCancel={() => setEdit(null)} onSaved={async (text) => { setEdit(null); await reload(); setMsg({ ok: true, text }); }} />;
   }
 
   return (

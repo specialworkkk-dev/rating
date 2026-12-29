@@ -5,6 +5,7 @@ import { copyText } from "@/lib/bannerCaption";
 import { drawPromo, promoFile } from "@/lib/nearbyPromoCanvas";
 import { loadBrandImage } from "@/lib/posterBrandCanvas";
 import { nearbyUrl, PROMO_LANGS, PROMO_SHAPES, PROMO_THEMES, promoWords } from "@/lib/nearbyPromoCore";
+import ShopPicker from "@/components/ShopPicker";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "@/components/ui";
 
 const chipOn = "rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-white";
@@ -12,13 +13,12 @@ const chipOff = "rounded-lg bg-stone-100 px-3 py-1.5 text-sm font-medium text-st
 
 const offerFields = (o) => ({ l1: o.l1, l2: o.l2, sub: o.sub, b1: o.badge[0], b2: o.badge[1], b3: o.badge[2] });
 
-/** Advertisement picture for the Nearby Deals app (or one shop in it): preview, download, share, WhatsApp message. */
+/** Advertisement picture for the Nearby Deals app (or one shop in it): preview, download, share, WhatsApp message. `shops`: { rows, total } for the search box. */
 export default function NearbyPromo({ origin, shops, brand = null }) {
-  const [slug, setSlug] = useState(""); // "" = the whole app
+  const [shop, setShop] = useState(null); // null = the whole app; changed only by an explicit choice, never by what is typed in the search box
   const [lang, setLang] = useState("en");
   const [theme, setTheme] = useState("sky");
   const [shape, setShape] = useState("square");
-  const shop = shops.find((s) => s.slug === slug) || null;
   const url = nearbyUrl(origin, shop?.slug);
   const defaults = useMemo(() => promoWords(lang, shop), [lang, shop]);
   // The "Nearby Deals" logo and line above the QR. Starts on for the whole-app picture and for a shop that has it switched on; the admin can change it for this picture.
@@ -106,17 +106,16 @@ export default function NearbyPromo({ origin, shops, brand = null }) {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
       <div className="order-2 space-y-4 lg:order-1">
         <section className={`${card} space-y-4`}>
-          <label className="block text-sm font-medium">
-            This advertisement is for
-            <select value={slug} onChange={(e) => setSlug(e.target.value)} className={`${smallInputClass} mt-1`}>
-              <option value="">The whole Nearby Deals app (all shops)</option>
-              {shops.map((s) => (
-                <option key={s.slug} value={s.slug}>
-                  {s.name}{s.area ? ` · ${s.area}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="space-y-2">
+            <div>
+              <p className="text-sm font-medium">This advertisement is for</p>
+              <p className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold ring-1 ring-sky-200" data-testid="promo-for">
+                <span className="min-w-0 break-words">{shop ? `${shop.name}${shop.area ? ` · ${shop.area}` : ""}` : "The whole Nearby Deals app (all shops)"}</span>
+                {shop && <button type="button" onClick={() => setShop(null)} className="text-xs font-semibold underline" data-testid="promo-all">Use the whole app</button>}
+              </p>
+            </div>
+            <ShopPicker screen="share" first={shops} label="Or make it for one shop" none="No shop has a saved location yet" onPick={(s) => setShop((old) => (old?.slug === s.slug ? old : s))} testid="promo-shop" />
+          </div>
           {brand && (
             <label className="flex items-start gap-2 rounded-xl bg-stone-50 px-3 py-2 text-sm" data-testid="brand-toggle">
               <input type="checkbox" checked={brandOn} onChange={(e) => setBrandOn(e.target.checked)} className="mt-0.5 size-4" />

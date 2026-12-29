@@ -11,7 +11,7 @@ import NearbyAlerts from "@/components/NearbyAlerts";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
 import { fresh, isEco, setEco } from "@/components/nearbyEco";
-import { scrollBehavior } from "@/components/nearbyTap";
+import { scrollBehavior, who } from "@/components/nearbyTap";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { useRecent } from "@/components/nearbyRecent";
 import { copyOf, keepCopy } from "@/components/nearbySavedCopies";
@@ -312,7 +312,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         if (category) qs.set("cat", category);
         if (askUnder != null) qs.set("u", String(askUnder));
         if (ck) qs.set("c", ck);
-        const json = await fetch(`/api/nearby?${qs}`, { signal: ctl.signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
+        // The phone's anonymous id goes along in a header (never in the address), so that one phone's searches are not held against the many others on the same mobile network.
+        const id = who();
+        const json = await fetch(`/api/nearby?${qs}`, { signal: ctl.signal, headers: id ? { "x-nb-id": id } : {} }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
         if (!Array.isArray(json.shops)) throw new Error("bad");
         setFound({ key: searchKey, shops: json.shops });
         if (!json.shops.length && searchable(q)) note("search_none"); // the words themselves are not counted anywhere

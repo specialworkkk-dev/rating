@@ -1,9 +1,10 @@
 import AdminSubTabs from "@/components/AdminSubTabs";
 import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
 import Link from "next/link";
+import Pagination from "@/components/Pagination";
 import { card } from "@/components/ui";
 import { addMonths, describe, fmtRs, isMonthKey } from "@/lib/dealsBillingCore";
-import { monthReport } from "@/lib/dealsBillingReport";
+import { monthReport, withItems } from "@/lib/dealsBillingReport";
 import { istToday } from "@/lib/dealsCore";
 import { requirePagePerm } from "@/lib/session";
 
@@ -14,6 +15,13 @@ const monthName = (m) => new Intl.DateTimeFormat("en-IN", { month: "long", year:
 const dayName = (k) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${k}T00:00:00Z`));
 const pill = "rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200";
 
+const PER = 50; // shops on one page of each of the two lists
+const onPage = (list, wanted) => {
+  const pages = Math.max(1, Math.ceil(list.length / PER));
+  const page = Math.min(Math.max(1, Math.floor(Number(wanted)) || 1), pages);
+  return { page, pages, total: list.length, rows: list.slice((page - 1) * PER, page * PER) };
+};
+
 /** What each shop owes for Nearby Deals: products × days × price, for any month. Payment is collected outside the app. */
 export default async function DealsBillingPage({ searchParams }) {
   const me = await requirePagePerm("deals_billing");
@@ -21,6 +29,11 @@ export default async function DealsBillingPage({ searchParams }) {
   const thisMonth = istToday().slice(0, 7);
   const month = isMonthKey(q?.month) && q.month <= thisMonth ? q.month : thisMonth;
   const r = await monthReport(month);
+  // The totals are over every shop; the two lists are shown 50 shops at a time, each with its own page number in the address.
+  const flat = onPage(r.flat, q?.fixed);
+  const list = onPage(r.rows, q?.page);
+  const shown = await withItems(list.rows, r);
+  const hrefFor = (page, fixed) => `/app/admin/deals/billing?${new URLSearchParams({ month, ...(page > 1 ? { page } : {}), ...(fixed > 1 ? { fixed } : {}) })}`;
   const prev = addMonths(month, -1);
   const next = addMonths(month, 1);
 
@@ -54,7 +67,7 @@ export default async function DealsBillingPage({ searchParams }) {
             <p className="text-lg font-bold">{fmtRs(r.flatTotal)} <span className="text-xs font-normal text-muted">a month</span></p>
           </div>
           <ul className="divide-y divide-stone-100 text-sm">
-            {r.flat.map((f) => (
+            {flat.rows.map((f) => (
               <li key={f.shopId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
                 <Link href={`/app/admin/shops/${f.shopId}?tab=lari`} className="min-w-0 flex-1 font-medium underline">{f.name}</Link>
                 <span className="font-bold">{fmtRs(Math.round(f.fee * 100))}</span>
@@ -64,6 +77,7 @@ export default async function DealsBillingPage({ searchParams }) {
               </li>
             ))}
           </ul>
+          {flat.pages > 1 && <Pagination page={flat.page} pages={flat.pages} total={flat.total} pageSize={PER} sizes={false} noun="shops" hrefFor={(n) => hrefFor(list.page, n)} />}
         </section>
       )}
 
@@ -71,7 +85,7 @@ export default async function DealsBillingPage({ searchParams }) {
         r.flat.length > 0 ? null : <p className="rounded-2xl bg-stone-100 px-4 py-8 text-center text-sm text-muted">No products were listed this month.</p>
       ) : (
         <ul className="space-y-3">
-          {r.rows.map((row) => (
+          {shown.map((row) => (
             <li key={row.shopId} className={`${card} !p-4`}>
               <details>
                 <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1">
@@ -110,6 +124,7 @@ export default async function DealsBillingPage({ searchParams }) {
           ))}
         </ul>
       )}
+      {list.pages > 1 && <Pagination page={list.page} pages={list.pages} total={list.total} pageSize={PER} sizes={false} noun="shops" hrefFor={(n) => hrefFor(n, flat.page)} />}
       <p className="text-xs text-muted">A day is charged for each India calendar day a product is on the app, including the day it was added. A product removed early stops being charged from the next day. Days the product was hidden by you are not charged. Payment is collected outside the app.</p>
     </div>
   );

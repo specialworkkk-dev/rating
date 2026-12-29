@@ -16,9 +16,9 @@ function pageList(page, pages) {
 
 /**
  * Works in both worlds: pass `hrefFor(page)` for links (server pages) or
- * `onChange(page)` for buttons (client components).
+ * `onChange(page)` for buttons (client components). `sizes={false}`: a list with a fixed page size (no "Show [10] per page").
  */
-export default function Pagination({ page, pages, total, pageSize, hrefFor, onChange, onPageSizeChange, noun = "items" }) {
+export default function Pagination({ page, pages, total, pageSize, hrefFor, onChange, onPageSizeChange, noun = "items", sizes = true }) {
   if (total === 0) return null;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
@@ -56,7 +56,7 @@ export default function Pagination({ page, pages, total, pageSize, hrefFor, onCh
         Showing <span className="font-medium text-ink tabular-nums">{fmtNum(from)}–{fmtNum(to)}</span> of{" "}
         <span className="font-medium text-ink tabular-nums">{fmtNum(total)}</span> {noun}
       </p>
-      <PageSizeSelect value={pageSize} onChange={onPageSizeChange} />
+      {sizes && <PageSizeSelect value={pageSize} onChange={onPageSizeChange} />}
       </div>
       {pages > 1 && (
         <div className="flex items-center gap-1">

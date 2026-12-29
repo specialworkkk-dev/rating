@@ -10,7 +10,7 @@ const MAX = 100;
 
 /**
  * "Same building": give many shops one pin at once (each keeps its own area, address, floor line and photos).
- * Body: { ids: [shopId…], place | { lat, lng }, area? }  → saves it and answers { updated, skipped, before } ("before" is what each changed shop had, so the page can undo).
+ * Body: { ids: [shopId…], place | { lat, lng }, area? }  → saves it and answers { updated, skipped, before, after } ("before" is what each changed shop had, so the page can undo; "after" what it has now).
  *   or  { restore: [{ id, loc }…] }  → puts each shop's location back exactly as it was (the undo; loc null = the shop had none).
  */
 export async function PUT(req) {
@@ -53,5 +53,6 @@ export async function PUT(req) {
     clearNearbyCache();
   }
   const before = shops.filter((s) => plan.updates.some((u) => u.id === s.id)).map((s) => ({ id: s.id, loc: s.loc })); // loc null: it had no pin, so undo removes the one we gave it
-  return Response.json({ ok: true, updated: plan.updates.length, moved: plan.updates.map((u) => ({ id: u.id, km: u.movedKm })), skipped: plan.skipped, before });
+  const after = plan.updates.map((u) => ({ id: u.id, loc: { lat: u.location.lat, lng: u.location.lng, area: u.location.area || "", address: u.location.address || "" } }));
+  return Response.json({ ok: true, updated: plan.updates.length, moved: plan.updates.map((u) => ({ id: u.id, km: u.movedKm })), skipped: plan.skipped, before, after });
 }

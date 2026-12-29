@@ -38,12 +38,11 @@ export default async function AdminDealsPage({ searchParams }) {
   const rx = q ? new RegExp(escapeRx(q), "i") : null;
   const filter = { ...(onlyOn ? { dealsLimit: { $gt: 0 } } : {}), ...(rx ? { $or: [{ name: rx }, { slug: rx }, { "dealsLocation.area": rx }] } : {}) };
 
-  const [index, t7, t30, tAll, accessDocs, shared, reacts, liveCounts, guide, opts] = await Promise.all([
+  const [index, t7, t30, tAll, shared, reacts, liveCounts, guide, opts] = await Promise.all([
     Shop.find(filter).select("name").lean(),
     tapTotals(istToday(new Date(now.getTime() - 6 * 86400e3))),
     tapTotals(istToday(new Date(now.getTime() - 29 * 86400e3))),
     tapTotals(null),
-    DealsAccess.find().select("on hash setAt qrPage showCount showMessages shopPoster").lean(),
     getDealsSettings(),
     shopReactionTotals(),
     sort === "products" ? Deal.aggregate([{ $match: { endsAt: { $gte: now } } }, { $group: { _id: "$shopId", n: { $sum: 1 } } }]) : [],
@@ -59,7 +58,8 @@ export default async function AdminDealsPage({ searchParams }) {
   const pages = Math.max(1, Math.ceil(total / PER));
   const page = Math.min(pages, Math.max(1, parseInt(sp.page, 10) || 1));
   const pageIds = ordered.slice((page - 1) * PER, page * PER).map((x) => x._id);
-  const [shopDocs, liveDeals] = await Promise.all([
+  const [accessDocs, shopDocs, liveDeals] = await Promise.all([
+    DealsAccess.find({ _id: { $in: pageIds } }).select("on hash setAt qrPage showCount showMessages shopPoster").lean(),
     Shop.find({ _id: { $in: pageIds } }).select("name slug status trialEndsAt paidUntil googlePlaceId qrSigned dealsLimit dealsVegShop dealsLandmark dealsEntrance dealsGuideHidden dealsPhotoSlots dealsMaxDays dealsPrice dealsLocation.area dealsLocation.lat dealsLocation.lng dealsLocation.address").lean(),
     Deal.find({ shopId: { $in: pageIds }, endsAt: { $gte: now } }).sort({ createdAt: -1 }).lean(),
   ]);

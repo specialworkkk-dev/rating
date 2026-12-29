@@ -1,11 +1,16 @@
+import { answerSoon } from "@/lib/cronAnswer";
 import { cronAuthorized } from "@/lib/cronAuth";
-import { runReminders } from "@/lib/nearbyPush";
+import { runDue } from "@/lib/nearbyPush";
 
-export const maxDuration = 60;
+export const maxDuration = 300; // with very many phones; lib/nearbyPush.js stops in time
 export const dynamic = "force-dynamic";
 
-/** Sends the "Remind me" notifications that are due. Call it every 15 to 30 minutes with the cron secret. &dry=1 only shows what would go. */
+/**
+ * Sends the "Remind me" notifications that are due, then carries on with a time of day (/api/cron/nearby-push) that still has phones waiting.
+ * Call it every 15 to 30 minutes with the cron secret. &dry=1 only shows which reminders would go.
+ */
 export async function GET(req) {
   if (!cronAuthorized(req)) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  return Response.json(await runReminders({ dry: new URL(req.url).searchParams.get("dry") === "1" }));
+  if (new URL(req.url).searchParams.get("dry") === "1") return Response.json(await runDue({ dry: true }));
+  return answerSoon(runDue(), (r) => Response.json(r));
 }

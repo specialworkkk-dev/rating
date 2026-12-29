@@ -8,10 +8,17 @@ import { fmtRs } from "@/lib/dealsBillingCore";
 
 const dayName = (k) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${k}T00:00:00Z`));
 
-/** The shops whose fixed monthly payment is late. "Mark paid" moves the due date a month on and the shop leaves the list. */
-export default function OverdueList({ initial, canMark }) {
+const keyOf = (r) => `${r.shopId}|${r.due}`;
+
+/**
+ * One page of the shops whose fixed monthly payment is late (`count` shops and `rupees` are over all pages).
+ * "Mark paid" moves the due date a month on and the shop leaves the list.
+ */
+export default function OverdueList({ rows: fromServer, count, rupees, canMark }) {
   const router = useRouter();
-  const [rows, setRows] = useState(initial);
+  const [gone, setGone] = useState(() => new Set()); // just marked paid: left out until the server's fresh list arrives, which no longer has them
+  const rows = fromServer.filter((r) => !gone.has(keyOf(r)));
+  const paidNow = fromServer.filter((r) => gone.has(keyOf(r)));
   const [ask, setAsk] = useState(null);
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -23,7 +30,7 @@ export default function OverdueList({ initial, canMark }) {
       const res = await fetch(`/api/admin/deals/shops/${r.shopId}/fee/paid`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due: r.due }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      setRows((x) => x.filter((y) => y.shopId !== r.shopId));
+      setGone((x) => new Set(x).add(keyOf(r)));
       setMsg({ ok: true, text: `${r.name} marked paid. Next payment due ${dayName(json.due)}.` });
       setAsk(null);
       router.refresh();
@@ -34,18 +41,20 @@ export default function OverdueList({ initial, canMark }) {
     }
   }
 
-  const total = rows.reduce((t, r) => t + Math.round(r.fee * 100), 0);
+  const left = count - paidNow.length;
+  const total = Math.round(rupees * 100) - paidNow.reduce((t, r) => t + Math.round(r.fee * 100), 0);
   return (
     <div className="space-y-4">
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
-      {rows.length === 0 ? (
+      {left <= 0 ? (
         <p className="rounded-2xl bg-emerald-50 px-4 py-8 text-center text-sm font-medium text-emerald-800" data-testid="overdue-empty">No overdue payments. Everyone is up to date. ✅</p>
       ) : (
         <>
           <section className={`${card} flex flex-wrap items-baseline justify-between gap-2`} data-testid="overdue-total">
             <p className="text-3xl font-bold">{fmtRs(total)}</p>
-            <p className="text-sm text-muted">{rows.length} shop{rows.length === 1 ? "" : "s"} overdue</p>
+            <p className="text-sm text-muted">{left} shop{left === 1 ? "" : "s"} overdue</p>
           </section>
+          {rows.length === 0 && <p className="text-sm text-muted">Loading the next shops…</p>}
           <ul className="space-y-3">
             {rows.map((r) => (
               <li key={r.shopId} className={`${card} !p-4`} data-testid="overdue-row">

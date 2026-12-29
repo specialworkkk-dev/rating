@@ -21,6 +21,10 @@ const DealSchema = new mongoose.Schema(
 
 DealSchema.index({ shopId: 1, endsAt: -1 });
 DealSchema.index({ endsAt: 1, hidden: 1 });
+// For the customers' search with very many products (nothing needs them: with few products the database simply reads those).
+DealSchema.index({ name: 1, endsAt: 1, hidden: 1, shopId: 1 }); // which shops have a product with this word: answered from the index alone
+DealSchema.index({ category: 1, endsAt: 1, hidden: 1, newPrice: 1, shopId: 1 }); // the same for a type and a price
+DealSchema.index({ createdAt: -1 }); // the newest products (the city-wide list)
 DealSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.models.Deal || mongoose.model("Deal", DealSchema);

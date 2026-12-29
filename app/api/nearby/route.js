@@ -1,15 +1,15 @@
 import { getAds, getFeatured } from "@/lib/ads";
 import { getNearbyArea, getNearbyGlobal, getNearbySearch } from "@/lib/deals";
-import { AREA_SIZES, cellOf, featuredEverywhere, featuredForCell, parseCell, searchable } from "@/lib/dealsArea";
+import { AREA_SIZES, cellOf, featuredEverywhere, featuredForCell, parseCell, SEARCH_SIZE, searchable } from "@/lib/dealsArea";
 import { DEAL_CATEGORY_IDS } from "@/lib/dealsCore";
 import { getEconomy } from "@/lib/economy";
-import { bodyMemoMs, listCacheSeconds } from "@/lib/economyCore";
+import { bodyMemoMs, listCacheSeconds, searchCacheSeconds } from "@/lib/economyCore";
 import { memoBody } from "@/lib/bodyMemo";
 import { bad } from "@/lib/http";
-import { memLimit } from "@/lib/memLimit";
+import { mayAsk, networkOf } from "@/lib/crowdLimit";
 import { trimCards } from "@/lib/feedCore";
 import { getOpts } from "@/lib/nearbyOpts";
-import { getClientIp, hashIp, ipGroup, MINUTE, tooMany } from "@/lib/rateLimit";
+import { tooMany } from "@/lib/rateLimit";
 
 const BUILD = process.env.NEXT_PUBLIC_BUILD_ID || ""; // which version of the app answers: a phone still running an older one opens the new one (components/NearbyApp.jsx)
 
@@ -29,7 +29,6 @@ const cacheFor = (eco) => {
  * (?lat=&lng= is still accepted and is turned into its square straight away, so an exact position is never used or kept.)
  */
 export async function GET(req) {
-  const ip = hashIp(ipGroup(getClientIp(req)));
   const sp = new URL(req.url).searchParams;
   const q = (sp.get("q") || "").slice(0, 60);
   const cat = sp.get("cat") || "";
@@ -51,13 +50,19 @@ export async function GET(req) {
   const { feed } = await getOpts(); // the products feed: a shop with many products sends ten with the shared lists (lib/feedCore.js)
   const forList = (shops) => (feed ? trimCards(shops) : shops);
   const searching = (q && searchable(q)) || cat || under != null;
-  // Shared answers are guarded in memory (no database write per app open); a search asks the database, so it is guarded tighter.
-  const rl = memLimit(`nearby${searching ? "s" : cell ? "a" : ""}:${ip}`, { limit: searching ? 40 : cell ? 60 : 90, windowMs: MINUTE });
+  // Guarded in memory (no database write per app open); a search asks the database, so it is guarded tighter, per phone: its own random id
+  // comes in a header, never in the address (the network would then keep one copy of the answer per phone).
+  const rl = mayAsk(searching ? "search" : cell ? "area" : "global", networkOf(req), req.headers.get("x-nb-id"));
   if (!rl.ok) return tooMany(rl.retryAfter);
 
   if (searching) {
     const [shops, ads] = await Promise.all([getNearbySearch({ q: searchable(q) ? q : "", category: cat, under, cell }), getAds()]);
-    return Response.json({ shops, ads, mode: "search", eco, feed }, { headers: { "Cache-Control": `private, max-age=${eco ? 60 : 15}` } });
+    // A full list is what many people look for ("milk", "tomato") and the most work to make: the network keeps it for everyone for a minute (it holds
+    // nothing of the customer's: the words, and at most a 5 km square, are in the address). A shorter one is made afresh for each phone: an owner
+    // who looks for the product just added, changed or taken away must find it right the next moment.
+    const c = searchCacheSeconds(eco);
+    const many = shops.length >= SEARCH_SIZE;
+    return Response.json({ shops, ads, mode: "search", eco, feed }, { headers: { "Cache-Control": many ? `public, max-age=${c.max}, s-maxage=${c.shared}, stale-while-revalidate=${c.swr}` : `private, max-age=${c.max}` } });
   }
   if (q) return Response.json({ shops: [], ads: await getAds(), mode: "search", eco, feed }); // one letter is too short to search
   if (cell) {

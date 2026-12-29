@@ -2,8 +2,7 @@ import { unstable_cache } from "next/cache";
 import { ImageResponse } from "next/og";
 import { connectDB } from "@/lib/db";
 import { isShopOfferImage } from "@/lib/imageStore";
-import { memLimit } from "@/lib/memLimit";
-import { getClientIp, hashIp, ipGroup } from "@/lib/rateLimit";
+import { mayAsk, networkOf } from "@/lib/crowdLimit";
 import { BANNER_H, BANNER_ID_RE, BANNER_W, bannerFacts, rs } from "@/lib/pushBannerCore";
 import Deal from "@/models/Deal";
 import Shop from "@/models/Shop";
@@ -87,7 +86,7 @@ const drawCached = (id, v) => unstable_cache(async () => {
 export async function GET(req, { params }) {
   const { id } = await params;
   if (!BANNER_ID_RE.test(String(id))) return new Response("Not found", { status: 404 });
-  const rl = memLimit(`pushimg:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 600, windowMs: 60_000 });
+  const rl = mayAsk("pushImage", networkOf(req));
   if (!rl.ok) return new Response("Too many requests", { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } });
   const v = (new URL(req.url).searchParams.get("v") || "0").replace(/[^a-z0-9]/gi, "").slice(0, 16) || "0";
   const r = await drawCached(id, v).catch(() => null);

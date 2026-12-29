@@ -52,6 +52,7 @@ function runNote(r) {
   if (w?.noDeal) bits.push(`${w.noDeal} had open shops but none with a live deal of this kind`);
   if (r.capped) bits.push(`${r.capped} had already got 3 today`);
   if (r.failed) bits.push(`${r.failed} could not be reached (tried again next time)`);
+  if (r.remaining) bits.push(r.carryOn ? `${r.remaining} phone${r.remaining === 1 ? "" : "s"} still waiting: the next reminders run goes on with them` : `${r.remaining} phone${r.remaining === 1 ? "" : "s"} not reached`);
   if (r.removed) bits.push(`${r.removed} phone${r.removed === 1 ? "" : "s"} removed (notifications turned off there)`);
   return r.sent > 0 && !bits.length ? "" : bits.length ? `${r.candidates ? `${r.candidates} phone${r.candidates === 1 ? "" : "s"} checked: ` : ""}${bits.join("; ")}.` : "";
 }

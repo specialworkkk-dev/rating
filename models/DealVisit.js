@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 // One customer phone that opened the Nearby Deals app on one day (so the admin can see how many customers there are and how much of the
-// hosting allowance they use). `_id` is "<day>:<keyed hash of the app's random id>"; the hash cannot be turned back into the id.
+// hosting allowance they use). When the day is over its total is written down and the records are deleted (lib/visits.js). `_id` is "<day>:<keyed hash of the app's random id>"; the hash cannot be turned back into the id.
 const DealVisitSchema = new mongoose.Schema(
   {
     _id: String,

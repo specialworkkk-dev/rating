@@ -4,17 +4,19 @@ import { bad, readJson } from "@/lib/http";
 import { pushId } from "@/lib/nearbyPush";
 import { reminderTime } from "@/lib/nearbyPushCore";
 import { isPushServiceUrl } from "@/lib/pushHosts";
-import { getClientIp, hashIp, HOUR, ipGroup, rateLimit, tooMany } from "@/lib/rateLimit";
+import { mayStore, networkOf } from "@/lib/crowdLimit";
+import { tooMany } from "@/lib/rateLimit";
 import Deal from "@/models/Deal";
 import NearbyPush from "@/models/NearbyPush";
 import NearbyRemind from "@/models/NearbyRemind";
 
 /** "Remind me" on one product. Body: { endpoint, dealId, on }. The phone must have turned notifications on. */
 export async function POST(req) {
-  const rl = await rateLimit(`nbremind:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 60, windowMs: HOUR });
-  if (!rl.ok) return tooMany(rl.retryAfter);
   const { endpoint, dealId, on } = await readJson(req);
-  if (typeof endpoint !== "string" || endpoint.length > 600 || !isPushServiceUrl(endpoint) || !mongoose.isValidObjectId(dealId)) return bad("Invalid");
+  const phone = typeof endpoint === "string" && endpoint.length <= 600 && isPushServiceUrl(endpoint);
+  const rl = await mayStore("remind", networkOf(req), phone ? pushId(endpoint) : null);
+  if (!rl.ok) return tooMany(rl.retryAfter);
+  if (!phone || !mongoose.isValidObjectId(dealId)) return bad("Invalid");
   await connectDB();
   const pid = pushId(endpoint);
   const _id = `${pid}:${dealId}`;

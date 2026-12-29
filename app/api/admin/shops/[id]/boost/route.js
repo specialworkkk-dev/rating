@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
 import { requireApiPerm } from "@/lib/session";
+import { boostOnCount } from "@/lib/shopSearch";
 import Shop from "@/models/Shop";
 
 /**
@@ -35,5 +36,5 @@ export async function PATCH(req, { params }) {
   await connectDB();
   const shop = await Shop.findByIdAndUpdate(id, { $set: set }, { returnDocument: "after" }).select("boostOn boostDiscountPct boostFree").lean();
   if (!shop) return bad("Shop not found", 404);
-  return Response.json({ ok: true, on: Boolean(shop.boostOn), discountPct: shop.boostDiscountPct || 0, free: shop.boostFree || 0 });
+  return Response.json({ ok: true, on: Boolean(shop.boostOn), discountPct: shop.boostDiscountPct || 0, free: shop.boostFree || 0, onCount: await boostOnCount() });
 }

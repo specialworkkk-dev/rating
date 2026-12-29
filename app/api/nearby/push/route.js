@@ -3,21 +3,22 @@ import { connectDB } from "@/lib/db";
 import { cleanPushInput } from "@/lib/nearbyPushCore";
 import { KEEP_MS, pushId } from "@/lib/nearbyPush";
 import { isPushServiceUrl } from "@/lib/pushHosts";
-import { memLimit } from "@/lib/memLimit";
-import { getClientIp, hashIp, HOUR, ipGroup, rateLimit, tooMany } from "@/lib/rateLimit";
+import { mayAsk, mayStore, networkOf } from "@/lib/crowdLimit";
+import { tooMany } from "@/lib/rateLimit";
 import NearbyPush from "@/models/NearbyPush";
 import NearbyRemind from "@/models/NearbyRemind";
 
 const okEndpoint = (e) => typeof e === "string" && e.length <= 600 && isPushServiceUrl(e);
+const phoneOf = (e) => (okEndpoint(e) ? pushId(e) : null); // which phone it is, for the limits
 
 /** A customer turns on notifications. Body: { subscription, topics, lat, lng, lang }. The position is rounded to about 100 m and may be left out (then only "Remind me" works). */
 export async function POST(req) {
-  const rl = await rateLimit(`nbpush:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 30, windowMs: HOUR });
-  if (!rl.ok) return tooMany(rl.retryAfter);
   const body = await readJson(req);
   const sub = body?.subscription;
   const p256dh = sub?.keys?.p256dh;
   const auth = sub?.keys?.auth;
+  const rl = await mayStore("pushOn", networkOf(req), phoneOf(sub?.endpoint));
+  if (!rl.ok) return tooMany(rl.retryAfter);
   if (!okEndpoint(sub?.endpoint) || typeof p256dh !== "string" || typeof auth !== "string" || p256dh.length > 200 || auth.length > 100) return bad("That phone can’t get notifications");
   const c = cleanPushInput(body);
   await connectDB();
@@ -29,9 +30,9 @@ export async function POST(req) {
 
 /** The app was opened (new rough position), or the customer changed what they want. Body: { endpoint, lat?, lng?, topics?, lang? }. Does nothing for a phone we don't know. */
 export async function PATCH(req) {
-  const rl = memLimit(`nbpushp:${hashIp(ipGroup(getClientIp(req)))}`, { limit: 120, windowMs: HOUR }); // a quick guard with no database write (the app asks at most every few hours)
-  if (!rl.ok) return tooMany(rl.retryAfter);
   const body = await readJson(req);
+  const rl = mayAsk("pushPlace", networkOf(req), phoneOf(body?.endpoint)); // a quick guard with no database write (the app asks at most every few hours)
+  if (!rl.ok) return tooMany(rl.retryAfter);
   if (!okEndpoint(body?.endpoint)) return bad("Invalid");
   const c = cleanPushInput(body);
   const set = { purgeAt: new Date(Date.now() + KEEP_MS) };

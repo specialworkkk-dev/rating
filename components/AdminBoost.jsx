@@ -162,14 +162,15 @@ export default function AdminBoost({ initial }) {
   const [summary, setSummary] = useState(initial.summary);
   const [boosts, setBoosts] = useState(initial.boosts);
   const [filter, setFilter] = useState("attention");
-  const [shops, setShops] = useState(initial.shops);
+  const [changed, setChanged] = useState({}); // shops changed on this page, by id
+  const [onNow, setOnNow] = useState(null); // how many shops have Boost on, as the server said after the last change
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
   const hasPrice = Object.values(saved.prices || {}).some((v) => v !== "" && v != null);
   const hasPay = Boolean(saved.pay?.upi?.trim());
   const ready = hasPrice && hasPay;
-  const onCount = shops.filter((s) => s.boostOn).length;
+  const onCount = onNow ?? initial.onCount;
   const waiting = summary.requested + summary.approved;
   const [tab, setTab] = useState(() => (!ready ? "setup" : onCount === 0 ? "shops" : "requests"));
 
@@ -238,7 +239,7 @@ export default function AdminBoost({ initial }) {
       </section>
 
       {tab === "setup" && <AdminBoostSetup saved={saved} onSaved={setSaved} />}
-      {tab === "shops" && <AdminBoostShops shops={shops} setShops={setShops} />}
+      {tab === "shops" && <AdminBoostShops first={initial.shops} changed={changed} setChanged={setChanged} onCount={onCount} setOnCount={setOnNow} />}
 
       {tab === "requests" && (
         <div className="space-y-4" data-testid="boost-requests">

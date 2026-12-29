@@ -6,6 +6,7 @@ import { runDailyBurns } from "@/lib/token";
 import { refreshAllDiscounts } from "@/lib/holdDiscount";
 import { ensureIndexes } from "@/lib/ensureIndexes";
 import { deleteUnusedOfferPhotos } from "@/lib/imageStore";
+import { closeVisitDays, deleteClosedVisits } from "@/lib/visits";
 import { istDay } from "@/lib/linkStats";
 import LinkStat from "@/models/LinkStat";
 import AdCampaign from "@/models/AdCampaign";
@@ -41,6 +42,13 @@ export async function GET(req) {
     tokenBurn = { status: "error", error: String(err?.message || err).slice(0, 300) };
   }
   console.log("[token-burn]", JSON.stringify(tokenBurn));
+  // Nearby Deals: the days before yesterday are over, so their number of customers is written down (the one-per-phone records go at the end of this job).
+  let visits;
+  try {
+    visits = { days: await closeVisitDays() };
+  } catch (err) {
+    visits = { error: String(err?.message || err).slice(0, 200) };
+  }
   const result = await cleanupAll({ months: await getRawKeepMonths(), budgetMs: Math.max(0, Math.min(35_000, 48_000 - (Date.now() - started))) });
   console.log("[cleanup]", JSON.stringify(result));
   // Re-check every linked wallet's RBT balance for the owners' hold discount.
@@ -105,5 +113,12 @@ export async function GET(req) {
     indexes = { error: String(err?.message || err).slice(0, 200) };
   }
   console.log("[indexes]", JSON.stringify(indexes));
-  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, shopPhotos, linkStats, indexes });
+  // With the time that is left (a busy day has very many): what isn't deleted now goes the next night, or by itself after a month.
+  try {
+    visits.deleted = await deleteClosedVisits({ budgetMs: Math.max(0, Math.min(30_000, 50_000 - (Date.now() - started))) });
+  } catch (err) {
+    visits.deleteError = String(err?.message || err).slice(0, 200);
+  }
+  console.log("[visits]", JSON.stringify(visits));
+  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, shopPhotos, linkStats, indexes, visits });
 }

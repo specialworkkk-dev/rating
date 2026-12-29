@@ -8,94 +8,34 @@ import { can } from "@/lib/permissions";
 import { requirePagePerm } from "@/lib/session";
 import { fmtNum } from "@/lib/format";
 import { formatINR } from "@/lib/pricing";
-import { phoneDigits, telHref } from "@/lib/phone";
-import { isShopActive } from "@/lib/shop";
-import { getAdminActivity, getAdminShopRows, getAdminSpikes } from "@/lib/adminHome";
+import { telHref } from "@/lib/phone";
+import { adminShopsPage } from "@/lib/adminHome";
+import { readView } from "@/lib/adminShopsCore";
 import { getServiceAlerts } from "@/lib/services";
 import { getSupportInfo } from "@/lib/supportPhone";
-import { getBurstCountsByShop } from "@/lib/stats";
 
 export const metadata = { title: "Admin · Review Booster" };
 
-const PAGE_SIZES = [5, 10, 15, 25];
-
-/** Which billing bucket a shop is in right now. */
-function category(s) {
-  if (s.status === "paused") return "paused";
-  if (!s.live) return "due";
-  return s.status === "active" ? "paid" : "trial";
-}
-
-const SORTERS = {
-  new: (a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""),
-  name: (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
-  price: (a, b) => b.totalPrice - a.totalPrice,
-  activity: (a, b) => b.activity.ratings - a.activity.ratings,
-};
-
 export default async function AdminHome({ searchParams }) {
   const me = await requirePagePerm("shops_view");
-
-  const [rows, activity, bursts, spikes, serviceAlerts, support] = await Promise.all([
-    getAdminShopRows(),
-    getAdminActivity(),
-    getBurstCountsByShop(),
-    getAdminSpikes(),
-    getServiceAlerts(),
-    getSupportInfo(),
-  ]);
-  const shops = rows.map((s) => ({
-    ...s,
-    live: isShopActive({ status: s.status, trialEndsAt: s.trialEndsAt && new Date(s.trialEndsAt), paidUntil: s.paidUntil && new Date(s.paidUntil) }),
-    activity: activity[s.id] || { scans: 0, ratings: 0, googleClicks: 0, unread: 0 },
-    bursts: bursts[s.id] || 0,
-    spike: spikes[s.id] || null,
-  }));
-  for (const s of shops) s.category = category(s);
+  const sp = await searchParams;
+  // Search, status, sort and page work over every shop; only the shops on the open page are read in full (lib/adminHome.js).
+  const view = readView(sp);
+  const { q, status, sort, pageSize } = view;
+  const [list, serviceAlerts, support] = await Promise.all([adminShopsPage(view), getServiceAlerts(), getSupportInfo()]);
+  const { counts, revenue, lists, shops, total, page, pages } = list;
 
   // Everything that needs the admin to do something, in one box at the top.
-  const names = (list, tab) => list.slice(0, 6).map((s) => ({ id: s.id, name: s.name, href: `/app/admin/shops/${s.id}?tab=${tab}` }));
-  const dueShops = shops.filter((s) => s.category === "due");
-  const burstShops = shops.filter((s) => s.bursts > 0 && s.category !== "paused");
-  const spikeShops = shops.filter((s) => s.spike);
-  const deleteShops = shops.filter((s) => s.deleteBy);
+  const some = (l, tab) => ({ shops: l.first.map((s) => ({ ...s, href: `/app/admin/shops/${s.id}?tab=${tab}` })), more: l.count - l.first.length });
+  const shopsWord = (l) => `${l.count} ${l.count === 1 ? "shop" : "shops"}`;
   const attention = [
     ...(can(me, "services") ? serviceAlerts : []).map((a) => ({ key: `svc-${a}`, text: a, href: "/app/admin/services", cta: "See Services" })),
-    dueShops.length > 0 && { key: "due", text: `${dueShops.length} ${dueShops.length === 1 ? "shop" : "shops"} with the trial ended or payment due`, href: "/app/admin?status=due", cta: "Show them", shops: names(dueShops, "plan"), more: dueShops.length - 6 },
-    spikeShops.length > 0 && { key: "spike", text: `Google taps jumped on ${spikeShops.length} ${spikeShops.length === 1 ? "shop" : "shops"}`, shops: names(spikeShops, "overview"), more: spikeShops.length - 6 },
-    burstShops.length > 0 && { key: "burst", text: `Unusual rating activity on ${burstShops.length} ${burstShops.length === 1 ? "shop" : "shops"}`, shops: names(burstShops, "overview"), more: burstShops.length - 6 },
-    deleteShops.length > 0 && { key: "delete", text: `${deleteShops.length} stopped ${deleteShops.length === 1 ? "shop is" : "shops are"} due for data deletion`, shops: names(deleteShops, "danger"), more: deleteShops.length - 6 },
+    lists.due.count > 0 && { key: "due", text: `${shopsWord(lists.due)} with the trial ended or payment due`, href: "/app/admin?status=due", cta: "Show them", ...some(lists.due, "plan") },
+    lists.spike.count > 0 && { key: "spike", text: `Google taps jumped on ${shopsWord(lists.spike)}`, ...some(lists.spike, "overview") },
+    lists.burst.count > 0 && { key: "burst", text: `Unusual rating activity on ${shopsWord(lists.burst)}`, ...some(lists.burst, "overview") },
+    lists.delete.count > 0 && { key: "delete", text: `${lists.delete.count} stopped ${lists.delete.count === 1 ? "shop is" : "shops are"} due for data deletion`, ...some(lists.delete, "danger") },
   ].filter(Boolean);
 
-  const payingShops = shops.filter((s) => s.status === "active" && s.live);
-  const paying = payingShops.length;
-  const trials = shops.filter((s) => s.status === "trial" && s.live).length;
-  const due = shops.filter((s) => s.status !== "paused" && !s.live).length;
-  // Each shop pays its own agreed price.
-  // Base price + Offers (premium) where it is switched on.
-  const mrr = payingShops.reduce((sum, s) => sum + s.totalPrice, 0);
-
-  // Filters, sort and pagination (all shops are small enough to do in memory).
-  const sp = await searchParams;
-  const q = String(sp.q || "").trim().toLowerCase();
-  const status = ["paid", "trial", "due", "paused"].includes(sp.status) ? sp.status : "all";
-  const sort = SORTERS[sp.sort] ? sp.sort : "new";
-  const counts = { all: shops.length, paid: 0, trial: 0, due: 0, paused: 0 };
-  for (const s of shops) counts[s.category] += 1;
-
-  const filtered = shops
-    .filter((s) => status === "all" || s.category === status)
-    .filter(
-      (s) =>
-        !q ||
-        [s.name, s.slug, s.owner?.email, s.owner?.name, s.contact.name].some((v) => v?.toLowerCase().includes(q)) ||
-        (phoneDigits(q).length >= 4 && [s.contact.phone, s.contact.phone2].some((v) => phoneDigits(v).includes(phoneDigits(q))))
-    )
-    .sort(SORTERS[sort]);
-  const pageSize = PAGE_SIZES.includes(Number(sp.per)) ? Number(sp.per) : 10;
-  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const page = Math.min(Math.max(1, Number(sp.page) || 1), pages);
-  const pageShops = filtered.slice((page - 1) * pageSize, page * pageSize);
   const hrefFor = (n) => {
     const next = new URLSearchParams();
     if (q) next.set("q", sp.q);
@@ -116,20 +56,20 @@ export default async function AdminHome({ searchParams }) {
       )}
       <NeedsAttention items={attention} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Summary label="Paying shops" value={paying} />
-        <Summary label="On trial" value={trials} />
-        <Summary label="Trial ended / due" value={due} accent={due ? "text-red-600" : ""} />
+        <Summary label="Paying shops" value={counts.paid} />
+        <Summary label="On trial" value={counts.trial} />
+        <Summary label="Trial ended / due" value={counts.due} accent={counts.due ? "text-red-600" : ""} />
         <Summary
           label="Monthly revenue"
-          value={formatINR(mrr)}
-          hint={`≈ ${formatINR(mrr / 30)}/day · goal ₹5,000/day`}
+          value={formatINR(revenue)}
+          hint={`≈ ${formatINR(revenue / 30)}/day · goal ₹5,000/day`}
         />
       </div>
 
       <div className="flex items-center">
         <h1 className="text-xl font-bold">Shops</h1>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {shops.length > 0 && can(me, "exports") && (
+          {counts.all > 0 && can(me, "exports") && (
             <a href="/api/admin/shops/export" download className={btnSecondary} title="Every shop with status, plan end date, price, phone numbers and last 30 days of activity, as an Excel file">
               ⬇ Download list (Excel)
             </a>
@@ -142,11 +82,11 @@ export default async function AdminHome({ searchParams }) {
         </div>
       </div>
 
-      {shops.length > 0 && <AdminShopFilters counts={counts} />}
+      {counts.all > 0 && <AdminShopFilters counts={counts} />}
 
-      {shops.length === 0 ? (
+      {counts.all === 0 ? (
         <p className={`${card} text-center text-muted`}>No shops yet. Add your first one.</p>
-      ) : pageShops.length === 0 ? (
+      ) : shops.length === 0 ? (
         <div className={`${card} text-center`}>
           <p className="font-medium">No shops match these filters</p>
           <Link href="/app/admin" className="mt-2 inline-block text-sm font-medium text-brand-700 underline">
@@ -155,7 +95,7 @@ export default async function AdminHome({ searchParams }) {
         </div>
       ) : (
         <ul className="space-y-3">
-          {pageShops.map((s) => {
+          {shops.map((s) => {
             const badges = [
               s.owner && !s.termsAgreed && ["terms not agreed", "bg-stone-200 text-stone-700"],
               !s.googlePlaceId && ["⚠ no Place ID", "bg-stone-200 text-stone-700"],
@@ -235,10 +175,10 @@ export default async function AdminHome({ searchParams }) {
       <Pagination
         page={page}
         pages={pages}
-        total={filtered.length}
+        total={total}
         pageSize={pageSize}
         hrefFor={hrefFor}
-        noun={filtered.length === 1 ? "shop" : "shops"}
+        noun={total === 1 ? "shop" : "shops"}
       />
       <p className="text-xs text-muted">Scans, ratings and Google clicks are for the last 30 days.</p>
 

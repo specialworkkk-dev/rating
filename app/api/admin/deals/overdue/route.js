@@ -1,5 +1,6 @@
 import { overdueCsv, overdueWorkbook } from "@/lib/dealsOverdueCore";
 import { overdueShops } from "@/lib/dealsOverdue";
+import { inPieces } from "@/lib/fileStream";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { requireApiPerm } from "@/lib/session";
 
@@ -14,6 +15,6 @@ export async function GET(req) {
   const csv = new URL(req.url).searchParams.get("format") === "csv";
   const { today, rows } = await overdueShops();
   const headers = { "cache-control": "no-store", "content-disposition": `attachment; filename="overdue-payments-${today}.${csv ? "csv" : "xlsx"}"` };
-  if (csv) return new Response(overdueCsv(rows), { headers: { ...headers, "content-type": "text/csv; charset=utf-8" } });
-  return new Response(overdueWorkbook(rows), { headers: { ...headers, "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
+  if (csv) return new Response(inPieces(overdueCsv(rows)), { headers: { ...headers, "content-type": "text/csv; charset=utf-8" } });
+  return new Response(inPieces(overdueWorkbook(rows)), { headers: { ...headers, "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
 }
