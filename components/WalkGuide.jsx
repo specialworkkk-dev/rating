@@ -13,37 +13,66 @@ import { arrowAngle, bearingDeg, compassPoint, distanceM, guideUsable, hasArrive
 
 const DIR_KEY = { n: "dirN", ne: "dirNE", e: "dirE", se: "dirSE", s: "dirS", sw: "dirSW", w: "dirW", nw: "dirNW" };
 const PATH = "M60 170 C 60 110, 150 150, 170 100 S 250 85, 250 40";
+const WALK_ROUND = "5s"; // one walk from "you" to the shop; .nb-arrive in globals.css lasts as long
 const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The animated dotted path from "you" to the shop, with a small walker dot moving along it. */
-function PathScene({ shop }) {
+/**
+ * The animated dotted path from "you" to the shop: a person walking along it, rings around the shop, the offer on a tag and
+ * "Almost there!" at the end of each round. It is a picture, not a map (the real route opens in Google Maps). Asked for less
+ * motion, it is a still picture of the path, "you" and the shop.
+ */
+function PathScene({ shop, deal }) {
   const { t } = useNb();
   const [calm, setCalm] = useState(true);
   useEffect(() => setCalm(reduceMotion()), []);
+  const photo = shop.photoUrl || shop.logoUrl;
   return (
-    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-sky-50 ring-1 ring-stone-200" data-testid="walk-scene">
+    <div className="relative isolate aspect-[16/10] w-full overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-sky-50 ring-1 ring-stone-200" data-testid="walk-scene">
+      {!calm && (
+        <span className="pointer-events-none absolute -z-10" style={{ left: "78.1%", top: "20%" }} aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="nb-radar absolute -top-7 -left-7 size-14 rounded-full border-2 border-amber-500" style={{ animationDelay: `${(-2 * i) / 3}s` }} />
+          ))}
+        </span>
+      )}
       <svg viewBox="0 0 320 200" className="absolute inset-0 size-full" aria-hidden="true">
-        <path d={PATH} fill="none" stroke="#a7f3d0" strokeWidth="9" strokeLinecap="round" opacity="0.6" />
-        <path d={PATH} fill="none" stroke="#047857" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="2 9" className="nb-path" />
+        <path d={PATH} fill="none" stroke="#a7f3d0" strokeWidth="10" strokeLinecap="round" opacity="0.75" />
+        <path d={PATH} fill="none" stroke="#047857" strokeWidth="4" strokeLinecap="round" strokeDasharray="2 9" className="nb-path" />
         {!calm && (
-          <circle r="6" fill="#f59e0b" stroke="#fff" strokeWidth="2">
-            <animateMotion dur="5s" repeatCount="indefinite" path={PATH} />
-          </circle>
+          <g data-testid="walk-walker">
+            <circle r="15" fill="#34d399" opacity="0.3" />
+            <circle r="12" fill="#fff" stroke="#047857" strokeWidth="2.5" />
+            <text y="4.5" textAnchor="middle" fontSize="13">🚶</text>
+            {/* sets off, slows down and stops just before the shop, then starts again (one round: WALK_ROUND) */}
+            <animateMotion dur={WALK_ROUND} repeatCount="indefinite" path={PATH} calcMode="spline" keyPoints="0;0.78;0.78" keyTimes="0;0.84;1" keySplines="0.45 0 0.55 1;0 0 1 1" />
+          </g>
         )}
       </svg>
       <span className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: "18.75%", top: "85%" }}>
-        <span className="nb-you relative block size-4 rounded-full bg-blue-600 ring-4 ring-white" />
-        <span className="absolute top-5 left-1/2 -translate-x-1/2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-blue-700 shadow-sm">{t.walkYou}</span>
+        <span className="nb-you relative block size-4 rounded-full bg-blue-600 shadow-md ring-4 ring-white" />
+        <span className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-blue-700 px-2.5 py-0.5 text-[10px] leading-tight font-extrabold whitespace-nowrap text-white uppercase shadow-sm">{t.walkYou}</span>
       </span>
       <span className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: "78.1%", top: "20%" }}>
-        {shop.photoUrl || shop.logoUrl ? (
+        {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={shop.photoUrl || shop.logoUrl} alt="" className="size-14 rounded-2xl bg-white object-cover shadow-lg ring-4 ring-white" />
+          <img src={photo} alt="" className={`${calm ? "" : "nb-beat "}block size-14 rounded-full bg-white object-cover shadow-lg shadow-amber-500/50 ring-4 ring-amber-400`} />
         ) : (
-          <span className="grid size-14 place-items-center rounded-2xl bg-emerald-700 text-xl font-extrabold text-white shadow-lg ring-4 ring-white" aria-hidden="true">{Array.from(shop.name)[0]?.toUpperCase() || "🏪"}</span>
+          <span className={`${calm ? "" : "nb-beat "}grid size-14 place-items-center rounded-full bg-emerald-700 text-xl font-extrabold text-white shadow-lg shadow-amber-500/50 ring-4 ring-amber-400`} aria-hidden="true">{Array.from(shop.name)[0]?.toUpperCase() || "🏪"}</span>
         )}
-        <span className="absolute top-[3.75rem] left-1/2 max-w-[9rem] -translate-x-1/2 truncate rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">{shop.name}</span>
+        <span className="absolute top-[4rem] left-1/2 max-w-[7.5rem] -translate-x-1/2 truncate rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">{shop.name}</span>
       </span>
+      {deal?.percent > 0 && (
+        <span className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: "55.5%", top: "15%" }} data-testid="walk-offer">
+          <span className={`${calm ? "" : "nb-beat "}block rounded-full bg-rose-600 px-2.5 py-1 text-xs font-black whitespace-nowrap text-white shadow-md ring-2 ring-white`}>
+            {deal.percent}% {t.off}
+          </span>
+        </span>
+      )}
+      {!calm && (
+        <span className="nb-arrive pointer-events-none absolute top-3 left-3 max-w-[45%] rounded-full bg-emerald-700 px-3 py-1 text-[11px] leading-tight font-extrabold text-white shadow-md" aria-hidden="true">
+          🎉 {t.walkAlmost}
+        </span>
+      )}
     </div>
   );
 }
@@ -223,7 +252,7 @@ export default function WalkGuide({ deal, shop, flags, onClose, onSkip }) {
           <h2 className="text-lg font-extrabold">{t.walkTitle}</h2>
           <button type="button" onClick={onClose} aria-label={t.walkClose} className="nb-hit grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
         </div>
-        <PathScene shop={shop} />
+        <PathScene shop={shop} deal={deal} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {km != null && <p className="text-xl font-extrabold tabular-nums" data-testid="walk-dist">{fmtDistT(t, km)}</p>}
           {dir && <p className="text-sm font-semibold text-stone-600">{fillNb(t.walkHead, { dir: t[DIR_KEY[dir]] })}</p>}
