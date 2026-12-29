@@ -57,4 +57,5 @@ test("typing a % off or a new price replaces the other one when there is an old 
   assert.deepEqual(typedPriceBox({ oldPrice: "", newPrice: "70", percent: "" }, "percent", "30"), { oldPrice: "", newPrice: "70", percent: "30" });
   // emptying a box empties only that box
   assert.equal(typedPriceBox(was, "percent", "").newPrice, "70");
+  assert.deepEqual(typedPriceBox({ oldPrice: "", newPrice: "70", percent: "30" }, "oldPrice", "200"), { oldPrice: "200", newPrice: "70", percent: "" }); // the old price typed last: the % is worked out again
 });

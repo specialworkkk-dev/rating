@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import RenewButtons from "@/components/RenewButtons";
+import { useBackLayers } from "@/components/useBackLayers";
 import { istDayKey } from "@/lib/planEnding";
 import { tr } from "@/lib/ownerLang";
 
@@ -17,6 +18,7 @@ export default function PlanEndingPopup({ ending, phone, shopName, shopKey, lang
   const t = tr(lang);
   const [open, setOpen] = useState(false);
   const card = useRef(null);
+  useBackLayers(open && ending ? 1 : 0, () => close()); // the phone's Back button closes the card, not the page
 
   useEffect(() => {
     let seen = null;

@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ACCESS_DAYS, checkPassword, cookieName, makeToken, readToken } from "../lib/dealsAccessCore.js";
+import { ACCESS_DAYS, checkPassword, cookieName, makeToken, readToken, RENEW_AFTER_DAYS, wantsRenewal } from "../lib/dealsAccessCore.js";
 
 const SECRET = "test-secret";
 const SHOP = "0123456789abcdef01234567";
 
 test("a genuine note reads back the shop and password version", () => {
-  const t = makeToken(SECRET, SHOP, 3);
-  assert.deepEqual(readToken(SECRET, t), { shopId: SHOP, ver: 3 });
+  const now = Date.now();
+  const t = makeToken(SECRET, SHOP, 3, now);
+  const { exp, ...note } = readToken(SECRET, t, now);
+  assert.deepEqual(note, { shopId: SHOP, ver: 3 });
+  assert.ok(Math.abs(exp - now - ACCESS_DAYS * 86400e3) < 1000);
+});
+
+test("a note in use is renewed after a few days, not on every request", () => {
+  const now = Date.now();
+  const note = readToken(SECRET, makeToken(SECRET, SHOP, 0, now), now);
+  assert.equal(wantsRenewal(note, now + 86400e3), false);
+  assert.equal(wantsRenewal(note, now + (RENEW_AFTER_DAYS + 1) * 86400e3), true);
 });
 
 test("a note signed with another secret, or edited, is refused", () => {

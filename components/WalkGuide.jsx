@@ -233,6 +233,7 @@ export default function WalkGuide({ deal, shop, flags, onClose, onSkip }) {
   useEffect(() => {
     box.current?.focus();
     const key = (e) => {
+      if (document.querySelector("[data-big-photo]")) return; // a photo is open on top: it closes first
       if (e.key === "Escape") return e.stopPropagation(), onClose();
       if (e.key !== "Tab" || !box.current) return;
       e.stopPropagation(); // keep Tab inside this pop-up

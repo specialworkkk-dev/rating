@@ -9,7 +9,7 @@ import NearbyAds from "@/components/NearbyAds";
 import NearbyAlerts from "@/components/NearbyAlerts";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
-import { fresh, setEco } from "@/components/nearbyEco";
+import { fresh, isEco, setEco } from "@/components/nearbyEco";
 import { scrollBehavior } from "@/components/nearbyTap";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { useRecent } from "@/components/nearbyRecent";
@@ -22,6 +22,7 @@ import { categoryById, distanceKm, istToday } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
 import { shopTier } from "@/lib/nearbyRank";
+import { goneFrom } from "@/lib/recentCore";
 import { categoryCounts, filterShops, flattenDeals, listedShops, MIN_NEAR, pickStrips, SORTS, sortShops, todaysPick, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
 
 const KEY = "nb_loc";
@@ -30,6 +31,7 @@ const WITHIN_KEY = "nb_within";
 const FAR_KEY = "nb_far";
 const WALK_KEY = "nb_walk"; // "0" = the customer turned the 5-minute walk filter off (it is on until they do)
 const VIEW_KEY = "nb_view"; // "shops" = they chose the list of shops over the products feed
+const LIST_LAG = { normal: 5 * 60_000, eco: 13 * 60_000 }; // a list may be this old when it arrives (see listCacheSeconds): it cannot say that something seen since is gone
 const PAGE = 10; // shop cards drawn at first, and added each time the customer nears the end of the list
 const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
@@ -81,7 +83,14 @@ const chip = (on) => `nb-pill shrink-0 min-h-10 px-4 py-2 ring-1 transition acti
 // shows the same search, filters and length of list, so their place is still there. A tap on "Home" starts fresh.
 let kept = null;
 let wentBackAt = 0;
-if (typeof window !== "undefined") window.addEventListener("popstate", () => (wentBackAt = Date.now()));
+if (typeof window !== "undefined") window.addEventListener("popstate", () => (wentBackAt = location.pathname === "/nearby" ? Date.now() : 0)); // (closing a product on a shop page is a step back too, but not to here)
+
+/** The shops whose offers are still on (the very same list when none has ended, so nothing is drawn again). */
+const stillOn = (cur) => {
+  const l = cur ? liveOnly(cur) : cur;
+  return l && l.length === cur.length && l.every((x, i) => x === cur[i]) ? cur : l;
+};
+const withShops = (x, shops) => (shops === x.shops ? x : { ...x, shops });
 
 /**
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
@@ -100,8 +109,12 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const [area, setArea] = useState(was?.area ?? null); // the shops around the customer's square: { key, n, shops } (replaces the city-wide list once known)
   const [found, setFound] = useState(was?.found ?? null); // a search over every shop, from the server: { key, shops }
   const [moreBusy, setMoreBusy] = useState(false);
-  const [ads, setAds] = useState(initialAds || []); // paid banners (none unless the admin runs a campaign)
-  const [featured, setFeatured] = useState(initialFeatured || []); // shops that paid to be shown first (none unless a shop bought a "Featured shop" boost)
+  const [ads, setAds] = useState(was?.ads ?? (initialAds || [])); // paid banners (none unless the admin runs a campaign)
+  const [featured, setFeatured] = useState(was?.featured ?? (initialFeatured || [])); // shops that paid to be shown first (none unless a shop bought a "Featured shop" boost)
+  const [turnAt, setTurnAt] = useState(() => was?.turnAt ?? (generatedAt || Date.now())); // whose turn it is among them (see "picks" below)
+  useEffect(() => {
+    if (!was) setTurnAt(Date.now());
+  }, []);
   const [failed, setFailed] = useState(false);
   const [loc, setLoc] = useState(was?.loc ?? null); // { lat, lng }
   const [q, setQ] = useState(was?.q ?? "");
@@ -129,8 +142,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const loadedAt = useRef(generatedAt);
   const late = useRef(!seed); // no list came with the page: the numbers appear after it opens, so they count up from zero
   const reqId = useRef(0); // only the newest request may fill the screen, so a slow older one can't overwrite it
-  const whole = useRef(Boolean(seed) && !partial); // the list is the server's own and whole (not the copy kept on the phone, which may be cut short)
-  const gotAll = useRef(!partial); // a page that carried only the first shops has not got the rest yet: if asking for it fails, say so and offer "Try again"
+  const listAt = useRef(was?.listAt ?? generatedAt); // when the city-wide list on screen arrived (loadedAt is when one was last asked for)
+  const whole = useRef(was?.whole ?? (Boolean(seed) && !partial)); // the list is the server's own and whole (not the copy kept on the phone, which may be cut short)
 
   // The list's answer says whether the feed is on (the page may be an older copy).
   const takeFeed = (json) => {
@@ -138,6 +151,17 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     feedRef.current = json.feed;
     setFeed(json.feed);
     setLearning(json.feed);
+  };
+
+  // Offers that ended while the app was away leave the screen at once, whatever the internet does.
+  const dropEnded = () => {
+    setShops(stillOn);
+    setArea((a) => (a ? withShops(a, stillOn(a.shops)) : a));
+    setFound((f) => (f ? withShops(f, stillOn(f.shops)) : f));
+  };
+  const reloadAll = () => {
+    setSearchTry((n) => n + 1); // a search or product type on screen is asked for again too
+    return Promise.all([load(), areaRef.current.ck ? loadArea(areaRef.current.ck, areaRef.current.n, true) : null]);
   };
 
   async function load() {
@@ -153,11 +177,10 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       if (mine !== reqId.current) return;
       takeFeed(json);
       setShops(json.shops);
-      gotAll.current = true;
       whole.current = true;
       if (Array.isArray(json.ads)) setAds(json.ads);
       if (Array.isArray(json.featured) && !areaRef.current.ck) setFeatured(json.featured); // once the customer's square is known, its own answer (which has the nearby ones too) decides
-      loadedAt.current = Date.now();
+      loadedAt.current = listAt.current = Date.now();
       try {
         const text = packSnapshot(json.shops, Date.now(), { shorten: Boolean(json.feed) });
         if (text) localStorage.setItem(SNAPSHOT_KEY, text);
@@ -188,10 +211,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         if (text) localStorage.setItem(SNAPSHOT_KEY, text);
       } catch {}
       // Drop any offer that ended since the page was built (only after drawing, so the first draw matches the server's).
-      setShops((cur) => {
-        const l = cur ? liveOnly(cur) : cur;
-        return l && cur && l.length === cur.length && l.every((x, i) => x === cur[i]) ? cur : l;
-      });
+      setShops(stillOn);
       // Economy mode keeps a page for longer before it asks again (2 minutes normally; see lib/economyCore.js).
       // ("partial": the page carried only the first shops, so the rest are asked for right away, as soon as the phone is idle.)
       // (Either way round: a phone whose clock is slow must not take a half-hour-old page for a new one.)
@@ -208,24 +228,27 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       if (s && Number.isFinite(s.lat) && Number.isFinite(s.lng)) rememberedPlace(s);
       else if (s) localStorage.removeItem(KEY);
     } catch {}
-    if (new URLSearchParams(location.search).get("tab") === "saved") setTab("saved");
+    if (!was && new URLSearchParams(location.search).get("tab") === "saved") setTab("saved");
     const back = () => {
-      if (document.visibilityState !== "visible" || Date.now() - loadedAt.current <= fresh("back")) return;
+      if (document.visibilityState !== "visible") return;
+      dropEnded();
+      if (Date.now() - loadedAt.current <= fresh("back")) return;
       loadedAt.current = Date.now();
-      load();
-      if (areaRef.current.ck) loadArea(areaRef.current.ck, areaRef.current.n, true);
+      reloadAll();
     };
     document.addEventListener("visibilitychange", back);
     // Pull down to refresh (installed app): fetch the list again, and the customer's square if one is known.
     const refresh = (e) => {
       e.detail.handled = true;
       loadedAt.current = Date.now();
-      e.detail.promise = Promise.all([load(), areaRef.current.ck ? loadArea(areaRef.current.ck, areaRef.current.n, true) : null]);
+      dropEnded();
+      e.detail.promise = reloadAll();
     };
     window.addEventListener("nb-refresh", refresh);
     return () => {
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("nb-refresh", refresh);
+      wentBackAt = 0; // leaving: only a step back made after this brings the same list again
     };
   }, []);
 
@@ -251,7 +274,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       takeFeed(json);
       if (Array.isArray(json.ads)) setAds(json.ads);
       if (Array.isArray(json.featured)) setFeatured(json.featured);
-      setArea(Array.isArray(json.shops) && json.shops.length ? { key, n, shops: json.shops } : null);
+      setArea(Array.isArray(json.shops) && json.shops.length ? { key, n, shops: json.shops, at: Date.now() } : null);
       setAreaFail("");
     } catch {
       if (areaRef.current.ck === key) setAreaFail(key); // keep what is on screen, and say the shops around could not be fetched
@@ -312,22 +335,26 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const everyShop = useMemo(() => (base ? base.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null })) : null), [base, loc]);
   const cats = useMemo(() => (everyShop ? categoryCounts(limited ? withinKm(everyShop, WITHIN_KM) : everyShop) : []), [everyShop, limited]);
   const allDeals = useMemo(() => (withDistance ? flattenDeals(withDistance) : []), [withDistance]);
-  const complete = Boolean(base) && whole.current && (areaNow ? areaNow.shops.length < areaNow.n : base.length < GLOBAL_SIZE);
+  // The lists that can say a product is really gone (lib/recentCore.js): the server's own, each with the time it speaks for. The city-wide one
+  // holds every shop when it has fewer than it could carry; the area one never does (it only looks so far around the customer).
+  const proof = useMemo(() => {
+    const lag = isEco() ? LIST_LAG.eco : LIST_LAG.normal;
+    const lists = [];
+    if (areaNow) lists.push({ shops: areaNow.shops, at: areaNow.at - lag, every: false });
+    if (shops && whole.current) lists.push({ shops, at: listAt.current - lag, every: shops.length < GLOBAL_SIZE });
+    return lists;
+  }, [shops, areaNow]);
   const savedDeals = useMemo(() => {
     const every = [...flattenDeals(everyShop || []), ...allDeals]; // allDeals too: something saved from a search result farther away
     // The list may not have a saved product's shop at all (it holds the shops around), or, with the feed on, only some of a shop's
-    // products: then the product is shown from the copy kept on the phone. If the list has all of that shop's products, it is really gone.
+    // products: then the product is shown from the copy kept on the phone, unless a list newer than the copy proves it is really gone.
     const copy = (id) => {
       const c = copyOf(id);
-      if (!c) return null;
-      const s = everyShop?.find((x) => x.slug === c.shop.slug);
-      if (s && !(s.total > s.deals.length)) return null;
-      // No shop in a list that holds every shop (fewer than it could carry): it has nothing on offer any more.
-      if (!s && complete) return null;
+      if (!c || goneFrom(proof, c.shop.slug, id, c.at)) return null;
       return { ...c, shop: { ...c.shop, distanceKm: loc && Number.isFinite(c.shop.lat) ? Math.round(distanceKm(loc, c.shop) * 100) / 100 : null } };
     };
     return saved.ids.map((id) => every.find((d) => d.id === id) || copy(id)).filter(Boolean);
-  }, [saved.ids, everyShop, allDeals, loc, complete]);
+  }, [saved.ids, everyShop, allDeals, loc, proof]);
   // Keep a copy of each saved product the list carries (also while the feed is off), so it stays in Saved once the list carries fewer.
   useEffect(() => {
     if (!saved.ids.length) return;
@@ -344,8 +371,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     lastAsked.current = asked;
   }, [asked]);
   useEffect(() => {
-    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, view, feed };
-  }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, view, feed]);
+    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, view, feed, ads, featured, turnAt, listAt: listAt.current, whole: whole.current };
+  }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, view, feed, ads, featured, turnAt]);
   const total = result ? result.length : 0;
   useEffect(() => {
     const el = moreRef.current;
@@ -501,7 +528,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const notices = (
     <>
       {filtering && searching && <p role="status" className="text-sm font-semibold text-stone-600" data-testid="searching">{t.searching}</p>}
-      {(searchFailed || (areaFail && areaFail === ck && !areaNow)) && (
+      {/* (when the whole list failed too, the bar above says it once, and its button asks for all of it again) */}
+      {!failed && (searchFailed || (areaFail && areaFail === ck && !areaNow)) && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800" data-testid="fetch-failed">
           <span>{searchFailed ? t.searchFail : t.loadFail}</span>
           <button type="button" onClick={() => (searchFailed ? setSearchTry((n) => n + 1) : loadArea(ck, AREA_SIZES[0]))} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white">{t.tryAgain}</button>
@@ -517,8 +545,6 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   // Each one comes with its own shop card, so it is shown whether or not the shop is in the list the customer has (a shop 4 km away is not in
   // the 5-minute-walk list; a whole-city one may be anywhere). When more qualify than fit, they take turns: the first draw uses the page's own time
   // (the same as the server's), then this phone's, fixed for the visit, because one saved page is shown to everyone for up to half an hour.
-  const [turnAt, setTurnAt] = useState(() => generatedAt || Date.now());
-  useEffect(() => setTurnAt(Date.now()), []);
   const picks = useMemo(() => (!filtering ? featuredFor(featured, { today: istToday(new Date(turnAt)), loc, now: turnAt }) : []), [featured, loc, filtering, turnAt]);
   const featuredIds = useMemo(() => new Map(picks.map((f) => [f.slug, f.id])), [picks]);
   const sponsored = useMemo(
@@ -656,16 +682,16 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         </section>
       )}
 
-      {tab === "home" && !filtering && <HeadingBack entries={recent} shops={withKm} />}
+      {tab === "home" && !filtering && <HeadingBack entries={recent} shops={withKm} proof={proof} />}
 
       {tab === "home" && !filtering && todayPick && <TodaysPick pick={todayPick} />}
 
       {tab === "home" && !filtering && <NearbyAlerts loc={loc} />}
 
-      {failed && (source === null || !gotAll.current) && (
+      {failed && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
           <span>{t.loadFail}</span>
-          <button type="button" onClick={load} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white">{t.tryAgain}</button>
+          <button type="button" onClick={reloadAll} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white">{t.tryAgain}</button>
         </div>
       )}
 

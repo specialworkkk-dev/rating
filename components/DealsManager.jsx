@@ -19,7 +19,9 @@ class PhotoReadError extends Error {}
 const isNetworkError = (err) => err instanceof TypeError && /fetch|network|load failed|connection/i.test(err.message || "");
 
 async function shrinkPhoto(file, max = 900) {
+  let opened = false;
   return withPhotoImage(file, (img) => {
+    opened = true;
     // The app shows photos at most ~450 px wide (about 900 px on a sharp screen): bigger only makes every customer wait.
     const w0 = img.naturalWidth || img.width;
     const h0 = img.naturalHeight || img.height;
@@ -41,6 +43,8 @@ async function shrinkPhoto(file, max = 900) {
         0.78
       )
     );
+  }).catch((err) => {
+    throw opened ? err : new PhotoReadError("unreadable"); // the reader's own message is in English
   });
 }
 
@@ -137,7 +141,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   // A password changed or switched off by the admin while the page is open: start from the password box again.
   const api = async (url, opts = {}) => {
     const res = await fetch(url, opts);
-    if (res.ok && opts.method && opts.method !== "GET") savedSinceLoad = true;
+    if (res.ok && opts.method && opts.method !== "GET") savedSinceLoad = savedHere.current = true;
     if (res.status === 401) {
       if (slug) location.reload();
       else location.href = "/app/login"; // the owner's sign-in ran out while the page was open
@@ -199,18 +203,36 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [photoMsg, setPhotoMsg] = useState(null); // said beside the photo button: the form's own message is far below it
   const lastSend = useRef(null); // { body, id }: a second tap after a lost reply sends the same id, so it can't add the product twice
 
+  const savedHere = useRef(false); // this very screen did the saving, so it already shows it
   const router = useRouter();
   useEffect(() => {
-    if (savedSinceLoad) {
-      savedSinceLoad = false;
+    // Fresh data, but only once the internet is really there: a refresh that fails would replace this screen with the "no internet" page.
+    let stop = false;
+    let busy = false;
+    const refresh = async (done) => {
+      if (busy || stop) return;
+      busy = true;
+      const there = await fetch("/icons/icon-192.png", { method: "HEAD", cache: "no-store" }).then((r) => r.ok, () => false);
+      busy = false;
+      if (!there || stop) return;
+      done();
       router.refresh();
-    }
-    // A screen left open overnight has yesterday's days on it ("keep for tomorrow" would only keep until tonight).
-    const onShow = () => {
-      if (document.visibilityState === "visible" && istToday() !== minEnds) router.refresh();
     };
-    document.addEventListener("visibilitychange", onShow);
-    return () => document.removeEventListener("visibilitychange", onShow);
+    // A screen left open overnight has yesterday's days on it ("keep for tomorrow" would only keep until tonight).
+    let askedFor = minEnds; // once per new day, also on a phone whose date is wrong
+    const check = () => {
+      if (savedSinceLoad && !savedHere.current) return refresh(() => (savedSinceLoad = false));
+      const today = istToday();
+      if (document.visibilityState === "visible" && today !== minEnds && today !== askedFor) refresh(() => (askedFor = today));
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", check);
+    return () => {
+      stop = true;
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("online", check);
+    };
   }, [minEnds, router]);
 
   const rupees = (paise) => fmtRs(paise);

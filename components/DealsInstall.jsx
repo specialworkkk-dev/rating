@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useBackLayers } from "@/components/useBackLayers";
 import { installState, useNearbyInstall } from "@/components/useNearbyInstall";
 import { copyText } from "@/lib/bannerCaption";
 import { mayNudge } from "@/lib/nearbyInstall";
@@ -45,6 +46,7 @@ export default function DealsInstall({ lang = "en" }) {
   const [copied, setCopied] = useState(false);
   const [thanks, setThanks] = useState(false);
   const asked = useRef(false);
+  useBackLayers(open && Boolean(kind) && kind !== "installed" && kind !== "none" ? 1 : 0, () => notNow()); // the phone's Back button closes the card, not the page
 
   // The card used to cover the form a few seconds after the page opened (every new vendor was typing their first product then).
   // Now the page stays clear: it asks once, right after a product was saved (a good moment: the vendor has just seen it work).

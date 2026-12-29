@@ -103,7 +103,7 @@ export default function NearbyAlerts({ loc }) {
           {t.alertsIos}
           <span className="mt-1 block text-xs text-stone-500">{t.alertsIosHave}</span>
         </p>
-        <button type="button" aria-label="×" onClick={close} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500" data-testid="alerts-ios-hide">×</button>
+        <button type="button" aria-label={t.close} onClick={close} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500" data-testid="alerts-ios-hide">×</button>
       </div>
     );
   }
@@ -128,7 +128,7 @@ export default function NearbyAlerts({ loc }) {
         <p role="status" className="text-sm font-semibold text-amber-900">{t.alertsFail}</p>
         <span className="flex shrink-0 gap-2">
           <button type="button" disabled={busy} onClick={turnOn} className="nb-hit rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-emerald-900 ring-1 ring-emerald-300 disabled:opacity-50">{t.alertsEnable}</button>
-          <button type="button" aria-label="×" onClick={close} className="nb-hit rounded-lg px-2.5 py-1.5 text-xs font-bold text-stone-600 ring-1 ring-stone-300">×</button>
+          <button type="button" aria-label={t.close} onClick={close} className="nb-hit rounded-lg px-2.5 py-1.5 text-xs font-bold text-stone-600 ring-1 ring-stone-300">×</button>
         </span>
       </section>
     );
@@ -141,7 +141,7 @@ export default function NearbyAlerts({ loc }) {
           <p className="nb-t-meta mt-0.5">{t.alertsSub}</p>
         </div>
         {!subscribed && (
-          <button type="button" aria-label="×" onClick={close} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500">×</button>
+          <button type="button" aria-label={t.close} onClick={close} className="nb-hit shrink-0 rounded-full px-2.5 py-1 text-lg text-stone-500">×</button>
         )}
       </div>
       <div className="flex flex-wrap gap-2" role="group">
@@ -155,7 +155,7 @@ export default function NearbyAlerts({ loc }) {
       {msg && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{msg}</p>}
       <div className="flex gap-2">
         <button type="button" disabled={busy || (!loc && !subscribed)} onClick={turnOn} className="flex-1 rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white disabled:opacity-50" data-testid="alerts-enable">{subscribed ? t.alertsSave : t.alertsEnable}</button>
-        {subscribed && <button type="button" onClick={() => setEditing(false)} className="rounded-xl px-4 text-sm font-bold text-stone-600 ring-1 ring-stone-300">×</button>}
+        {subscribed && <button type="button" aria-label={t.close} onClick={() => setEditing(false)} className="rounded-xl px-4 text-sm font-bold text-stone-600 ring-1 ring-stone-300">×</button>}
       </div>
       <p className="text-xs text-stone-500">{t.alertsPrivacy}</p>
     </section>

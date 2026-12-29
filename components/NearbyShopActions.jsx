@@ -2,10 +2,11 @@
 
 import { useEffect } from "react";
 import { tap } from "@/components/nearbyTap";
-import { rememberHeading } from "@/components/nearbyRecent";
+import { pruneHeading, rememberHeading } from "@/components/nearbyRecent";
 import { teach } from "@/components/nearbyTaste";
 import { pruneCopies } from "@/components/nearbySavedCopies";
 import { shareOut } from "@/components/useNearbySaved";
+import { istToday } from "@/lib/dealsCore";
 import { shareShopText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 
@@ -15,8 +16,25 @@ export default function NearbyShopActions({ slug, directionsUrl, phone, name = "
   useEffect(() => {
     tap(slug, "open");
     teach("page", { slug });
-    if (liveIds) pruneCopies(slug, liveIds);
+    if (liveIds) (pruneCopies(slug, liveIds), pruneHeading(slug, liveIds));
   }, [slug]);
+  // Left open overnight, this page would still show yesterday's offers: on a new day it is opened again (once the internet is really there).
+  useEffect(() => {
+    const day = istToday();
+    let busy = false;
+    const back = async () => {
+      if (busy || document.visibilityState !== "visible" || istToday() === day) return;
+      busy = true;
+      if (await fetch("/icons/nearby-192.png", { method: "HEAD", cache: "no-store" }).then((r) => r.ok, () => false)) location.reload();
+      busy = false;
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("online", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("online", back);
+    };
+  }, []);
   const tel = phone ? phone.replace(/[^\d+]/g, "") : "";
   const share = () => {
     const url = `${location.origin}/nearby/shop/${slug}`;

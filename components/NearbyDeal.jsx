@@ -119,7 +119,7 @@ export function OffBadge({ percent, className = "" }) {
   const { t } = useNb();
   if (percent == null) return null;
   return (
-    <span className={`nb-badge-in absolute top-0 left-2 z-10 rounded-b-lg bg-blue-600 px-2 pt-1.5 pb-1 text-center text-xs leading-[1.05] font-black tracking-wide text-white uppercase shadow [clip-path:polygon(0_0,100%_0,100%_100%,50%_86%,0_100%)] ${className}`}>
+    <span className={`nb-badge-in absolute top-0 left-2 z-10 rounded-b-lg bg-blue-600 px-2 pt-1.5 pb-2.5 text-center text-xs leading-[1.15] font-black tracking-wide text-white uppercase shadow [clip-path:polygon(0_0,100%_0,100%_100%,50%_86%,0_100%)] ${className}`}>
       <span className="block text-sm">{percent}%</span>{t.off}
     </span>
   );

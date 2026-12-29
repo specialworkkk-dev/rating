@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { matchesQuery } from "../lib/dealsCore.js";
 import { boxAround, cellCenter, cellKey, cellOf, nearestFirst, parseCell, searchable, searchWord } from "../lib/dealsArea.js";
 import { distanceKm } from "../lib/dealsCore.js";
 
@@ -60,4 +61,13 @@ test("a search needs two characters (Hindi and Gujarati letters count once)", ()
   assert.equal(searchable("दू"), true);
   assert.equal(searchable("दू".slice(0, 1)), false);
   assert.equal(searchable(undefined), false);
+});
+
+test("a search finds a name whichever way its digits and dotted letters were typed", () => {
+  const db = (q, name) => new RegExp(searchWord(q), "i").test(name);
+  for (const [q, name] of [["५००", "500 ml"], ["500", "५०० ml"], ["૫૦૦", "500 ml"], ["सब्जी", "ताज़ी सब्\u091c\u093cी"], ["सब्\u095bी", "सब्जी"], ["सब्\u091c\u093cी", "सब्\u095bी"], ["पेड़", "पेड़"]]) {
+    assert.ok(db(q, name), `database: ${q} / ${name}`);
+    assert.ok(matchesQuery(q, name), `phone: ${q} / ${name}`);
+  }
+  assert.ok(!db("500", "250 ml"));
 });

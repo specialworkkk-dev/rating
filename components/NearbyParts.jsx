@@ -150,13 +150,13 @@ export function TodaysPick({ pick }) {
  * "You were heading to": the shop (and product) a customer set off to in the last day, at the top of the home screen, so at the shop they can
  * open the product again or see every offer of that shop in one tap. Uses the fresh list when it has the shop; says so when the offer is gone.
  */
-export function HeadingBack({ entries, shops }) {
+export function HeadingBack({ entries, shops, proof }) {
   const { t } = useNb();
   if (!entries.length) return null;
   return (
     <section aria-label={t.recentTitle} className="space-y-2" data-testid="heading-back">
       {entries.map((e) => {
-        const { shop: s, deal: d, ended } = freshEntry(e, shops);
+        const { shop: s, deal: d, ended } = freshEntry(e, shops, proof);
         return (
           <div key={e.shop.slug} onClick={cardTap} className="nb-card nb-rise cursor-pointer p-3.5 ring-2 ring-sky-200" data-testid="heading-entry">
             <div className="flex items-start justify-between gap-2">

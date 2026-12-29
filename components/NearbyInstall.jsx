@@ -102,9 +102,11 @@ export default function NearbyInstall() {
 
   // The phone's Back button (and Escape) put the card away, not whatever is behind it.
   const card = open && Boolean(kind) && kind !== "installed" && kind !== "none";
+  const box = useRef(null);
   useBackLayers(card ? 1 : 0, () => notNow());
   useEffect(() => {
     if (!card) return;
+    box.current?.focus();
     const key = (e) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
@@ -136,7 +138,7 @@ export default function NearbyInstall() {
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40" role="dialog" aria-modal="true" aria-label={t.instTitle} onClick={(e) => e.target === e.currentTarget && notNow()}>
-      <div className="w-full max-w-xl rounded-t-3xl bg-white px-5 pt-5 shadow-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
+      <div ref={box} tabIndex={-1} className="w-full max-w-xl rounded-t-3xl bg-white px-5 pt-5 shadow-2xl outline-none" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/nearby-192.png?v=4" alt="" className="size-14 shrink-0 rounded-2xl shadow ring-1 ring-black/5" />

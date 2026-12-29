@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { btnPrimary, btnSecondary, card } from "@/components/ui";
+import { withPhotoImage } from "@/lib/readPhoto";
 
 const LOCALE = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
 const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v && k in v ? v[k] : `{${k}}`));
@@ -22,15 +23,8 @@ const addDay = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400e3
 const bigBtn = "!py-3 !text-base";
 
 /** A picture cropped to the banner's shape (2:1) and shrunk, ready to upload. */
-async function bannerBlob(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = reject;
-      i.src = url;
-    });
+function bannerBlob(file) {
+  return withPhotoImage(file, (img) => {
     const canvas = document.createElement("canvas");
     canvas.width = MAX_W;
     canvas.height = MAX_H;
@@ -41,10 +35,8 @@ async function bannerBlob(file) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, MAX_W, MAX_H);
     ctx.drawImage(img, (MAX_W - w) / 2, (MAX_H - h) / 2, w, h);
-    return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  });
 }
 
 /** The three plain steps of the whole thing, shown on top and again after sending. `now` (1 to 3) lights the one that is happening. */
@@ -108,19 +100,23 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
 
   const load = useCallback(async () => {
     try {
+      setLoadErr(null);
       const res = await fetch("/api/dashboard/boost", { headers: hx, cache: "no-store" });
+      if (res.status === 401 && slug) return location.reload(); // signed out meanwhile: the password box
       if (!res.ok) throw new Error();
       setView(await res.json());
     } catch {
       setLoadErr(true);
     }
-  }, [hx]);
+  }, [hx, slug]);
   useEffect(() => {
     load();
   }, [load]);
 
   // The words for what the server said (its own messages are in English, so the page uses its own by the answer's code).
   const why = (json) => w[`bstE_${json?.code}`] || (json?.code === "paused" ? w.bstPaused : json?.code === "location" ? w.bstNeedLoc : json?.code === "plan" ? w.bstPlan : null) || w.bstE_gen;
+  // fetch() itself failing (no internet) speaks English in the browser's own words.
+  const errText = (e, other) => (e instanceof TypeError ? w.bstNoNet : e?.message || other);
   const day = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString(LOCALE[lang] || "en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "");
   const daysText = (n) => (n === 1 ? w.bstDay1 : fill(w.bstDays, { n }));
 
@@ -147,6 +143,12 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
   const steps = [...(kinds.length > 1 ? ["what"] : []), "where", "when", ...(type === "banner" ? ["picture"] : []), "send"];
   const at = Math.min(step, steps.length - 1);
   const key = steps[at];
+
+  /** The bookings again, quietly: what is on screen stays if this fails. */
+  async function reload() {
+    const json = await fetch("/api/dashboard/boost", { headers: hx, cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null);
+    if (json) setView(json);
+  }
 
   // What is still missing for the step on screen (and the line that says so).
   const missing = key === "what" ? !type : key === "where" ? !area : key === "when" ? !days || !startsOn : key === "picture" ? !pic : false;
@@ -178,7 +180,8 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
     setPicBusy(true);
     setMsg(null);
     try {
-      const blob = await bannerBlob(file);
+      const blob = await bannerBlob(file).catch(() => null);
+      if (!blob) throw new Error(w.bstE_upload);
       const fd = new FormData();
       fd.append("file", blob, "banner.jpg");
       const res = await fetch("/api/dashboard/boost/image", { method: "POST", headers: hx, body: fd });
@@ -186,7 +189,7 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
       if (!res.ok) throw new Error(w.bstE_upload);
       setPic({ url: json.url, preview: URL.createObjectURL(blob) });
     } catch (err) {
-      setMsg({ ok: false, text: err?.message || w.bstE_upload });
+      setMsg({ ok: false, text: errText(err, w.bstE_upload) });
     } finally {
       setPicBusy(false);
     }
@@ -215,7 +218,8 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
       setStartsOn(json.today);
       requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
-      setMsg({ ok: false, text: e.message });
+      setMsg({ ok: false, text: errText(e, w.bstE_gen) });
+      reload(); // the request may have arrived although its answer was lost: then it is in the list below
     } finally {
       setBusy(false);
     }
@@ -231,7 +235,7 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
       setView(json);
       setAsk(null);
     } catch (e) {
-      setMsg({ ok: false, text: e.message });
+      setMsg({ ok: false, text: errText(e, w.bstE_gen) });
     } finally {
       setBusy(false);
     }
@@ -245,7 +249,13 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
     } catch {}
   }
 
-  if (loadErr) return <p className={`${card} text-sm text-red-800`} role="alert">{w.bstE_gen}</p>;
+  if (loadErr)
+    return (
+      <div className={`${card} space-y-3 text-sm text-red-800`} role="alert">
+        <p>{w.bstLoadFail}</p>
+        <button type="button" onClick={load} className={btnSecondary}>{w.bstRetry}</button>
+      </div>
+    );
   if (!view) return <p className={`${card} text-sm text-stone-600`}>…</p>;
 
   const reasonText = view.reason === "paused" ? w.bstPaused : view.reason === "location" ? w.bstNeedLoc : view.reason === "plan" ? w.bstPlan : null;

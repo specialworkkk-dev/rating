@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { teach } from "@/components/nearbyTaste";
-import { addRecent, liveRecent, removeRecent } from "@/lib/recentCore";
+import { addRecent, dropGone, liveRecent, removeRecent } from "@/lib/recentCore";
 
 // "You were heading to": kept on the customer's own phone only (nothing is sent to us).
 const KEY = "nb_recent";
@@ -42,6 +42,13 @@ export function rememberHeading(shop, deal = null) {
 }
 
 export const forgetHeading = (slug) => write(removeRecent(readRaw(), slug));
+
+/** Told by the shop's own page, which products it still has. */
+export function pruneHeading(slug, liveIds) {
+  const old = readRaw();
+  const next = dropGone(old, slug, liveIds);
+  if (next.some((e, i) => e !== old[i])) write(next);
+}
 
 const subscribe = (cb) => {
   window.addEventListener(EVT, cb);

@@ -54,5 +54,5 @@ export function pruneCopies(slug, liveIds) {
 export function copyOf(id, now = Date.now()) {
   const c = read()[id];
   if (!c?.d || !c.s || new Date(c.d.endsAt).getTime() < now || !(now - c.at < UNSEEN_DAYS * DAY_MS)) return null;
-  return { ...c.d, shop: c.s };
+  return { ...c.d, shop: c.s, at: c.at };
 }

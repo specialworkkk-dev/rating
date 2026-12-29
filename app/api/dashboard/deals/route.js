@@ -55,6 +55,14 @@ export async function POST(req) {
   if (all >= HARD_CAP) return bad("Too many products. Remove the old ones first.", 409);
 
   const deal = await Deal.create({ shopId: shop._id, ...c.data, imageUrl, ...(requestId ? { requestId } : {}), purgeAt: new Date(c.data.endsAt.getTime() + 30 * 86400e3) });
+  // The same tap sent twice at the same moment: both found nothing above. The older product stays, the newer one steps back.
+  if (requestId) {
+    const older = await Deal.findOne({ shopId: shop._id, requestId, _id: { $lt: deal._id } }).sort({ _id: 1 }).lean();
+    if (older) {
+      await Deal.deleteOne({ _id: deal._id });
+      return Response.json({ deal: ownerDeal(older), slots: slotsView(await photoSlotsOf(shop)) }, { status: 201 });
+    }
+  }
   // Two taps at the same instant could both pass the check above. Each product counts the live ones created before it:
   // if that already fills the limit, it steps back, so the shop can never end up over its limit (and one of them always stays).
   if ((await Deal.countDocuments({ shopId: shop._id, endsAt: { $gte: now }, _id: { $lt: deal._id } })) >= shop.dealsLimit) {
