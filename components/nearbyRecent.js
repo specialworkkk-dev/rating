@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { teach } from "@/components/nearbyTaste";
 import { addRecent, liveRecent, removeRecent } from "@/lib/recentCore";
 
 // "You were heading to": kept on the customer's own phone only (nothing is sent to us).
@@ -34,6 +35,7 @@ const write = (list) => {
 
 /** The customer set off to this shop (with this product, or none). Never blocks or fails the tap. */
 export function rememberHeading(shop, deal = null) {
+  if (deal && !shop?.ad) teach("goProduct", { slug: shop?.slug, cat: deal.category });
   try {
     write(addRecent(liveRecent(readRaw()), shop, deal));
   } catch {}

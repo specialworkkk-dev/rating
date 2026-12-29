@@ -2,6 +2,8 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { react, toast } from "@/components/nearbyTap";
+import { note, teach } from "@/components/nearbyTaste";
+import { dropCopy, keepCopy } from "@/components/nearbySavedCopies";
 import { useNb } from "@/components/NbLang";
 import { toggleId } from "@/lib/nearbyUi";
 
@@ -37,8 +39,15 @@ function subscribe(cb) {
 export function useSaved() {
   const { t } = useNb();
   const ids = useSyncExternalStore(subscribe, read, () => EMPTY);
-  const toggle = useCallback((id) => {
+  // `deal` (the product) is kept beside its id, so it can be shown in Saved even when the list on the phone doesn't carry it.
+  const toggle = useCallback((id, deal = null, shop = null) => {
     const adding = !read().includes(id);
+    const about = { id, cat: deal?.category, slug: (shop || deal?.shop)?.slug };
+    if (!(shop || deal?.shop)?.ad) teach(adding ? "save" : "unsave", about);
+    if (adding) {
+      note("act_save");
+      keepCopy(deal, shop || deal?.shop);
+    } else dropCopy(id);
     const next = toggleId(read(), id);
     try {
       localStorage.setItem(KEY, JSON.stringify(next));

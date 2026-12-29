@@ -5,6 +5,7 @@ import { imageMatches } from "@/lib/imageSniff";
 import { deleteImage, imageStore, isShopOfferImage, putImage } from "@/lib/imageStore";
 import { photoSlotsOf, slotsView } from "@/lib/photoSlots";
 import { canUploadMore, SLOTS_DAILY_UPLOADS } from "@/lib/photoSlotsCore";
+import { THUMB_MARK } from "@/lib/thumbCore";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { requireShopOwner } from "@/lib/dealsAccess";
 import Deal from "@/models/Deal";
@@ -12,8 +13,9 @@ import Shop from "@/models/Shop";
 
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX_BYTES = 1_500_000; // the browser shrinks photos before uploading
+const MAX_THUMB_BYTES = 200_000; // the small copy for lists
 
-/** The owner uploads a product photo. Returns { url }. */
+/** The owner uploads a product photo (`file`), with a small copy for lists (`thumb`, optional). Returns { url }. */
 export async function POST(req) {
   const { user, error } = await requireShopOwner();
   if (error) return error;
@@ -41,7 +43,15 @@ export async function POST(req) {
   if (file.size > MAX_BYTES) return bad("That photo is too big. Try a smaller one.");
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!imageMatches(bytes, file.type)) return bad("That file isn’t a real JPG, PNG or WebP photo");
-  const key = `deals/${shop._id}/${Date.now()}-${randomBytes(4).toString("hex")}.${ext}`;
+  const base = `deals/${shop._id}/${Date.now()}-${randomBytes(4).toString("hex")}`;
+  // The small copy goes up first: only a photo whose copy is safely stored is named as having one (lib/thumbCore.js).
+  let marked = false;
+  const thumb = form.get("thumb");
+  if (imageStore() === "r2" && thumb && typeof thumb !== "string" && thumb.type === file.type && thumb.size <= MAX_THUMB_BYTES) {
+    const small = Buffer.from(await thumb.arrayBuffer());
+    if (imageMatches(small, thumb.type)) marked = await putImage(`${base}-s.${ext}`, small, file.type, { immutable: true }).then(() => true, () => false);
+  }
+  const key = `${base}${marked ? THUMB_MARK : ""}.${ext}`;
   try {
     return Response.json({ url: await putImage(key, bytes, file.type, { immutable: true }) });
   } catch (err) {

@@ -4,9 +4,12 @@ import { cardTap } from "@/components/cardTap";
 import { categoryById } from "@/lib/dealsCore";
 import { endsLabel, fillNb, fmtDistT, shareDealText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { endsIn, isNew, savings } from "@/lib/nearbyUi";
+import { thumbUrl } from "@/lib/thumbCore";
 import { openProduct, react } from "@/components/nearbyTap";
+import { note, teach } from "@/components/nearbyTaste";
+import { keepCopy } from "@/components/nearbySavedCopies";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
 
 export const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -37,7 +40,7 @@ function Heart({ on, pop = 0 }) {
 }
 
 /** The round heart on a photo. */
-export function SaveButton({ deal, className = "" }) {
+export function SaveButton({ deal, shop = null, className = "" }) {
   const { t } = useNb();
   const { has, toggle } = useSaved();
   const on = has(deal.id);
@@ -51,7 +54,7 @@ export function SaveButton({ deal, className = "" }) {
         e.preventDefault();
         e.stopPropagation();
         if (!on) setPop((n) => n + 1);
-        toggle(deal.id);
+        toggle(deal.id, deal, shop || deal.shop);
       }}
       className={`nb-hit grid size-10 place-items-center rounded-full bg-white/95 shadow ring-1 ring-black/5 transition active:scale-90 ${className}`}
     >
@@ -61,11 +64,15 @@ export function SaveButton({ deal, className = "" }) {
 }
 
 /** The green "SAVE" button under a product (turns into "SAVED" once tapped), like an "ADD" button in a shopping app. */
-export function SavePill({ deal }) {
+export function SavePill({ deal, shop = null }) {
   const { t } = useNb();
   const { has, toggle } = useSaved();
   const on = has(deal.id);
   const [pop, setPop] = useState(0);
+  // A saved product on screen: keep what is kept about it up to date (a new price, a new end date).
+  useEffect(() => {
+    if (on) keepCopy(deal, shop || deal.shop);
+  }, [on, deal, shop]);
   return (
     <button
       type="button"
@@ -73,7 +80,7 @@ export function SavePill({ deal }) {
       aria-label={`${on ? t.unsaveAria : t.saveAria}: ${deal.name}`}
       onClick={() => {
         if (!on) setPop((n) => n + 1);
-        toggle(deal.id);
+        toggle(deal.id, deal, shop || deal.shop);
       }}
       className={`nb-hit min-h-9 shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-extrabold tracking-wide uppercase transition active:scale-90 ${on ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600"}${on && pop ? " nb-pop" : ""}`}
     >
@@ -93,6 +100,8 @@ export function ShareButton({ deal, shop, className = "", label = false }) {
         e.stopPropagation();
         const url = `${location.origin}/nearby/shop/${shop.slug}`;
         react(deal.id, "share");
+        if (!shop.ad) teach("share", { id: deal.id, slug: shop.slug, cat: deal.category });
+        note("act_share");
         shareOut({ title: `${deal.name} · ${shop.name}`, text: shareDealText(t, deal, shop, url), url, copied: t.toastCopied });
       }}
       className={`nb-hit inline-flex items-center justify-center gap-1.5 rounded-full bg-white/95 text-sm font-semibold text-stone-700 shadow ring-1 ring-black/5 transition active:scale-95 ${label ? "px-3 py-1.5" : "size-10"} ${className}`}
@@ -118,17 +127,26 @@ export function OffBadge({ percent, className = "" }) {
 
 /**
  * The photo box. The WHOLE product is shown (never cropped): the photo sits inside the box at its own shape, on a soft
- * colour. `fill` adds a blurred copy of the same photo behind it so a wide or tall photo doesn't leave plain bars.
+ * colour. `fill` adds a blurred copy behind it so a wide or tall photo doesn't leave plain bars. Lists show the photo's
+ * small copy; `full` (the opened product) shows the photo itself.
  */
-export function Photo({ d, className = "", fill = false, pad = "p-2", eager = false, first = false, zoom = false }) {
+export function Photo({ d, className = "", fill = false, pad = "p-2", eager = false, first = false, zoom = false, full = false }) {
   const cat = d.category ? categoryById(d.category) : null;
+  const small = thumbUrl(d.imageUrl);
+  const [broken, setBroken] = useState(null); // the small copy that would not load: the photo itself is shown instead
+  const usable = small && small !== broken ? small : null;
+  const src = full ? d.imageUrl : usable || d.imageUrl;
+  const failed = () => {
+    if (usable && src === usable) setBroken(usable);
+  };
   return (
     <div className={`relative overflow-hidden bg-gradient-to-b ${d.category && CAT_TINT[d.category] ? CAT_TINT[d.category] : "from-stone-100 to-white"} ${className}`}>
       {d.imageUrl ? (
         <>
-          {fill && <span aria-hidden="true" className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-xl" style={{ backgroundImage: `url("${d.imageUrl}")` }} />}
+          {/* the blurred copy is the small one: never a second big download */}
+          {fill && <span aria-hidden="true" className="absolute inset-0 scale-125 bg-cover bg-center opacity-60 blur-xl" style={{ backgroundImage: `url("${usable || d.imageUrl}")` }} />}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={d.imageUrl} alt={d.name} loading={eager ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined} decoding="async" className={`relative size-full object-contain ${pad}${zoom ? " transition duration-300 ease-out group-hover:scale-[1.06]" : ""}`} />
+          <img src={src} onError={failed} ref={(el) => el && el.complete && el.naturalWidth === 0 && failed()} alt={d.name} loading={eager ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined} decoding="async" className={`relative size-full object-contain ${pad}${zoom ? " transition duration-300 ease-out group-hover:scale-[1.06]" : ""}`} />
         </>
       ) : (
         <div className="grid size-full place-items-center text-6xl" aria-hidden="true">{cat?.emoji || "🏷️"}</div>
@@ -159,13 +177,13 @@ export function Price({ d, big = false }) {
  * A product card (home strips, shop page). Tapping it opens the full-product view; the green button saves it.
  * `shop` is needed only where the product does not carry its shop (the shop's own page).
  */
-export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
+export function DealTile({ d, shop, wide = false, i = 0, eager = false, from = "" }) {
   const { t } = useNb();
   const s = d.shop || shop;
   const full = { ...d, shop: s };
   return (
     <article onClick={cardTap} style={{ "--i": i }} className={`${i < 6 ? "nb-rise " : ""}nb-card group flex cursor-pointer flex-col p-2 ${wide ? "w-full" : "w-[11.75rem] shrink-0 snap-start lg:w-auto"}`}>
-      <button data-card-main type="button" onClick={() => openProduct(full, s)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
+      <button data-card-main type="button" onClick={() => openProduct(full, s, from)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
         <div className="nb-photo relative ring-1 ring-stone-100">
           <OffBadge percent={d.percent} />
           <Photo d={d} eager={eager} first={eager && i === 0} fill zoom pad="p-1" className="nb-photo aspect-[4/5]" />
@@ -182,9 +200,9 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false }) {
           )}
         </div>
       </button>
-      <div className="mt-auto flex items-end justify-between gap-1.5 pt-2">
+      <div className="mt-auto flex flex-wrap items-end justify-between gap-1.5 pt-2">
         <Price d={d} />
-        <SavePill deal={d} />
+        <SavePill deal={d} shop={s} />
       </div>
     </article>
   );

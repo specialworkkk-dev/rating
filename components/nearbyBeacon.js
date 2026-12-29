@@ -25,7 +25,10 @@ function read() {
   return mem;
 }
 function write(q) {
-  mem = q.slice(-MAX_QUEUE);
+  // Over the limit, the behaviour codes go first: a shop's counts matter more than a total.
+  let over = q.length - MAX_QUEUE;
+  const kept = over > 0 ? q.filter((e) => !(e[0] === "n" && over-- > 0)) : q;
+  mem = kept.slice(-MAX_QUEUE);
   try {
     if (mem.length) localStorage.setItem(KEY, JSON.stringify(mem));
     else localStorage.removeItem(KEY);
@@ -43,6 +46,8 @@ export function flushBeacon() {
   const q = read();
   if (!q.length) return;
   const batch = q.slice(0, SEND_MAX);
+  // A behaviour code is sent at most once: the server only adds it up, so sending it again would count this phone twice.
+  if (batch.some((e) => e[0] === "n")) write(q.filter((e) => !(e[0] === "n" && batch.includes(e))));
   sending = true;
   fetch("/api/nearby/beacon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ d: who(), e: batch }), keepalive: true })
     .then((res) => {
@@ -67,14 +72,16 @@ function hook() {
   window.addEventListener("pagehide", flushBeacon);
 }
 
-/** Add one count: ["v"], ["t", slug, kind], ["r", id, kind] or ["a", id, kind]. Never blocks or fails anything. */
-export function queueEvent(e) {
+/** Add one count: ["v"], ["t", slug, kind], ["r", id, kind], ["a", id, kind] or ["n", code]. Never blocks or fails anything.
+ *  `quiet`: don't start a send for it, let it travel with the next one (or when the page is hidden). */
+export function queueEvent(e, { quiet = false } = {}) {
   try {
     hook();
     const q = read();
     if (!q.some((x) => same(x, e))) q.push(e);
     write(q);
-    if (q.length >= BATCH) flushBeacon();
+    if (quiet) return;
+    if (q.filter((x) => x[0] !== "n").length >= BATCH) flushBeacon();
     else later(WAIT_MS);
   } catch {}
 }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AdPicture from "@/components/AdPicture";
 import { useNb } from "@/components/NbLang";
 import { countAd } from "@/components/nearbyAdCount";
+import { markPaid } from "@/components/nearbyTaste";
 import { scrollBehavior } from "@/components/nearbyTap";
 import { adsFor } from "@/lib/adsCore";
 import { istToday } from "@/lib/dealsCore";
@@ -128,7 +129,7 @@ export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
               </span>
             </>
           );
-          const common = { "data-ad": a.id, "data-testid": "ad", onClick: () => count(a.id, "click"), className: "block w-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-emerald-700" };
+          const common = { "data-ad": a.id, "data-testid": "ad", onClick: () => { count(a.id, "click"); markPaid(a.href?.match(/^\/nearby\/shop\/([a-z0-9-]+)/i)?.[1]); }, className: "block w-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-emerald-700" };
           return (
             <div key={a.id} role="group" aria-roledescription="slide" aria-label={`${i + 1} / ${list.length}`} className="relative w-full shrink-0 snap-center">
               {!a.newTab && a.href.startsWith("/") ? (

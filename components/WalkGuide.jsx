@@ -131,7 +131,7 @@ function LiveGuide({ shop }) {
           setState("arrived");
           if (!sentArrival.current) {
             sentArrival.current = true;
-            tap(shop.slug, "arrived"); // anonymous, once per phone per shop per day
+            tap(shop.slug, "arrived", shop); // anonymous, once per phone per shop per day
           }
           stop(); // the guide has done its job: the position is no longer read
         } else setState("live");
@@ -192,12 +192,12 @@ export default function WalkGuide({ deal, shop, flags, onClose, onSkip }) {
   const km = shop.distanceKm ?? (from ? distanceM(from, shop) / 1000 : null);
   const dir = from ? compassPoint(bearingDeg(from, shop)) : null;
   const go = () => {
-    tap(shop.slug, "directions"); // a directions tap is counted only now, when the customer really sets off
+    tap(shop.slug, "directions", shop); // a directions tap is counted only now, when the customer really sets off
     rememberHeading(shop, deal);
     setTimeout(onClose, 0);
   };
   const skip = () => {
-    tap(shop.slug, "directions");
+    tap(shop.slug, "directions", shop);
     rememberHeading(shop, deal);
     onSkip();
   };

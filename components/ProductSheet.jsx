@@ -11,6 +11,7 @@ import { fillNb, fmtDistT, nbLocale } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 import { RemindButton } from "@/components/NearbyAlerts";
 import { beginNav } from "@/components/NbNav";
+import { noteOpened, teach } from "@/components/nearbyTaste";
 import WalkGuide from "@/components/WalkGuide";
 import { rememberHeading } from "@/components/nearbyRecent";
 import { loadGuideFlags, setWalkSkipped, walkSkipped } from "@/components/nearbyGuide";
@@ -38,7 +39,7 @@ function Stage({ d }) {
     <div className="nb-scene relative mx-auto h-[19rem] w-full max-w-sm touch-pan-y select-none" onPointerMove={move} onPointerLeave={rest} onPointerUp={rest} onPointerCancel={rest}>
       <div ref={tilt} className={`nb-tilt nb-3d relative size-full ${touched ? "" : "nb-sway"}`}>
         <div className="relative size-full overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-black/5">
-          <Photo d={d} fill pad="p-5" className="size-full" />
+          <Photo d={d} full fill pad="p-5" className="size-full" />
           <OffBadge percent={d.percent} className="!left-4 scale-125 origin-top" />
         </div>
       </div>
@@ -113,6 +114,7 @@ export default function ProductSheet() {
       loadGuideFlags().then(setFlags);
       tap(shop.slug, "open");
       react(deal.id, "click"); // this product was opened
+      if (!shop.ad) noteOpened(deal, shop.from);
       if (!pushed.current) {
         window.history.pushState({ ...(window.history.state || {}), nbSheet: 1 }, "");
         pushed.current = true;
@@ -129,6 +131,13 @@ export default function ProductSheet() {
       window.removeEventListener("popstate", onPop);
     };
   }, []);
+
+  // A product still open after 2 seconds is one the customer was looking at (the feed learns from it, on this phone only).
+  useEffect(() => {
+    if (!open || open.shop.ad) return;
+    const timer = setTimeout(() => teach("open", { id: open.deal.id, slug: open.shop.slug, cat: open.deal.category }), 2000);
+    return () => clearTimeout(timer);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -251,7 +260,7 @@ export default function ProductSheet() {
           <button ref={closeBtn} type="button" onClick={close} aria-label={t.close} className="nb-hit grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
           <div className="flex gap-2">
             <ShareButton deal={d} shop={s} />
-            <SaveButton deal={d} />
+            <SaveButton deal={d} shop={s} />
           </div>
         </div>
 
@@ -316,14 +325,14 @@ export default function ProductSheet() {
                 {t.directions}
               </button>
             ) : canGo ? (
-              <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions"); rememberHeading(s, d); }} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]">
+              <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions", s); rememberHeading(s, d); }} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]">
                 {t.directions}
               </a>
             ) : (
               <Link prefetch={false} href={`/nearby/shop/${s.slug}`} onClick={(e) => goShop(e, `/nearby/shop/${s.slug}`)} className="rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow">{t.openShop}</Link>
             )}
             {tel ? (
-              <a href={tel} onClick={() => tap(s.slug, "call")} className="rounded-2xl bg-white py-3.5 text-center text-base font-extrabold text-emerald-800 shadow-sm ring-2 ring-emerald-700 active:scale-[0.98]">
+              <a href={tel} onClick={() => tap(s.slug, "call", s)} className="rounded-2xl bg-white py-3.5 text-center text-base font-extrabold text-emerald-800 shadow-sm ring-2 ring-emerald-700 active:scale-[0.98]">
                 {t.call}
               </a>
             ) : (

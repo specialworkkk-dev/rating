@@ -1,5 +1,7 @@
 import Link from "next/link";
 import NearbyShell from "@/components/NearbyShell";
+import ClearSuggestions from "@/components/ClearSuggestions";
+import { getOpts } from "@/lib/nearbyOpts";
 import { LEGAL } from "@/lib/legal";
 import { nbt } from "@/lib/nearbyLang";
 import { langFromRequest } from "@/lib/nearbyLangServer";
@@ -9,6 +11,7 @@ export const metadata = { title: "Privacy · Nearby Deals" };
 export default async function NearbyPrivacy() {
   const lang = await langFromRequest();
   const t = nbt(lang);
+  const { feed } = await getOpts(); // the two lines below describe the products feed, so they show while it is on
   return (
     <NearbyShell lang={lang}>
       <article className="space-y-4 leading-relaxed text-stone-700">
@@ -19,6 +22,13 @@ export default async function NearbyPrivacy() {
         <p>{t.pv2}</p>
         <h2 className="text-lg font-bold text-ink">{t.pvH3}</h2>
         <p>{t.pv3}</p>
+        {feed && (
+          <>
+            <p>{t.pv10}</p>
+            <p>{t.pv11}</p>
+          </>
+        )}
+        <ClearSuggestions label={t.clearSug} done={t.clearedSug} />
         <h2 className="text-lg font-bold text-ink">{t.pvH4}</h2>
         <ul className="list-disc space-y-1 pl-5">
           <li>{t.pv4}</li>

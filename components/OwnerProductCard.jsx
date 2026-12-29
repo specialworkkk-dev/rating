@@ -91,7 +91,7 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
   }
   const cat = d.category ? categoryById(d.category) : null;
   const save = d.oldPrice != null && d.newPrice != null && d.oldPrice > d.newPrice ? d.oldPrice - d.newPrice : null;
-  const photo = <Photo d={d} fill className="aspect-[4/3] w-full" pad="p-3" />;
+  const photo = <Photo d={d} full fill className="aspect-[4/3] w-full" pad="p-3" />;
   return (
     <li className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200" data-testid={ended ? "ended-product" : "owner-product"}>
       <div className={`relative ${ended ? "opacity-70 grayscale" : ""}`}>

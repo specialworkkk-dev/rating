@@ -8,6 +8,7 @@ import { suggestCategory } from "@/lib/categoryHint";
 import { categoryById, DEAL_CATEGORIES, DEAL_CATEGORY_IDS, istToday, workOutPrices } from "@/lib/dealsCore";
 import { fmtWeekday } from "@/lib/dealsHours";
 import { withPhotoImage } from "@/lib/readPhoto";
+import { THUMB_PX } from "@/lib/thumbCore";
 import { whatsappDigits, whatsappLink } from "@/lib/vendorMessage";
 
 class PhotoReadError extends Error {}
@@ -376,6 +377,8 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       const small = await shrinkPhoto(file);
       const body = new FormData();
       body.append("file", new File([small], small.type === "image/webp" ? "product.webp" : "product.jpg", { type: small.type }));
+      const thumb = await shrinkPhoto(file, THUMB_PX).catch(() => null); // the small copy lists show; the photo goes up without it if this fails
+      if (thumb) body.append("thumb", new File([thumb], thumb.type === "image/webp" ? "thumb.webp" : "thumb.jpg", { type: thumb.type }));
       const res = await api("/api/dashboard/deals/image", { method: "POST", headers: hx, body });
       const json = await res.json().catch(() => ({}));
       if (json.code === "slots_full") {

@@ -80,7 +80,7 @@ export default async function NearbyShopPage({ params }) {
           {s.going > 0 && <span className="rounded-full bg-white/15 px-3 py-1 text-white ring-1 ring-white/25" data-testid="going-today">{fillNb(t.goingToday, { n: s.going })}</span>}
         </div>
       </section>
-      <NearbyShopActions slug={s.slug} directionsUrl={googleDirectionsUrl(s)} phone={s.phone} name={s.name} area={s.area} best={s.bestPercent} />
+      <NearbyShopActions liveIds={deals.map((d) => d.id)} slug={s.slug} directionsUrl={googleDirectionsUrl(s)} phone={s.phone} name={s.name} area={s.area} best={s.bestPercent} />
       <h2 className="pt-1 text-[19px] font-extrabold tracking-tight lg:text-2xl">{t.onDiscNow}</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
         {deals.map((d, i) => (

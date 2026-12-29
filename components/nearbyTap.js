@@ -2,6 +2,7 @@
 // The counts are queued and sent together in one request (see nearbyBeacon.js); likes and un-likes are sent at once.
 import { queueEvent } from "@/components/nearbyBeacon";
 import { who } from "@/components/nearbyId";
+import { note, teach } from "@/components/nearbyTaste";
 
 export { who };
 
@@ -22,8 +23,13 @@ export function sentToday(key) {
   return false;
 }
 
-/** kind: "open" | "directions" | "call". Never blocks or fails the tap. */
-export function tap(slug, kind) {
+/** kind: "open" | "directions" | "call" | "arrived". `shop` (optional): { ad } for a paid card, { from } where the product was
+ *  opened. Never blocks or fails the tap. */
+export function tap(slug, kind, shop = null) {
+  if (kind !== "open") {
+    if (!shop?.ad) teach("go", { slug }); // a paid card teaches the feed nothing
+    if (kind !== "arrived") note(shop?.from === "feed" ? "go_feed" : "go_else");
+  }
   const key = `t:${kind}:${slug}`;
   if (sentToday(key)) return;
   queueEvent(["t", slug, kind]); // a count that doesn't get through stays in the queue and goes next time
@@ -51,7 +57,7 @@ export const mapsUrl = (lat, lng) => `https://www.google.com/maps/dir/?api=1&des
 export const telHref = (phone) => (phone ? `tel:${String(phone).replace(/[^\d+]/g, "")}` : null);
 
 /** Ask the product sheet (mounted once in the layout) to open. `shop` needs slug, name, area, lat, lng, phone. */
-export const openProduct = (deal, shop) => window.dispatchEvent(new CustomEvent("nb-product", { detail: { deal, shop } }));
+export const openProduct = (deal, shop, from = "") => window.dispatchEvent(new CustomEvent("nb-product", { detail: { deal, shop: from ? { ...shop, from } : shop } }));
 
 /** Show a small message at the bottom of the screen (see NbToast). */
 export const toast = (text) => window.dispatchEvent(new CustomEvent("nb-toast", { detail: text }));

@@ -12,6 +12,7 @@ import NearbyHours from "@/components/NearbyHours";
 import { OffBadge, Photo, inr } from "@/components/NearbyDeal";
 import { mapsUrl, openProduct, tap } from "@/components/nearbyTap";
 import { forgetHeading, rememberHeading } from "@/components/nearbyRecent";
+import { markPaid } from "@/components/nearbyTaste";
 import { shopTier } from "@/lib/nearbyRank";
 
 /** A shop in the list: who and where, a sideways row of its products (whole photos), and the Directions button. */
@@ -46,12 +47,12 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
       io.disconnect();
     };
   }, [sponsor]);
-  const info = sheetShop(s);
+  const info = sponsor ? { ...sheetShop(s), ad: true } : sheetShop(s); // a paid card teaches the feed nothing
   const essential = shopTier(s) === 0;
   const one = s.deals.length === 1; // one product: a wide, large photo
   const many = s.deals.length >= 3; // three or more: a sideways row of big tiles
   return (
-    <article ref={ref} onClick={cardTap} onClickCapture={sponsor ? () => countAd(sponsor, "click") : undefined} data-sponsored={sponsor ? "1" : undefined} style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}${sponsor ? "nb-sponsored " : ""}flex cursor-pointer flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
+    <article ref={ref} onClick={cardTap} onClickCapture={sponsor ? () => { countAd(sponsor, "click"); markPaid(s.slug); } : undefined} data-sponsored={sponsor ? "1" : undefined} style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}${sponsor ? "nb-sponsored " : ""}flex cursor-pointer flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
       <Link data-card-main prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex items-center gap-3 p-3.5 active:bg-stone-50">
         {s.logoUrl || s.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -82,7 +83,7 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
           <button key={d.id} type="button" onClick={() => openProduct({ ...d, shop: info }, info)} className={`group shrink-0 snap-start text-left active:scale-[0.98] ${many ? "w-[9.75rem] lg:w-44" : one ? "w-full" : "w-[calc(50%-0.3125rem)]"}`} aria-label={`${d.name}: ${t.seeFull}`}>
             <span className="nb-photo relative block overflow-hidden ring-1 ring-stone-200">
               <OffBadge percent={d.percent} />
-              <Photo d={d} fill zoom pad="p-1" className={`nb-photo ${one ? "aspect-[16/10]" : "aspect-[4/5]"}`} />
+              <Photo d={d} full={one} fill zoom pad="p-1" className={`nb-photo ${one ? "aspect-[16/10]" : "aspect-[4/5]"}`} />
             </span>
             <span className="mt-1.5 line-clamp-2 block text-sm leading-snug font-semibold">{d.name}</span>
             <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
@@ -95,14 +96,14 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
 
       <div className="grid grid-cols-[1fr_auto] gap-2 px-3.5 pb-3.5">
         {Number.isFinite(s.lat) && Number.isFinite(s.lng) ? (
-          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions"); rememberHeading(info); }} className="rounded-xl bg-emerald-700 min-h-11 py-3 text-center flex items-center justify-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]">
+          <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions", info); rememberHeading(info); }} className="rounded-xl bg-emerald-700 min-h-11 py-3 text-center flex items-center justify-center text-sm font-extrabold text-white shadow-sm active:scale-[0.98]">
             {t.directionsGet}
           </a>
         ) : (
           <span />
         )}
         <Link prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="rounded-xl bg-stone-100 min-h-11 px-4 py-3 text-center flex items-center justify-center text-sm font-extrabold text-stone-800 active:scale-[0.98]">
-          {s.deals.length === 1 ? t.offerOne : fillNb(t.offersN, { n: s.deals.length })}
+          {(s.total ?? s.deals.length) === 1 ? t.offerOne : fillNb(t.offersN, { n: s.total ?? s.deals.length })}
         </Link>
       </div>
     </article>

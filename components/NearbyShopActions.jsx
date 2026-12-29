@@ -3,14 +3,20 @@
 import { useEffect } from "react";
 import { tap } from "@/components/nearbyTap";
 import { rememberHeading } from "@/components/nearbyRecent";
+import { teach } from "@/components/nearbyTaste";
+import { pruneCopies } from "@/components/nearbySavedCopies";
 import { shareOut } from "@/components/useNearbySaved";
 import { shareShopText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 
 /** Counts the visit, and the two big buttons count a tap before they open Maps or the phone. */
-export default function NearbyShopActions({ slug, directionsUrl, phone, name = "", area = "", best = null }) {
+export default function NearbyShopActions({ slug, directionsUrl, phone, name = "", area = "", best = null, liveIds = null }) {
   const { t } = useNb();
-  useEffect(() => tap(slug, "open"), [slug]);
+  useEffect(() => {
+    tap(slug, "open");
+    teach("page", { slug });
+    if (liveIds) pruneCopies(slug, liveIds);
+  }, [slug]);
   const tel = phone ? phone.replace(/[^\d+]/g, "") : "";
   const share = () => {
     const url = `${location.origin}/nearby/shop/${slug}`;
