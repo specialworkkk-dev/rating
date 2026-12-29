@@ -132,7 +132,7 @@ export default async function BehaviourPage({ searchParams }) {
         <Block testid="behaviour-kinds" title="What they open, beside what is listed" note="Many opens and few live products: shops of that kind are worth adding." rows={kinds.length ? kinds.map((r) => [r[0], r[1], r[2]]) : [["Nothing yet", 0]]} />
         <Block title="Price of the products they open" rows={[["Under ₹50", c.pr_lt50], ["₹50 to ₹199", c.pr_50], ["₹200 to ₹999", c.pr_200], ["₹1,000 and more", c.pr_1000]]} />
         <Block title="When they use the app" note="Good times for vendors to add today’s products." rows={[["Morning (5–11)", c.t_am], ["Midday (11–4)", c.t_noon], ["Evening (4–9)", c.t_eve], ["Night (9–5)", c.t_night]]} />
-        <Block title="Products view or Shops view" rows={[["Used the products feed", c.view_feed], ["Used the shops list", c.view_shops], ["Opened a product from the feed", c.open_feed], ["Opened one elsewhere", c.open_else], ["Went to a shop after the feed", c.go_feed], ["Went after another screen", c.go_else]]} />
+        <Block title="From the products list or elsewhere" rows={[["Opened a product from the feed", c.open_feed], ["Opened one elsewhere", c.open_else], ["Went to a shop after the feed", c.go_feed], ["Went after another screen", c.go_else]]} />
       </div>
       <Areas rows={areas} />
       <p className="text-xs text-muted">These totals can’t tell whether someone bought, or which single product is best. Likes and shares for each product are in Trending.</p>

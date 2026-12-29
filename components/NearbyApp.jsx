@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { CAT_TINT, DealTile, SavedRow } from "@/components/NearbyDeal";
 import CountText from "@/components/CountText";
 import FeedList, { restartFeed } from "@/components/FeedList";
@@ -19,6 +20,7 @@ import { shareOut, useSaved } from "@/components/useNearbySaved";
 import { featuredFor } from "@/lib/adsCore";
 import { AREA_SIZES, cellKey, cellOf, GLOBAL_SIZE, SEARCH_SIZE, searchable } from "@/lib/dealsArea";
 import { categoryById, distanceKm, istToday } from "@/lib/dealsCore";
+import { PER_SHOP } from "@/lib/feedCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
 import { shopTier } from "@/lib/nearbyRank";
@@ -30,7 +32,6 @@ const PLACE_DAYS = 30; // how long the place stays on the phone after the app wa
 const WITHIN_KEY = "nb_within";
 const FAR_KEY = "nb_far";
 const WALK_KEY = "nb_walk"; // "0" = the customer turned the 5-minute walk filter off (it is on until they do)
-const VIEW_KEY = "nb_view"; // "shops" = they chose the list of shops over the products feed
 const LIST_LAG = { normal: 5 * 60_000, eco: 13 * 60_000 }; // a list may be this old when it arrives (see listCacheSeconds): it cannot say that something seen since is gone
 const PAGE = 10; // shop cards drawn at first, and added each time the customer nears the end of the list
 const noScrollbar = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -128,8 +129,6 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   // The products feed (only while the admin has it on): products two by two, scrolling down, in an order that learns on the phone.
   const [feed, setFeed] = useState(was?.feed ?? initialFeed);
   const feedRef = useRef(feed); // for the code that runs from the first effect
-  const [view, setView] = useState(was?.view ?? "products"); // products | shops
-  const [viewRead, setViewRead] = useState(false); // the stored choice has been read
   const moreRef = useRef(null);
   // A search or an area that could not be fetched is said, with a button to try again, never passed off as "nothing there".
   const [searchFail, setSearchFail] = useState(""); // the search key that failed
@@ -164,6 +163,23 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     return Promise.all([load(), areaRef.current.ck ? loadArea(areaRef.current.ck, areaRef.current.n, true) : null]);
   };
 
+  // An installed app can stay open for days and keep running the version it was opened with. When the list's answer comes from a newer
+  // version, the app opens itself again as the customer comes back to it: only on the plain home list (nothing typed, chosen or open), and
+  // once per version, so it can never go round in circles.
+  const newer = useRef("");
+  const openNewer = () => {
+    const v = newer.current;
+    if (!v || !kept || kept.tab !== "home" || kept.q || kept.category || kept.under != null || document.querySelector('[role="dialog"]')) return false;
+    try {
+      if (sessionStorage.getItem("nb_build") === v) return false;
+      sessionStorage.setItem("nb_build", v);
+    } catch {
+      return false;
+    }
+    location.reload();
+    return true;
+  };
+
   async function load() {
     const mine = ++reqId.current;
     setFailed(false);
@@ -174,6 +190,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       const json = (early && (await early)) || (await fetch("/api/nearby").then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad")))));
       if (!Array.isArray(json?.shops)) throw new Error("bad");
       if (typeof json.eco === "boolean") setEco(json.eco);
+      if (json.v) newer.current = json.v === process.env.NEXT_PUBLIC_BUILD_ID ? "" : json.v;
       if (mine !== reqId.current) return;
       takeFeed(json);
       setShops(json.shops);
@@ -194,10 +211,6 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   useEffect(() => {
     setEco(initialEco); // the page says whether economy mode is on; the phone keeps it for next time
     setLearning(initialFeed);
-    try {
-      if (localStorage.getItem(VIEW_KEY) === "shops") setView("shops");
-    } catch {}
-    setViewRead(true);
     // Open filled with what the customer saw last time; the fresh list replaces it a moment later.
     try {
       const old = readSnapshot(localStorage.getItem(SNAPSHOT_KEY));
@@ -233,8 +246,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       if (document.visibilityState !== "visible") return;
       dropEnded();
       if (Date.now() - loadedAt.current <= fresh("back")) return;
-      loadedAt.current = Date.now();
-      reloadAll();
+      const cameBack = (loadedAt.current = Date.now());
+      reloadAll().then(() => Date.now() - cameBack < 3000 && openNewer()); // later than that they are already looking: next time
     };
     document.addEventListener("visibilitychange", back);
     // Pull down to refresh (installed app): fetch the list again, and the customer's square if one is known.
@@ -324,10 +337,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const withDistance = withKm ? near.list : null;
   const recent = useRecent(); // shops the customer set off to in the last day (kept on the phone)
   const todayPick = useMemo(() => (withKm && loc && !filtering ? todaysPick(withKm) : null), [withKm, loc, filtering]);
-  const feedView = feed && view === "products";
-  // "rec" = daily essentials first, then nearer, then the bigger discount (in the feed: its own order, see lib/feedCore.js). With the feed on, the shop
-  // list still opens nearest first once a position is known.
-  const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : feed && !feedView && loc ? "near" : "rec";
+  // "rec" = daily essentials first, then nearer, then the bigger discount (in the feed: its own order, see lib/feedCore.js).
+  const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec";
   const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q, category, under }), sort) : null), [withDistance, q, category, under, sort]);
   const strips = useMemo(() => (withDistance ? pickStrips(withDistance) : null), [withDistance]);
   // Saved products and the category tiles come from the whole list around the customer: a filter or a search must not make a saved
@@ -371,8 +382,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     lastAsked.current = asked;
   }, [asked]);
   useEffect(() => {
-    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, view, feed, ads, featured, turnAt, listAt: listAt.current, whole: whole.current };
-  }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, view, feed, ads, featured, turnAt]);
+    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, ads, featured, turnAt, listAt: listAt.current, whole: whole.current };
+  }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, ads, featured, turnAt]);
   const total = result ? result.length : 0;
   useEffect(() => {
     const el = moreRef.current;
@@ -380,22 +391,14 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     const io = new IntersectionObserver((e) => e[0].isIntersecting && setShown((n) => n + PAGE), { rootMargin: "900px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [shown, total, tab, feedView]);
+  }, [shown, total, tab, feed]);
 
   // Anonymous totals for the admin's Behaviour page (nothing while the feed is off; each code once a day).
   useEffect(() => {
-    if (!feed || !viewRead) return;
+    if (!feed) return;
     noteArrival();
-    note(view === "products" ? "view_feed" : "view_shops");
     if (loc) note("loc_on");
-  }, [feed, view, viewRead, loc]);
-
-  function chooseView(v) {
-    setView(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {}
-  }
+  }, [feed, loc]);
 
   /** Keep a rounded copy of the place on the phone (about 100 m). `at` is when it was really read, `seen` when the app last used it. */
   function savePlace(where, at = Date.now()) {
@@ -559,6 +562,21 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     <div className="flex justify-center py-3">
       <button type="button" onClick={showFarther} className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm active:scale-95" data-testid="farther-shops">{t.fartherShops}</button>
     </div>
+  );
+  // The products list carries at most PER_SHOP products of one shop: the shops that have more are named under it, each opening its full page.
+  const bigShops = feed && !filtering && result ? result.filter((s) => (s.total ?? s.deals.length) > PER_SHOP) : [];
+  const moreInShops = bigShops.length > 0 && (
+    <section aria-label={t.moreInShops} className="space-y-2.5 pt-3" data-testid="more-in-shops">
+      <h3 className="text-sm font-extrabold text-stone-700">{t.moreInShops}</h3>
+      <div className="flex flex-wrap gap-2">
+        {bigShops.map((s) => (
+          <Link key={s.slug} prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex min-h-10 max-w-full items-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-stone-800 ring-1 ring-stone-300 active:scale-95">
+            <span className="truncate">{s.name}</span>
+            <span className="shrink-0 text-emerald-800">· {pl(t, "products", s.total ?? s.deals.length)} ›</span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
   const rows = [];
   if (result) {
@@ -774,22 +792,13 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
           )}
 
           {/* The shops */}
-          <section ref={listRef} className="scroll-mt-4 space-y-3" aria-label={feedView ? t.feedTitle : t.allShops}>
+          <section ref={listRef} className="scroll-mt-4 space-y-3" aria-label={feed ? t.feedTitle : t.allShops}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 aria-live="polite" className="nb-t-title">{filtering ? pl(t, "productsInShops", productCount, { s: pl(t, "inShop", result.length) }) : feedView ? t.feedTitle : fartherHidden ? t.walkChip : t.allShops}</h2>
+              <h2 aria-live="polite" className="nb-t-title">{filtering ? pl(t, "productsInShops", productCount, { s: pl(t, "inShop", result.length) }) : feed ? t.feedTitle : fartherHidden ? t.walkChip : t.allShops}</h2>
               {filtering && (
                 <button type="button" onClick={clearAll} className="nb-hit rounded-full bg-stone-200 px-3 py-1.5 text-xs font-bold text-stone-700">{t.clearFilters}</button>
               )}
             </div>
-            {feed && (
-              <div className="grid grid-cols-2 gap-1 rounded-full bg-stone-200/70 p-1" role="group" aria-label={t.viewAria} data-testid="view-switch">
-                {[["products", t.viewProducts], ["shops", t.viewShops]].map(([k, label]) => (
-                  <button key={k} type="button" aria-pressed={view === k} onClick={() => chooseView(k)} className={`min-h-10 rounded-full text-sm font-extrabold transition active:scale-[0.98] ${view === k ? "bg-white text-emerald-800 shadow" : "text-stone-600"}`} data-testid={`view-${k}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
             <div className={`-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 ${noScrollbar}`} role="group" aria-label={t.sortFilterAria}>
               {sortChips.map(([k, v]) => (
                 <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSortKey(k)} className={chip(sort === k)}>{t[`sort_${k}`]}</button>
@@ -807,8 +816,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
                 {filtering && <button type="button" onClick={clearAll} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">{t.showEverything}</button>}
                 {limited && <button type="button" onClick={toggleWithin} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">{t.withinOff}</button>}
               </div>
-            ) : feedView ? (
+            ) : feed ? (
               <FeedList shops={result} sort={sort} viewKey={viewKey} filtering={filtering} builtAt={generatedAt}>
+                {moreInShops}
                 {fartherButton}
                 {moreShopsButton}
                 {locateMoreButton}

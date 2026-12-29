@@ -16,8 +16,8 @@ const PATH = "M60 170 C 60 110, 150 150, 170 100 S 250 85, 250 40";
 const WALK_ROUND = "5s"; // one walk from "you" to the shop; .nb-arrive in globals.css lasts as long
 const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** "Go now!" on a bright tag above the walking person, moving along with them. Near the shop it swings from above their head to their left side, clear of the shop and the offer. */
-function GoTag({ text }) {
+/** "Go now!" on a bright tag above the walking person, moving along with them. Near the shop it swings from above their head to their left side, clear of the shop and the offer. `calm`: it stands still. */
+function GoTag({ text, calm }) {
   const word = useRef(null);
   const [w, setW] = useState(0); // the tag is as wide as its words, whatever the language
   useEffect(() => {
@@ -26,13 +26,13 @@ function GoTag({ text }) {
     document.fonts?.ready.then(measure);
   }, [text]);
   const half = w / 2 + 11;
-  const fade = <animate attributeName="opacity" dur={WALK_ROUND} repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4;0.42;1" />; // the little pointer, only while the tag is above
+  const fade = calm ? null : <animate attributeName="opacity" dur={WALK_ROUND} repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4;0.42;1" />; // the little pointer, only while the tag is above
   return (
     <g data-testid="walk-go" opacity={w ? 1 : 0}>
       <g className="nb-go">
         <path d="M-5 -19 L5 -19 L0 -13 Z" fill="#fbbf24" stroke="#fff" strokeWidth="2" strokeLinejoin="round">{fade}</path>
-        <g>
-          <animateTransform key={half} attributeName="transform" type="translate" dur={WALK_ROUND} repeatCount="indefinite" values={`-6 0;-10 0;${-(half + 12)} 2;${-(half + 17)} 30;${-(half + 17)} 30`} keyTimes="0;0.4;0.5;0.62;1" />
+        <g transform="translate(-6 0)">
+          {!calm && <animateTransform key={half} attributeName="transform" type="translate" dur={WALK_ROUND} repeatCount="indefinite" values={`-6 0;-10 0;${-(half + 12)} 2;${-(half + 17)} 30;${-(half + 17)} 30`} keyTimes="0;0.4;0.5;0.62;1" />}
           <rect x={-half} y="-42" width={half * 2} height="24" rx="12" fill="#fbbf24" stroke="#fff" strokeWidth="2.5" />
           <text ref={word} y="-25" textAnchor="middle" fontSize="14" fontWeight="900" fill="#022c22">{text}</text>
         </g>
@@ -45,12 +45,11 @@ function GoTag({ text }) {
 /**
  * The animated dotted path from "you" to the shop: a person walking along it with a "Go now!" tag, rings around the shop, the offer on a tag and
  * "Almost there!" at the end of each round. It is a picture, not a map (the real route opens in Google Maps). Asked for less
- * motion, it is a still picture of the path, "you" and the shop.
+ * motion (or on battery saver), it is a still picture of the same thing: the person stands halfway, with the tag.
  */
 function PathScene({ shop, deal }) {
   const { t } = useNb();
-  const [calm, setCalm] = useState(true);
-  useEffect(() => setCalm(reduceMotion()), []);
+  const [calm] = useState(reduceMotion); // (this screen only ever opens after a tap, so there is no server-drawn copy to match)
   const photo = shop.photoUrl || shop.logoUrl;
   return (
     <div className="relative isolate aspect-[16/10] w-full overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-sky-50 ring-1 ring-stone-200" data-testid="walk-scene">
@@ -64,16 +63,14 @@ function PathScene({ shop, deal }) {
       <svg viewBox="0 0 320 200" className="absolute inset-0 size-full" aria-hidden="true">
         <path d={PATH} fill="none" stroke="#a7f3d0" strokeWidth="10" strokeLinecap="round" opacity="0.75" />
         <path d={PATH} fill="none" stroke="#047857" strokeWidth="4" strokeLinecap="round" strokeDasharray="2 9" className="nb-path" />
-        {!calm && (
-          <g data-testid="walk-walker">
-            <circle r="15" fill="#34d399" opacity="0.3" />
-            <circle r="12" fill="#fff" stroke="#047857" strokeWidth="2.5" />
-            <text y="4.5" textAnchor="middle" fontSize="13">🚶</text>
-            <GoTag text={`${t.goNow}!`} />
-            {/* sets off, slows down and stops just before the shop, then starts again (one round: WALK_ROUND) */}
-            <animateMotion dur={WALK_ROUND} repeatCount="indefinite" path={PATH} calcMode="spline" keyPoints="0;0.78;0.78" keyTimes="0;0.84;1" keySplines="0.45 0 0.55 1;0 0 1 1" />
-          </g>
-        )}
+        <g data-testid="walk-walker" transform={calm ? "translate(170 100)" : undefined}>
+          <circle r="15" fill="#34d399" opacity="0.3" />
+          <circle r="12" fill="#fff" stroke="#047857" strokeWidth="2.5" />
+          <text y="4.5" textAnchor="middle" fontSize="13">🚶</text>
+          <GoTag text={`${t.goNow}!`} calm={calm} />
+          {/* sets off, slows down and stops just before the shop, then starts again (one round: WALK_ROUND) */}
+          {!calm && <animateMotion dur={WALK_ROUND} repeatCount="indefinite" path={PATH} calcMode="spline" keyPoints="0;0.78;0.78" keyTimes="0;0.84;1" keySplines="0.45 0 0.55 1;0 0 1 1" />}
+        </g>
       </svg>
       <span className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: "18.75%", top: "85%" }}>
         <span className="nb-you relative block size-4 rounded-full bg-blue-600 shadow-md ring-4 ring-white" />

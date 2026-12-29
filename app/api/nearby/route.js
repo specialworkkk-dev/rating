@@ -11,6 +11,8 @@ import { trimCards } from "@/lib/feedCore";
 import { getOpts } from "@/lib/nearbyOpts";
 import { getClientIp, hashIp, ipGroup, MINUTE, tooMany } from "@/lib/rateLimit";
 
+const BUILD = process.env.NEXT_PUBLIC_BUILD_ID || ""; // which version of the app answers: a phone still running an older one opens the new one (components/NearbyApp.jsx)
+
 // The built answer is reused for 5 seconds on this server, and the network keeps it for everyone for 2 minutes (listCacheSeconds); in economy
 // mode they are longer.
 const jsonText = (text, headers) => new Response(text, { headers: { "Content-Type": "application/json", ...headers } });
@@ -63,13 +65,13 @@ export async function GET(req) {
     const size = AREA_SIZES.includes(n) ? n : AREA_SIZES[0];
     const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}${feed ? "f" : ""}`, bodyMemoMs(eco), async () => {
       const [shops, ads, featured] = await Promise.all([getNearbyArea({ ...cell, n: size }), getAds(), getFeatured()]);
-      return { shops: forList(shops), ads, featured: featuredForCell(featured, cell), mode: "area", eco, feed }; // only the featured shops this square could be shown
+      return { shops: forList(shops), ads, featured: featuredForCell(featured, cell), mode: "area", eco, feed, v: BUILD }; // only the featured shops this square could be shown
     });
     return jsonText(text, cacheFor(eco));
   }
   const text = await memoBody(`g:${eco ? "e" : ""}${feed ? "f" : ""}`, bodyMemoMs(eco), async () => {
     const [shops, ads, featured] = await Promise.all([getNearbyGlobal(), getAds(), getFeatured()]);
-    return { shops: forList(shops), ads, featured: featuredEverywhere(featured), mode: "global", eco, feed }; // before a position is shared, only the whole-city ones can show
+    return { shops: forList(shops), ads, featured: featuredEverywhere(featured), mode: "global", eco, feed, v: BUILD }; // before a position is shared, only the whole-city ones can show
   });
   return jsonText(text, cacheFor(eco));
 }
