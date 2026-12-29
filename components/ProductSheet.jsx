@@ -55,7 +55,7 @@ function Stage({ d }) {
 export default function ProductSheet() {
   const { t, lang } = useNb();
   const [open, setOpen] = useState(null); // { deal, shop }
-  const [flags, setFlags] = useState({ walk: false, compass: false }); // the admin's walking-help switches (both off until turned on)
+  const [flags, setFlags] = useState({ walk: false }); // the admin's walk preview switch (off until turned on)
   const [walk, setWalk] = useState(false); // the walk preview is showing
   const [skipped, setSkipped] = useState(false); // this phone chose "Skip preview"
   const walkOn = useRef(false);
@@ -350,7 +350,6 @@ export default function ProductSheet() {
         <WalkGuide
           deal={d}
           shop={s}
-          flags={flags}
           onClose={() => setWalk(false)}
           onSkip={() => {
             setWalkSkipped(true);

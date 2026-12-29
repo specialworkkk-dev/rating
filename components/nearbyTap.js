@@ -23,12 +23,12 @@ export function sentToday(key) {
   return false;
 }
 
-/** kind: "open" | "directions" | "call" | "arrived". `shop` (optional): { ad } for a paid card, { from } where the product was
+/** kind: "open" | "directions" | "call". `shop` (optional): { ad } for a paid card, { from } where the product was
  *  opened. Never blocks or fails the tap. */
 export function tap(slug, kind, shop = null) {
   if (kind !== "open") {
     if (!shop?.ad) teach("go", { slug }); // a paid card teaches the feed nothing
-    if (kind !== "arrived") note(shop?.from === "feed" ? "go_feed" : "go_else");
+    note(shop?.from === "feed" ? "go_feed" : "go_else");
   }
   const key = `t:${kind}:${slug}`;
   if (sentToday(key)) return;

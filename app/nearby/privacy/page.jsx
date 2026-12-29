@@ -35,7 +35,6 @@ export default async function NearbyPrivacy() {
           <li>{t.pv5}</li>
           <li>{t.pv6}</li>
           <li>{t.pv7}</li>
-          <li>{t.pv8}</li>
           <li>{t.pv9}</li>
         </ul>
         <p>

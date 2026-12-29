@@ -9,15 +9,41 @@ import { savedLocation } from "@/components/nearbyGuide";
 import { mapsUrl, tap } from "@/components/nearbyTap";
 import { rememberHeading } from "@/components/nearbyRecent";
 import { fillNb, fmtDistT } from "@/lib/nearbyLang";
-import { arrowAngle, bearingDeg, compassPoint, distanceM, guideUsable, hasArrived, headingOf, unwrapAngle, walkUrl } from "@/lib/walkCore";
+import { bearingDeg, compassPoint, distanceM, walkUrl } from "@/lib/walkCore";
 
 const DIR_KEY = { n: "dirN", ne: "dirNE", e: "dirE", se: "dirSE", s: "dirS", sw: "dirSW", w: "dirW", nw: "dirNW" };
 const PATH = "M60 170 C 60 110, 150 150, 170 100 S 250 85, 250 40";
 const WALK_ROUND = "5s"; // one walk from "you" to the shop; .nb-arrive in globals.css lasts as long
 const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** "Go now!" on a bright tag above the walking person, moving along with them. Near the shop it swings from above their head to their left side, clear of the shop and the offer. */
+function GoTag({ text }) {
+  const word = useRef(null);
+  const [w, setW] = useState(0); // the tag is as wide as its words, whatever the language
+  useEffect(() => {
+    const measure = () => setW(Math.ceil(word.current?.getComputedTextLength() || 0));
+    measure();
+    document.fonts?.ready.then(measure);
+  }, [text]);
+  const half = w / 2 + 11;
+  const fade = <animate attributeName="opacity" dur={WALK_ROUND} repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4;0.42;1" />; // the little pointer, only while the tag is above
+  return (
+    <g data-testid="walk-go" opacity={w ? 1 : 0}>
+      <g className="nb-go">
+        <path d="M-5 -19 L5 -19 L0 -13 Z" fill="#fbbf24" stroke="#fff" strokeWidth="2" strokeLinejoin="round">{fade}</path>
+        <g>
+          <animateTransform key={half} attributeName="transform" type="translate" dur={WALK_ROUND} repeatCount="indefinite" values={`-6 0;-10 0;${-(half + 12)} 2;${-(half + 17)} 30;${-(half + 17)} 30`} keyTimes="0;0.4;0.5;0.62;1" />
+          <rect x={-half} y="-42" width={half * 2} height="24" rx="12" fill="#fbbf24" stroke="#fff" strokeWidth="2.5" />
+          <text ref={word} y="-25" textAnchor="middle" fontSize="14" fontWeight="900" fill="#022c22">{text}</text>
+        </g>
+        <path d="M-4 -20 L4 -20 L0 -15 Z" fill="#fbbf24">{fade}</path>
+      </g>
+    </g>
+  );
+}
+
 /**
- * The animated dotted path from "you" to the shop: a person walking along it, rings around the shop, the offer on a tag and
+ * The animated dotted path from "you" to the shop: a person walking along it with a "Go now!" tag, rings around the shop, the offer on a tag and
  * "Almost there!" at the end of each round. It is a picture, not a map (the real route opens in Google Maps). Asked for less
  * motion, it is a still picture of the path, "you" and the shop.
  */
@@ -43,6 +69,7 @@ function PathScene({ shop, deal }) {
             <circle r="15" fill="#34d399" opacity="0.3" />
             <circle r="12" fill="#fff" stroke="#047857" strokeWidth="2.5" />
             <text y="4.5" textAnchor="middle" fontSize="13">🚶</text>
+            <GoTag text={`${t.goNow}!`} />
             {/* sets off, slows down and stops just before the shop, then starts again (one round: WALK_ROUND) */}
             <animateMotion dur={WALK_ROUND} repeatCount="indefinite" path={PATH} calcMode="spline" keyPoints="0;0.78;0.78" keyTimes="0;0.84;1" keySplines="0.45 0 0.55 1;0 0 1 1" />
           </g>
@@ -69,142 +96,10 @@ function PathScene({ shop, deal }) {
         </span>
       )}
       {!calm && (
-        <span className="nb-arrive pointer-events-none absolute top-3 left-3 max-w-[45%] rounded-full bg-emerald-700 px-3 py-1 text-[11px] leading-tight font-extrabold text-white shadow-md" aria-hidden="true">
+        <span className="nb-arrive pointer-events-none absolute top-2 left-3 max-w-[36%] rounded-2xl bg-emerald-700 px-3 py-1 text-[11px] leading-tight font-extrabold text-white shadow-md" aria-hidden="true">
           🎉 {t.walkAlmost}
         </span>
       )}
-    </div>
-  );
-}
-
-/**
- * "Guide me": a live arrow and the distance left. The phone's position and compass are read only here, only after the customer taps the
- * button (that is when the phone asks for permission), only while this is open, and are never sent or saved. The one thing that leaves the
- * phone is the anonymous "arrived" count, once, when the customer is within 50 m and the phone is sure about it.
- */
-function LiveGuide({ shop }) {
-  const { t } = useNb();
-  const [state, setState] = useState("idle"); // idle | wait | live | denied | weak | arrived
-  const [dist, setDist] = useState(null);
-  const [angle, setAngle] = useState(null);
-  const [hasCompass, setHasCompass] = useState(true);
-  const watch = useRef(null);
-  const onOrient = useRef(null);
-  const bearing = useRef(null);
-  const heading = useRef(null);
-  const sentArrival = useRef(false);
-  const run = useRef(0); // each start gets a number; stopping or leaving moves it on, so a start that was waiting for a permission prompt knows it is out of date
-  const shown = useRef(null); // the angle as drawn (not wrapped to 0-360), so the arrow never spins the long way round
-  const compassTimer = useRef(null);
-
-  const stop = () => {
-    run.current += 1;
-    clearTimeout(compassTimer.current);
-    if (watch.current != null) navigator.geolocation.clearWatch(watch.current);
-    watch.current = null;
-    if (onOrient.current) {
-      window.removeEventListener("deviceorientationabsolute", onOrient.current, true);
-      window.removeEventListener("deviceorientation", onOrient.current, true);
-      onOrient.current = null;
-    }
-  };
-  useEffect(() => stop, []); // leaving the screen switches the guide off
-
-  const refreshArrow = () => {
-    const a = arrowAngle(heading.current, bearing.current);
-    if (a == null) return setAngle(null);
-    shown.current = unwrapAngle(shown.current, a);
-    setAngle(shown.current);
-  };
-
-  async function start() {
-    if (!navigator.geolocation) return setState("denied");
-    stop(); // never two guides at once
-    const mine = run.current;
-    setHasCompass(true);
-    shown.current = null;
-    setState("wait");
-    // iPhone asks for the compass separately, and only from a tap (this is one).
-    try {
-      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-        const r = await DeviceOrientationEvent.requestPermission();
-        if (r !== "granted") setHasCompass(false);
-      }
-    } catch {
-      setHasCompass(false);
-    }
-    if (mine !== run.current) return; // stopped (or the screen closed) while the phone was asking
-    let seenHeading = false;
-    onOrient.current = (e) => {
-      const h = headingOf(e);
-      if (h == null) return;
-      seenHeading = true;
-      heading.current = h;
-      refreshArrow();
-    };
-    window.addEventListener("deviceorientationabsolute", onOrient.current, true);
-    window.addEventListener("deviceorientation", onOrient.current, true);
-    compassTimer.current = setTimeout(() => !seenHeading && setHasCompass(false), 3000);
-    watch.current = navigator.geolocation.watchPosition(
-      (p) => {
-        const here = { lat: p.coords.latitude, lng: p.coords.longitude };
-        const m = distanceM(here, shop);
-        if (!guideUsable(p.coords.accuracy)) {
-          setState((s) => (s === "arrived" ? s : "weak"));
-          return;
-        }
-        bearing.current = bearingDeg(here, shop);
-        setDist(m);
-        refreshArrow();
-        if (hasArrived(m, p.coords.accuracy)) {
-          setState("arrived");
-          if (!sentArrival.current) {
-            sentArrival.current = true;
-            tap(shop.slug, "arrived", shop); // anonymous, once per phone per shop per day
-          }
-          stop(); // the guide has done its job: the position is no longer read
-        } else setState("live");
-      },
-      (err) => {
-        if (err.code === 1) {
-          stop();
-          setState("denied");
-        } else setState((s) => (s === "arrived" ? s : "weak")); // a passing hiccup (a tunnel, a slow fix): keep watching, it recovers by itself
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
-    );
-  }
-
-  if (state === "idle") {
-    return (
-      <div className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-stone-200" data-testid="guide-idle">
-        <button type="button" onClick={start} className="w-full rounded-xl bg-sky-600 py-3 text-base font-extrabold text-white shadow-sm active:scale-[0.98]" data-testid="guide-start">{t.guideBtn}</button>
-        <p className="text-xs text-stone-600">{t.guideAsk}</p>
-      </div>
-    );
-  }
-  const km = dist == null ? null : dist / 1000;
-  return (
-    <div className="space-y-2 rounded-2xl bg-white p-3 text-center ring-1 ring-stone-200" aria-live="polite" data-testid="guide-live" data-state={state}>
-      {state === "wait" && <p className="py-2 text-sm font-semibold text-stone-700">{t.guideWait}</p>}
-      {state === "denied" && <p className="py-1 text-sm font-semibold text-red-800">{t.guideDenied}</p>}
-      {state === "weak" && <p className="py-1 text-sm font-semibold text-amber-900">{t.guideWeak}</p>}
-      {state === "arrived" && <p className="py-2 text-base font-extrabold text-emerald-800">{t.guideArrived}</p>}
-      {state === "live" && (
-        <>
-          {angle != null && hasCompass ? (
-            <svg viewBox="0 0 100 100" className="nb-arrow mx-auto size-24" style={{ transform: `rotate(${angle}deg)` }} role="img" aria-label={t.guideAria}>
-              <circle cx="50" cy="50" r="46" fill="#ecfdf5" stroke="#a7f3d0" strokeWidth="3" />
-              <path d="M50 12 L72 62 L50 52 L28 62 Z" fill="#047857" />
-            </svg>
-          ) : (
-            <p className="text-4xl" aria-hidden="true">🧭</p>
-          )}
-          <p className="text-2xl font-extrabold tabular-nums">{fillNb(t.guideTogo, { d: fmtDistT(t, km).split(" · ")[0] })}</p>
-          <p className="text-xs text-stone-600">{hasCompass ? t.guideOnly : t.guideNoCompass}</p>
-        </>
-      )}
-      {state !== "arrived" && state !== "denied" && <button type="button" onClick={() => { stop(); setState("idle"); }} className="text-xs font-bold text-stone-600 underline">{t.guideStop}</button>}
     </div>
   );
 }
@@ -214,7 +109,7 @@ function LiveGuide({ shop }) {
  * to head, whether the shop is open, how many are going today, how long the offer lasts, the shop photo and the owner's landmark / entrance
  * photo. "Start walking" opens Google Maps in walking mode and counts the directions tap; "Skip preview" does the same at once and is remembered.
  */
-export default function WalkGuide({ deal, shop, flags, onClose, onSkip }) {
+export default function WalkGuide({ deal, shop, onClose, onSkip }) {
   const { t } = useNb();
   const box = useRef(null);
   const [from] = useState(() => (typeof window === "undefined" ? null : savedLocation()));
@@ -263,7 +158,6 @@ export default function WalkGuide({ deal, shop, flags, onClose, onSkip }) {
           {shop.going > 0 && <p className="text-xs font-bold text-emerald-800">{fillNb(t.goingToday, { n: shop.going })}</p>}
           <TimeChip d={deal} />
         </div>
-        {flags.compass && <LiveGuide shop={shop} />}
         {shop.landmark && (
           <p className="rounded-2xl bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950 ring-1 ring-amber-200" data-testid="walk-landmark">
             <span className="mr-1 text-[11px] font-extrabold tracking-wide text-amber-800 uppercase">{t.walkLandmark}</span> 📍 {shop.landmark}

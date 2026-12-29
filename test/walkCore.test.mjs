@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { unwrapAngle, arrowAngle, bearingDeg, cleanLandmark, compassPoint, distanceM, guideUsable, hasArrived, headingOf, walkUrl } from "../lib/walkCore.js";
+import { bearingDeg, cleanLandmark, compassPoint, distanceM, walkUrl } from "../lib/walkCore.js";
 
 const A = { lat: 23.0, lng: 72.5 };
 
@@ -22,33 +22,10 @@ test("compass names", () => {
   assert.equal(compassPoint(null), null);
 });
 
-test("arrow turns by the difference", () => {
-  assert.equal(arrowAngle(0, 90), 90);
-  assert.equal(arrowAngle(90, 0), 270);
-  assert.equal(arrowAngle(350, 10), 20);
-  assert.equal(arrowAngle(null, 10), null);
-});
-
 test("distance in metres", () => {
   const m = distanceM(A, { lat: 23.001, lng: 72.5 });
   assert.ok(m > 105 && m < 117);
   assert.equal(distanceM(A, undefined), null);
-});
-
-test("arrival needs both closeness and a sure position", () => {
-  assert.equal(hasArrived(30, 10), true);
-  assert.equal(hasArrived(50, 40), true);
-  assert.equal(hasArrived(51, 10), false);
-  assert.equal(hasArrived(30, 90), false);
-  assert.equal(hasArrived(30, undefined), false);
-  assert.equal(hasArrived(null, 10), false);
-});
-
-test("the arrow is hidden when the position is poor", () => {
-  assert.equal(guideUsable(30), true);
-  assert.equal(guideUsable(120), true);
-  assert.equal(guideUsable(500), false);
-  assert.equal(guideUsable(undefined), false);
 });
 
 test("landmark line is cleaned and limited", () => {
@@ -63,22 +40,8 @@ test("landmark line is cleaned and limited", () => {
   assert.deepEqual(cleanLandmark("पुराने मंदिर के पास"), { data: "पुराने मंदिर के पास" });
 });
 
-test("compass heading from the phone", () => {
-  assert.equal(headingOf({ webkitCompassHeading: 90 }), 90);
-  assert.equal(headingOf({ absolute: true, alpha: 270 }), 90);
-  assert.equal(headingOf({ absolute: false, alpha: 270 }), null);
-  assert.equal(headingOf(null), null);
-});
-
 test("walking link", () => {
   assert.ok(walkUrl(1.5, 2.5).includes("destination=1.5,2.5") && walkUrl(1.5, 2.5).includes("travelmode=walking"));
-});
-
-test("arrival is a tap kind the server accepts", async () => {
-  const { DEAL_KINDS } = await import("../lib/dealsCore.js");
-  assert.ok(DEAL_KINDS.includes("arrived"));
-  const { shopTotals } = await import("../lib/goingCore.js");
-  assert.deepEqual(shopTotals([{ shopId: "a", kind: "arrived", n: 2 }, { shopId: "a", kind: "directions", n: 3 }]), [{ shopId: "a", open: 0, directions: 3, call: 0, arrived: 2 }]);
 });
 
 test("the shop's walk extras go on the sheet only when filled", async () => {
@@ -95,20 +58,9 @@ test("the shop's walk extras go on the sheet only when filled", async () => {
   assert.equal(full.distanceKm, 0.4);
 });
 
-test("held upright, the heading is where the back of the phone faces", () => {
-  const up = (alpha, beta = 90, gamma = 0) => Math.round(headingOf({ absolute: true, alpha, beta, gamma }));
-  assert.equal(up(0), 0);
-  assert.equal(up(270), 90);
-  assert.equal(up(180), 180);
-  assert.equal(up(90), 270);
-  // flat still uses the top edge
-  assert.equal(Math.round(headingOf({ absolute: true, alpha: 270, beta: 5, gamma: 2 })), 90);
-});
-
-test("the arrow takes the short way across north", () => {
-  assert.equal(unwrapAngle(null, 350), 350);
-  assert.equal(unwrapAngle(359, 1), 361);
-  assert.equal(unwrapAngle(1, 359), -1);
-  assert.equal(unwrapAngle(720, 10), 730);
-  assert.equal(unwrapAngle(10, 100), 100);
+test("arrivals are no longer counted, but earlier ones still add up", async () => {
+  const { DEAL_KINDS } = await import("../lib/dealsCore.js");
+  assert.deepEqual(DEAL_KINDS, ["open", "directions", "call"]);
+  const { shopTotals } = await import("../lib/goingCore.js");
+  assert.deepEqual(shopTotals([{ shopId: "a", kind: "arrived", n: 2 }, { shopId: "a", kind: "directions", n: 3 }]), [{ shopId: "a", open: 0, directions: 3, call: 0, arrived: 2 }]);
 });

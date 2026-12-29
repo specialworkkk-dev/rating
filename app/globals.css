@@ -574,9 +574,6 @@ html[data-nb-nav="back"]::view-transition-new(root) {
   background: #2563eb;
   animation: nb-ping 1.8s ease-out infinite;
 }
-.nb-arrow {
-  transition: transform 0.25s linear;
-}
 /* The walk preview's extras: rings going out from the shop, a gentle beat on the shop and the offer, "Almost there!" at the end of each walk. */
 @keyframes nb-radar {
   from {
@@ -614,6 +611,18 @@ html[data-nb-nav="back"]::view-transition-new(root) {
 .nb-beat {
   animation: nb-beat 1.6s ease-in-out infinite;
 }
+/* "Go now!" beside the walking person: a small hop, again and again */
+.nb-go {
+  filter: drop-shadow(0 2px 3px rgb(180 83 9 / 0.55));
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: nb-go 0.9s ease-in-out infinite;
+}
+@keyframes nb-go {
+  50% {
+    transform: translateY(-2px) scale(1.1);
+  }
+}
 .nb-arrive {
   opacity: 0;
   animation: nb-arrive 5s ease-out infinite;
@@ -623,11 +632,9 @@ html[data-nb-nav="back"]::view-transition-new(root) {
   .nb-you::after,
   .nb-radar,
   .nb-beat,
+  .nb-go,
   .nb-arrive {
     animation: none;
-  }
-  .nb-arrow {
-    transition: none;
   }
 }
 

@@ -66,4 +66,7 @@ test("going: daily table, totals, per-shop table", () => {
   const s = rows.findIndex((r) => r[0] === "Shop");
   assert.deepEqual(rows[s + 1], ["S", "A", 10, 3, 1, 1, 40]);
   assert.equal(rows[s + 2][6], ""); // nobody opened it: no rate
+  const now = goingRows({ keys, series: { open: [5, 0, 5], directions: [2, 0, 1], call: [1, 0, 0], arrived: [0, 0, 0] }, shops: [{ name: "S", area: "A", open: 10, directions: 3, call: 1, arrived: 0 }] });
+  assert.ok(!now.flat().includes("Arrived")); // no arrivals in the period: no empty column
+  assert.deepEqual(now.at(-1), ["S", "A", 10, 3, 1, 40]);
 });

@@ -67,9 +67,8 @@ const AppSettingSchema = new mongoose.Schema(
     boostPaused: Boolean, // true = no new requests (bookings already paid keep running)
     boostChangedAt: Date,
     boostChangedBy: String,
-    // _id "nearbyguide": admin switches for the walking help in the Nearby Deals app (both missing = off).
+    // _id "nearbyguide": admin switch for the walk preview in the Nearby Deals app (missing = off).
     guideWalkOn: Boolean,
-    guideCompassOn: Boolean,
     guideChangedAt: Date,
     guideChangedBy: String,
     // _id "usagealert": what the hosting-usage alert last told the admin (so it only speaks when something changes).

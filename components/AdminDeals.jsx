@@ -105,19 +105,19 @@ function PhotoSlotSwitch({ shared, onSaved }) {
   );
 }
 
-/** The two switches of the walking help in the app (both off until turned on here). */
-function GuideSwitches({ initial }) {
+/** The switch of the walk preview in the app (off until turned on here). */
+function GuideSwitch({ initial }) {
   const [on, setOn] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  async function flip(key, value) {
+  async function flip(walk) {
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/admin/deals/guide", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: value }) });
+      const res = await fetch("/api/admin/deals/guide", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ walk }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      setOn({ walk: json.walk, compass: json.compass });
+      setOn({ walk: json.walk });
       setMsg({ ok: true, text: "Saved. Customers see the change within about a minute." });
     } catch (e) {
       setMsg({ ok: false, text: e.message });
@@ -129,14 +129,10 @@ function GuideSwitches({ initial }) {
     <section className={`${card} space-y-3`} data-testid="guide-switches">
       <h2 className="text-base font-bold">Walking help in the app</h2>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={on.walk} disabled={busy} onChange={(e) => flip("walk", e.target.checked)} data-testid="guide-walk" />
+        <input type="checkbox" className="mt-1" checked={on.walk} disabled={busy} onChange={(e) => flip(e.target.checked)} data-testid="guide-walk" />
         <span><b>Walk preview.</b> Before Maps opens, the customer sees an animated path, the walking time, whether the shop is open and the shop photo. Owners can add a landmark line and an entrance photo (they show here).</span>
       </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={on.compass} disabled={busy} onChange={(e) => flip("compass", e.target.checked)} data-testid="guide-compass" />
-        <span><b>Guide me + arrival count.</b> A live arrow and distance to the shop (asks for the phone’s location and compass only when tapped), and an anonymous count of people who arrived, shown on the Trending page.</span>
-      </label>
-      <p className="text-xs text-muted">Both are off until you turn them on. Directions taps are counted when the customer presses “Start walking”.</p>
+      <p className="text-xs text-muted">It is off until you turn it on. Directions taps are counted when the customer presses “Start walking”.</p>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
     </section>
   );
@@ -228,7 +224,7 @@ export default function AdminDeals({ rows: initial, shared: initialShared, guide
           {children}
           <SharedRules shared={shared} onSaved={(v) => setShared((s) => ({ ...s, ...v }))} />
           <PhotoSlotSwitch shared={shared} onSaved={(v) => setShared((s) => ({ ...s, ...v }))} />
-          <GuideSwitches initial={initialGuide} />
+          <GuideSwitch initial={initialGuide} />
         </div>
       </details>
 

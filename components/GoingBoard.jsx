@@ -110,7 +110,7 @@ export default function GoingBoard({ report }) {
           ["📞 Calls", totals.call, "asked to call", "going-calls"],
           ["👀 Shops opened", totals.open, rate == null ? "" : `${rate}% went on to go or call`, "going-opens"],
           ["🔔 Notifications on", subscribers, `${withTopics} want daily deals`, "going-subs"],
-          ...(totals.arrived > 0 ? [["✅ Arrived at shops", totals.arrived, "reached the shop (Guide me)", "going-arrived"]] : []),
+          ...(totals.arrived > 0 ? [["✅ Arrived at shops", totals.arrived, "counted earlier", "going-arrived"]] : []),
         ].map(([k, v, note, id]) => (
           <div key={k} className="rounded-xl bg-white px-2 py-2.5 ring-1 ring-stone-200" data-testid={id}>
             <dt className="text-[11px] font-medium text-stone-600">{k}</dt>
