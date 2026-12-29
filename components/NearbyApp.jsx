@@ -17,16 +17,17 @@ import { copyOf, keepCopy } from "@/components/nearbySavedCopies";
 import { note, noteArrival, setLearning } from "@/components/nearbyTaste";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
 import { featuredFor } from "@/lib/adsCore";
-import { AREA_SIZES, cellKey, cellOf, searchable } from "@/lib/dealsArea";
+import { AREA_SIZES, cellKey, cellOf, GLOBAL_SIZE, SEARCH_SIZE, searchable } from "@/lib/dealsArea";
 import { categoryById, distanceKm, istToday } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
 import { shopTier } from "@/lib/nearbyRank";
-import { categoryCounts, filterShops, flattenDeals, MIN_NEAR, pickStrips, SORTS, sortShops, todaysPick, WALK_KM, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
+import { categoryCounts, filterShops, flattenDeals, listedShops, MIN_NEAR, pickStrips, SORTS, sortShops, todaysPick, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
 
 const KEY = "nb_loc";
 const PLACE_DAYS = 30; // how long the place stays on the phone after the app was last opened
 const WITHIN_KEY = "nb_within";
+const FAR_KEY = "nb_far";
 const WALK_KEY = "nb_walk"; // "0" = the customer turned the 5-minute walk filter off (it is on until they do)
 const VIEW_KEY = "nb_view"; // "shops" = they chose the list of shops over the products feed
 const PAGE = 10; // shop cards drawn at first, and added each time the customer nears the end of the list
@@ -110,6 +111,10 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const [view, setView] = useState("products"); // products | shops
   const [viewRead, setViewRead] = useState(false); // the stored choice has been read
   const moreRef = useRef(null);
+  // A search or an area that could not be fetched is said, with a button to try again, never passed off as "nothing there".
+  const [searchFail, setSearchFail] = useState(""); // the search key that failed
+  const [searchTry, setSearchTry] = useState(0);
+  const [areaFail, setAreaFail] = useState(""); // the square whose shops could not be fetched
   const [status, setStatus] = useState("idle"); // idle | locating | denied | error
   const saved = useSaved();
   const searchRef = useRef(null);
@@ -185,7 +190,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     }
     try {
       setWithin(localStorage.getItem(WITHIN_KEY) === "1");
-      setWalk(localStorage.getItem(WALK_KEY) !== "0");
+      setWalk(localStorage.getItem(WALK_KEY) !== "0" && sessionStorage.getItem(FAR_KEY) !== "1"); // "Show farther shops" lasts for the visit
     } catch {}
     // They asked for shops near them before: don't ask again. The place kept on the phone is used straight away, and if the phone
     // already allows location it is brought up to date quietly (no question is ever shown here; see rememberedPlace below).
@@ -217,7 +222,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
 
   // Which shops are on screen: the search results from the server, else the shops around the customer, else the city-wide list.
   const ck = loc ? (() => { const c = cellOf(loc.lat, loc.lng); return c ? cellKey(c) : ""; })() : "";
-  const askUnder = feed ? under : null; // with the feed the list carries only some of a shop's products, so a price limit is asked of the server too
+  // A price limit is asked of the server whenever it is asked about anything else (else the limit would be applied to the first
+  // SEARCH_SIZE shops only), and with the feed on, where the list carries only some of a shop's products.
+  const askUnder = feed || category || searchable(q) ? under : null;
   const searchKey = searchable(q) || category || askUnder != null ? `${searchable(q) ? q.trim().toLowerCase() : ""}|${category}|${ck}${askUnder != null ? `|${askUnder}` : ""}` : "";
   const areaNow = area && area.key === ck ? area : null;
   const base = areaNow ? areaNow.shops : shops;
@@ -236,8 +243,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       if (Array.isArray(json.ads)) setAds(json.ads);
       if (Array.isArray(json.featured)) setFeatured(json.featured);
       setArea(Array.isArray(json.shops) && json.shops.length ? { key, n, shops: json.shops } : null);
+      setAreaFail("");
     } catch {
-      // keep what is on screen
+      if (areaRef.current.ck === key) setAreaFail(key); // keep what is on screen, and say the shops around could not be fetched
     } finally {
       setMoreBusy(false);
     }
@@ -249,6 +257,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
 
   // A search or product type: ask the server, which looks through every shop (the phone's own list is only the shops around). Typing waits a moment.
   useEffect(() => {
+    setSearchFail("");
     if (!searchKey) return setFound(null);
     const ctl = new AbortController();
     const timer = setTimeout(async () => {
@@ -259,31 +268,28 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         if (askUnder != null) qs.set("u", String(askUnder));
         if (ck) qs.set("c", ck);
         const json = await fetch(`/api/nearby?${qs}`, { signal: ctl.signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
-        if (Array.isArray(json.shops)) {
-          setFound({ key: searchKey, shops: json.shops });
-          if (!json.shops.length && searchable(q)) note("search_none"); // the words themselves are not counted anywhere
-        }
+        if (!Array.isArray(json.shops)) throw new Error("bad");
+        setFound({ key: searchKey, shops: json.shops });
+        if (!json.shops.length && searchable(q)) note("search_none"); // the words themselves are not counted anywhere
       } catch {
-        // the phone's own list still answers (below)
+        if (!ctl.signal.aborted) setSearchFail(searchKey); // the phone's own list still answers (below)
       }
     }, 350);
     return () => {
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [searchKey]);
+  }, [searchKey, searchTry]);
+  const searching = Boolean(searchKey) && found?.key !== searchKey && searchFail !== searchKey;
 
   const limited = within && Boolean(loc); // the 10 km limit only means something once the phone's position is known
   const filtering = Boolean(q.trim() || category || under != null);
   const withKm = useMemo(() => (source ? source.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null })) : null), [source, loc]);
-  const walkShops = useMemo(() => (withKm && loc ? withinKm(withKm, WALK_KM) : []), [withKm, loc]);
-  // Few choices beat many: with enough shops a 5-minute walk away, show only those (never when searching, and never leaving an empty screen).
-  const walkApplied = walk && Boolean(loc) && walkShops.length >= MIN_NEAR && !filtering;
-  const withDistance = useMemo(() => {
-    if (!withKm) return null;
-    if (walkApplied) return walkShops;
-    return limited ? withinKm(withKm, WITHIN_KM) : withKm;
-  }, [withKm, walkShops, walkApplied, limited]);
+  // Few choices beat many: with enough shops a 5-minute walk away, show only those (never when searching, and never leaving an
+  // empty screen). The rule is in lib/nearbyUi.js, with its tests.
+  const near = useMemo(() => listedShops(withKm, { loc, walk, within, filtering }), [withKm, loc, walk, within, filtering]);
+  const { walkShops, walkApplied, fartherHidden } = near;
+  const withDistance = withKm ? near.list : null;
   const recent = useRecent(); // shops the customer set off to in the last day (kept on the phone)
   const todayPick = useMemo(() => (withKm && loc && !filtering ? todaysPick(withKm) : null), [withKm, loc, filtering]);
   const feedView = feed && view === "products";
@@ -299,17 +305,17 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const allDeals = useMemo(() => (withDistance ? flattenDeals(withDistance) : []), [withDistance]);
   const savedDeals = useMemo(() => {
     const every = [...flattenDeals(everyShop || []), ...allDeals]; // allDeals too: something saved from a search result farther away
-    // With the feed the list has only some of a shop's products: a saved one it doesn't carry is shown from the copy kept on the phone,
-    // unless the list has all of that shop's products (then it is really gone).
+    // The list may not have a saved product's shop at all (it holds the shops around), or, with the feed on, only some of a shop's
+    // products: then the product is shown from the copy kept on the phone. If the list has all of that shop's products, it is really gone.
     const copy = (id) => {
-      const c = feed ? copyOf(id) : null;
+      const c = copyOf(id);
       if (!c) return null;
       const s = everyShop?.find((x) => x.slug === c.shop.slug);
       if (s && !(s.total > s.deals.length)) return null;
       return { ...c, shop: { ...c.shop, distanceKm: loc && Number.isFinite(c.shop.lat) ? Math.round(distanceKm(loc, c.shop) * 100) / 100 : null } };
     };
     return saved.ids.map((id) => every.find((d) => d.id === id) || copy(id)).filter(Boolean);
-  }, [saved.ids, everyShop, allDeals, feed, loc]);
+  }, [saved.ids, everyShop, allDeals, loc]);
   // Keep a copy of each saved product the list carries (also while the feed is off), so it stays in Saved once the list carries fewer.
   useEffect(() => {
     if (!saved.ids.length) return;
@@ -409,8 +415,18 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     });
   }
 
+  function showFarther() {
+    setWalk(false); // not restartFeed(): the farther shops are added below what the customer has seen
+    try {
+      sessionStorage.setItem(FAR_KEY, "1");
+    } catch {}
+  }
+
   function toggleWalk() {
     restartFeed();
+    try {
+      sessionStorage.removeItem(FAR_KEY);
+    } catch {}
     setWalk((v) => {
       try {
         localStorage.setItem(WALK_KEY, v ? "0" : "1");
@@ -446,11 +462,32 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const sortChips = Object.entries(SORTS).filter(([k, v]) => !v.needsLocation || loc);
 
   const viewKey = `${sort}|${q.trim().toLowerCase()}|${category}|${under ?? ""}`;
-  const moreShops = areaNow && !searchKey && areaNow.shops.length >= areaNow.n && areaNow.n < AREA_SIZES[AREA_SIZES.length - 1];
+  const moreShops = areaNow && !searchKey && !fartherHidden && areaNow.shops.length >= areaNow.n && areaNow.n < AREA_SIZES[AREA_SIZES.length - 1];
   const moreShopsButton = moreShops && (
     <div className="flex justify-center py-3">
       <button type="button" disabled={moreBusy} onClick={() => loadArea(ck, AREA_SIZES[AREA_SIZES.length - 1])} className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm active:scale-95 disabled:opacity-60" data-testid="more-shops">{moreBusy ? t.loadingMore : t.moreShops}</button>
     </div>
+  );
+
+  // Without a position the list holds only the first GLOBAL_SIZE shops of the city: the rest come with the customer's place.
+  const locateMoreButton = !loc && !searchKey && base && base.length >= GLOBAL_SIZE && (
+    <div className="flex justify-center py-3">
+      <button type="button" onClick={locate} disabled={status === "locating"} className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm active:scale-95 disabled:opacity-60" data-testid="locate-more">{status === "locating" ? t.finding : t.showNear}</button>
+    </div>
+  );
+  // What the list cannot show by itself, said where the list is.
+  const capped = searchKey && found?.key === searchKey && found.shops.length >= SEARCH_SIZE;
+  const notices = (
+    <>
+      {filtering && searching && <p role="status" className="text-sm font-semibold text-stone-600" data-testid="searching">{t.searching}</p>}
+      {((filtering && searchFail && searchFail === searchKey) || (areaFail && areaFail === ck && !areaNow)) && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800" data-testid="fetch-failed">
+          <span>{filtering ? t.searchFail : t.loadFail}</span>
+          <button type="button" onClick={() => (filtering ? setSearchTry((n) => n + 1) : loadArea(ck, AREA_SIZES[0]))} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white">{t.tryAgain}</button>
+        </div>
+      )}
+      {capped && <p className="text-xs font-semibold text-stone-600" data-testid="search-capped">{fillNb(t.searchCap, { n: SEARCH_SIZE })}</p>}
+    </>
   );
 
   // The shop list, with a heading where the group changes (only in the "Recommended" order, when nothing is searched).
@@ -467,12 +504,19 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     () => picks.map((f) => (f.shop ? { ...f.shop, distanceKm: loc ? Math.round(distanceKm(loc, f.shop) * 100) / 100 : null } : result?.find((s) => s.slug === f.slug))).filter(Boolean),
     [picks, loc, result]
   );
-  const rest = result && sponsored.length ? result.filter((s) => !featuredIds.has(s.slug)) : result;
-  const restTotal = rest ? rest.length : 0;
+  // The list below is EVERY shop, the sponsored ones too: the row above is an advertisement on top of the list, never a
+  // replacement for a place in it. (Leaving them out once left "All shops" empty when every shop nearby had bought a boost.)
+  const restTotal = result ? result.length : 0;
+  // While only the shops a short walk away are shown, say so under the list and offer the rest (in both views).
+  const fartherButton = fartherHidden && (
+    <div className="flex justify-center py-3">
+      <button type="button" onClick={showFarther} className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm active:scale-95" data-testid="farther-shops">{t.fartherShops}</button>
+    </div>
+  );
   const rows = [];
   if (result) {
     let last = -1;
-    rest.slice(0, shown).forEach((s, i) => {
+    result.slice(0, shown).forEach((s, i) => {
       const tr = shopTier(s);
       if (grouped && tr !== last) {
         rows.push(
@@ -684,7 +728,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
           {/* The shops */}
           <section ref={listRef} className="scroll-mt-4 space-y-3" aria-label={feedView ? t.feedTitle : t.allShops}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 aria-live="polite" className="nb-t-title">{filtering ? pl(t, "productsInShops", productCount, { s: pl(t, "inShop", result.length) }) : feedView ? t.feedTitle : t.allShops}</h2>
+              <h2 aria-live="polite" className="nb-t-title">{filtering ? pl(t, "productsInShops", productCount, { s: pl(t, "inShop", result.length) }) : feedView ? t.feedTitle : fartherHidden ? t.walkChip : t.allShops}</h2>
               {filtering && (
                 <button type="button" onClick={clearAll} className="nb-hit rounded-full bg-stone-200 px-3 py-1.5 text-xs font-bold text-stone-700">{t.clearFilters}</button>
               )}
@@ -702,26 +746,24 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
               {sortChips.map(([k, v]) => (
                 <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSortKey(k)} className={chip(sort === k)}>{t[`sort_${k}`]}</button>
               ))}
-              {loc && walkShops.length >= MIN_NEAR && <button type="button" aria-pressed={walk} onClick={toggleWalk} className={chip(walk)} data-testid="walk-chip">{t.walkChip}</button>}
+              {loc && !filtering && walkShops.length >= MIN_NEAR && <button type="button" aria-pressed={walk} onClick={toggleWalk} className={chip(walk)} data-testid="walk-chip">{t.walkChip}</button>}
               {loc && <button type="button" aria-pressed={within} onClick={toggleWithin} className={chip(within)}>{t.withinChip}</button>}
               <button type="button" aria-pressed={under === 500} onClick={() => setUnder(under === 500 ? null : 500)} className={chip(under === 500)}>{t.under500}</button>
               <button type="button" aria-pressed={under === 1000} onClick={() => setUnder(under === 1000 ? null : 1000)} className={chip(under === 1000)}>{t.under1000}</button>
             </div>
-            {result.length === 0 ? (
+            {notices}
+            {result.length === 0 && searching ? null : result.length === 0 ? (
               <div className="rounded-3xl bg-white px-5 py-10 text-center ring-1 ring-stone-200">
                 <p className="text-5xl" aria-hidden="true">🔎</p>
                 <p className="mt-3 text-stone-700">{filtering ? t.noMatch : limited ? t.noneWithin : t.noneListed}</p>
                 {filtering && <button type="button" onClick={clearAll} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">{t.showEverything}</button>}
-                {!filtering && limited && <button type="button" onClick={toggleWithin} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">{t.withinOff}</button>}
+                {limited && <button type="button" onClick={toggleWithin} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">{t.withinOff}</button>}
               </div>
             ) : feedView ? (
               <FeedList shops={result} sort={sort} viewKey={viewKey} filtering={filtering} builtAt={generatedAt}>
-                {walkApplied && (
-                  <div className="flex justify-center py-3">
-                    <button type="button" onClick={() => setWalk(false)} className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm active:scale-95" data-testid="farther-shops">{t.fartherShops}</button>
-                  </div>
-                )}
+                {fartherButton}
                 {moreShopsButton}
+                {locateMoreButton}
               </FeedList>
             ) : (
               <>
@@ -731,7 +773,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
                     <button type="button" onClick={() => setShown((n) => n + PAGE)} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-stone-700 ring-1 ring-stone-300">{fillNb(t.showMore, { n: restTotal - shown })}</button>
                   </div>
                 )}
+                {shown >= restTotal && fartherButton}
                 {shown >= restTotal && moreShopsButton}
+                {shown >= restTotal && locateMoreButton}
               </>
             )}
           </section>

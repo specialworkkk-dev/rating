@@ -158,8 +158,8 @@ test("a shortened list still counts and finds everything it should", () => {
   const counts = Object.fromEntries(categoryCounts([card]).map((c) => [c.id, c.n]));
   assert.deepEqual(counts, { grocery: 24, fashion: 1 });
   const strips = pickStrips([card], new Date(NOW));
-  assert.equal(strips.endingToday, 25);
-  assert.equal(strips.newToday, 25);
+  assert.equal(strips.endingToday, 10); // the tiles count what tapping them can list
+  assert.equal(strips.newToday, 10);
   assert.equal(filterShops([card], { q: "big-0" })[0].total, undefined); // only what matched is counted
   assert.equal(filterShops([card])[0].total, 25);
   const ended = { ...card, deals: card.deals.map((d, i) => (i ? d : { ...d, endsAt: iso(-1) })) };
