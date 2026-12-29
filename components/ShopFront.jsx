@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { fillNb } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
+import { useBackLayers } from "@/components/useBackLayers";
 
 /**
  * The photo of the shop front, so a customer who has walked to the street knows which door to enter.
@@ -12,11 +13,17 @@ import { useNb } from "@/components/NbLang";
 export default function ShopFront({ url, name = "", className = "", caption = true }) {
   const { t } = useNb();
   const [big, setBig] = useState(false);
+  useBackLayers(big ? 1 : 0, () => setBig(false)); // the phone's Back button closes the big photo, not the page
   useEffect(() => {
     if (!big) return;
-    const key = (e) => e.key === "Escape" && setBig(false);
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    // Heard first, and kept: Escape closes the photo only, not the product under it.
+    const key = (e) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      setBig(false);
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
   }, [big]);
   if (!url) return null;
   return (

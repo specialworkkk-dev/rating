@@ -14,6 +14,7 @@ const DealSchema = new mongoose.Schema(
     hidden: { type: Boolean, default: false }, // the admin can hide a product
     createdAt: { type: Date, default: Date.now },
     purgeAt: Date, // deleted automatically a month after it ends
+    requestId: { type: String, maxlength: 40 }, // the owner's "add" tap, so the same tap sent twice makes one product
   },
   { versionKey: false }
 );

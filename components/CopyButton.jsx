@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { btnSecondary } from "./ui";
 
-export default function CopyButton({ text, label = "Copy link" }) {
+export default function CopyButton({ text, label = "Copy link", done = "Copied!" }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -17,7 +17,7 @@ export default function CopyButton({ text, label = "Copy link" }) {
         } catch {}
       }}
     >
-      {copied ? "Copied!" : label}
+      {copied ? done : label}
     </button>
   );
 }

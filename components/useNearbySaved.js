@@ -69,7 +69,7 @@ export function useSaved() {
 export async function shareOut({ title, text, url, copied = "" }) {
   try {
     if (navigator.share) {
-      await navigator.share({ title, text, url });
+      await navigator.share(url && text.includes(url) ? { title, text } : { title, text, url }); // never the link twice
       return;
     }
   } catch (e) {

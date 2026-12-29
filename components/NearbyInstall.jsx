@@ -5,6 +5,7 @@ import { copyText } from "@/lib/bannerCaption";
 import { mayNudge, nudgeDelayMs } from "@/lib/nearbyInstall";
 import { installState, useNearbyInstall } from "@/components/useNearbyInstall";
 import { useNb } from "@/components/NbLang";
+import { useBackLayers } from "@/components/useBackLayers";
 
 const OPEN = "nb-install-open";
 
@@ -98,6 +99,20 @@ export default function NearbyInstall() {
     window.addEventListener("appinstalled", done);
     return () => window.removeEventListener("appinstalled", done);
   }, []);
+
+  // The phone's Back button (and Escape) put the card away, not whatever is behind it.
+  const card = open && Boolean(kind) && kind !== "installed" && kind !== "none";
+  useBackLayers(card ? 1 : 0, () => notNow());
+  useEffect(() => {
+    if (!card) return;
+    const key = (e) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      notNow();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [card]);
 
   function notNow() {
     installState.save(installState.dismiss(installState.load()));

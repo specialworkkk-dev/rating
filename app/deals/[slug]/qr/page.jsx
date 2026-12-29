@@ -125,6 +125,7 @@ export default async function DealsRatingsPage({ params, searchParams }) {
               <p className="text-sm text-stone-700">{t.dlQrHint}</p>
               <p className="text-xs text-muted">{t.dlQrNote}</p>
               <QrPoster
+                words={Object.fromEntries(Object.entries(t).filter(([k]) => k.startsWith("dlQp")))}
                 endpoint={`/api/deals/${slug}/qr`}
                 ratingUrl={`${base}/r/${shop.slug}`}
                 version={`${shop.slug}-${shop.updatedAt?.getTime?.() ?? ""}-${shop.qrSigned ? shop.qrVersion || 1 : 0}-${POSTER_DESIGN}-${await brandVersion(shop)}`}

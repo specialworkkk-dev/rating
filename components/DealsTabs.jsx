@@ -7,7 +7,8 @@ import TabPending from "./TabPending";
  * `qr` / `poster` / `boost` are the tab labels; leave one out (null) to hide that tab.
  */
 export default function DealsTabs({ slug, active, products, qr = null, poster = null, boost = null }) {
-  const tab = (on) => `relative flex-1 rounded-xl px-3 py-2 text-center text-sm font-semibold ${on ? "bg-white text-sky-800 shadow-sm" : "text-stone-600"}`;
+  // (four tabs must still fit a small phone: each may shrink, and a long label takes two lines)
+  const tab = (on) => `relative min-w-0 flex-1 rounded-xl px-1.5 py-2 text-center text-[13px] leading-tight font-semibold sm:px-3 sm:text-sm ${on ? "bg-white text-sky-800 shadow-sm" : "text-stone-600"}`;
   return (
     <nav aria-label="Pages" className="flex gap-1 rounded-2xl bg-stone-200/70 p-1">
       <Link href={`/deals/${slug}`} replace aria-current={active === "products" ? "page" : undefined} className={tab(active === "products")}>🏷️ {products}<TabPending /></Link>

@@ -14,7 +14,7 @@ import Deal from "@/models/Deal";
 import DealListing from "@/models/DealListing";
 import Shop from "@/models/Shop";
 
-const HARD_CAP = 200; // old (ended) products are cleaned up automatically; this only stops runaway scripts
+const HARD_CAP = 1000; // ended products are cleaned up after 30 days; this only stops runaway scripts, never an ordinary busy vendor
 
 /** The owner adds a product on discount. Body: { name, oldPrice?, newPrice?, percent?, endsOn, imageUrl }. */
 export async function POST(req) {
@@ -31,6 +31,12 @@ export async function POST(req) {
   if (!rl.ok) return tooMany(rl.retryAfter);
 
   const body = await readJson(req);
+  // The same tap sent again (the first reply was lost on a weak network): answer with the product it already made.
+  const requestId = typeof body.requestId === "string" && /^[a-z0-9-]{8,40}$/.test(body.requestId) ? body.requestId : null;
+  if (requestId) {
+    const sent = await Deal.findOne({ shopId: shop._id, requestId }).lean();
+    if (sent) return Response.json({ deal: ownerDeal(sent), slots: slotsView(await photoSlotsOf(shop)) }, { status: 201 });
+  }
   const rules = rulesFor(shop, await getDealsSettings());
   const c = cleanDeal(body, new Date(), rules.maxDays);
   if (c.error) return bad(c.error);
@@ -48,7 +54,7 @@ export async function POST(req) {
   if (live >= shop.dealsLimit) return bad(`You can show ${shop.dealsLimit} product${shop.dealsLimit === 1 ? "" : "s"} at a time. Remove one to add another.`, 409);
   if (all >= HARD_CAP) return bad("Too many products. Remove the old ones first.", 409);
 
-  const deal = await Deal.create({ shopId: shop._id, ...c.data, imageUrl, purgeAt: new Date(c.data.endsAt.getTime() + 30 * 86400e3) });
+  const deal = await Deal.create({ shopId: shop._id, ...c.data, imageUrl, ...(requestId ? { requestId } : {}), purgeAt: new Date(c.data.endsAt.getTime() + 30 * 86400e3) });
   // Two taps at the same instant could both pass the check above. Each product counts the live ones created before it:
   // if that already fills the limit, it steps back, so the shop can never end up over its limit (and one of them always stays).
   if ((await Deal.countDocuments({ shopId: shop._id, endsAt: { $gte: now }, _id: { $lt: deal._id } })) >= shop.dealsLimit) {

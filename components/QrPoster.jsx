@@ -6,17 +6,44 @@ import CopyButton from "./CopyButton";
 import { btnPrimary, btnSecondary, card } from "./ui";
 
 const SIZES = [
-  { key: "a4", label: "A4 poster", hint: "wall / door" },
-  { key: "a5", label: "A5 standee", hint: "counter" },
-  { key: "a6", label: "A6 table card", hint: "tables" },
+  { key: "a4", label: "A4 poster", hint: "dlQpA4" },
+  { key: "a5", label: "A5 standee", hint: "dlQpA5" },
+  { key: "a6", label: "A6 table card", hint: "dlQpA6" },
 ];
+
+// The screen's own words. A shop's password link passes them in the owner's language (the printed poster is not touched).
+const EN = {
+  dlQpTitle: "QR poster",
+  dlQpHint: "Print it and put it where customers pay. Scanning opens your rating page.",
+  dlQpDesign: "Design",
+  dlQpSame: "The words and the QR stay the same; only the look changes.",
+  dlQpSize: "Paper size",
+  dlQpA4: "wall / door",
+  dlQpA5: "counter",
+  dlQpA6: "tables",
+  dlQpPdf: "Download PDF",
+  dlQpPng: "Poster PNG",
+  dlQpQr: "QR code only",
+  dlQpBusy: "Preparing…",
+  dlQpDone: "Downloaded",
+  dlQpFail: "Couldn’t prepare the file. Check your connection and try again.",
+  dlQpNote: "The PDF prints edge to edge at the chosen size. “QR code only” is for printers who design their own standee.",
+  dlQpLink: "Rating link",
+  dlQpNfc: "NFC card link",
+  dlQpNfcHint: "Write this to NFC tap cards so taps are counted separately.",
+  dlQpCopy: "Copy",
+  dlQpCopied: "Copied!",
+  dlQpLoading: "Loading preview…",
+  dlQpNoPreview: "Preview unavailable",
+};
 
 /**
  * Poster preview + downloads. `endpoint` is the QR route for the current
  * viewer: /api/dashboard/qr for an owner, /api/admin/shops/<id>/qr for admin.
  * `version` busts the preview cache after the shop name / logo changes.
  */
-export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
+export default function QrPoster({ endpoint, ratingUrl, version = "", words = null }) {
+  const w = { ...EN, ...words };
   const [size, setSize] = useState("a5");
   const [design, setDesign] = useState(""); // "" = the classic poster, else an Indian design id
   const [ready, setReady] = useState(false); // the saved design is known: only then is the preview picture asked for
@@ -92,7 +119,7 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
       setDone(key);
       setTimeout(() => setDone((d) => (d === key ? null : d)), 3000);
     } catch {
-      setError("Couldn’t prepare the file. Check your connection and try again.");
+      setError(w.dlQpFail);
     } finally {
       setBusy(null);
     }
@@ -112,10 +139,10 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
       {busy === id ? (
         <>
           <span className={`size-4 animate-spin rounded-full border-2 ${primary ? "border-white/30 border-t-white" : "border-stone-300 border-t-stone-700"}`} aria-hidden="true" />
-          Preparing…
+          {w.dlQpBusy}
         </>
       ) : done === id ? (
-        <>✓ Downloaded</>
+        <>✓ {w.dlQpDone}</>
       ) : (
         children
       )}
@@ -124,10 +151,8 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
 
   return (
     <section id="poster" className={`${card} scroll-mt-32`}>
-      <h2 className="font-semibold">QR poster</h2>
-      <p className="mt-1 text-sm text-muted">
-        Print it and put it where customers pay. Scanning opens your rating page.
-      </p>
+      <h2 className="font-semibold">{w.dlQpTitle}</h2>
+      <p className="mt-1 text-sm text-muted">{w.dlQpHint}</p>
 
       <div className="mt-4 flex flex-col gap-5 sm:flex-row">
         <div className="relative mx-auto aspect-[1/1.414] w-48 shrink-0 overflow-hidden rounded-lg bg-stone-100 ring-1 ring-stone-200 sm:mx-0 sm:w-56">
@@ -144,14 +169,14 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
           )}
           {!loaded && (
             <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-muted">
-              {failed ? "Preview unavailable" : "Loading preview…"}
+              {failed ? w.dlQpNoPreview : w.dlQpLoading}
             </p>
           )}
         </div>
 
         <div className="min-w-0 flex-1 space-y-4">
           <fieldset>
-            <legend className="text-sm font-medium">Design</legend>
+            <legend className="text-sm font-medium">{w.dlQpDesign}</legend>
             <div className="mt-2 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
               {[{ id: "", label: "Classic", pal: { bg1: "#fff8eb", bg2: "#feeac7", accent: "#f59e0b" } }, ...INDIAN_DESIGNS].map((d) => (
                 <button
@@ -166,11 +191,11 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
                 </button>
               ))}
             </div>
-            <p className="mt-1 text-xs text-muted">The words and the QR stay the same; only the look changes.</p>
+            <p className="mt-1 text-xs text-muted">{w.dlQpSame}</p>
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-medium">Paper size</legend>
+            <legend className="text-sm font-medium">{w.dlQpSize}</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {SIZES.map((s) => (
                 <label
@@ -187,26 +212,25 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
                     onChange={() => setSize(s.key)}
                     className="sr-only"
                   />
-                  {s.label} <span className="text-muted">· {s.hint}</span>
+                  {s.label} <span className="text-muted">· {w[s.hint]}</span>
                 </label>
               ))}
             </div>
           </fieldset>
 
           <div className="flex flex-wrap gap-2">
-            {dlButton({ id: `pdf-${size}`, query: `format=pdf&size=${size}`, filename: `rating-poster-${size}.pdf`, primary: true, children: "Download PDF" })}
-            {dlButton({ id: "png", query: "format=png", filename: "rating-poster.png", children: "Poster PNG" })}
-            {dlButton({ id: "qr", query: "format=qr", filename: "qr-code.png", children: "QR code only" })}
+            {dlButton({ id: `pdf-${size}`, query: `format=pdf&size=${size}`, filename: `rating-poster-${size}.pdf`, primary: true, children: w.dlQpPdf })}
+            {dlButton({ id: "png", query: "format=png", filename: "rating-poster.png", children: w.dlQpPng })}
+            {dlButton({ id: "qr", query: "format=qr", filename: "qr-code.png", children: w.dlQpQr })}
           </div>
           <p className="text-xs text-muted">
             {error && <span className="mb-1 block text-red-600">{error}</span>}
-            The PDF prints edge to edge at the chosen size. “QR code only” is for printers who design
-            their own standee.
+            {w.dlQpNote}
           </p>
 
           <div className="space-y-2 border-t border-stone-100 pt-4 text-sm">
-            <LinkRow label="Rating link" url={ratingUrl} />
-            <LinkRow label="NFC card link" url={nfcUrl} hint="Write this to NFC tap cards so taps are counted separately." />
+            <LinkRow label={w.dlQpLink} url={ratingUrl} w={w} />
+            <LinkRow label={w.dlQpNfc} url={nfcUrl} hint={w.dlQpNfcHint} w={w} />
           </div>
         </div>
       </div>
@@ -214,13 +238,13 @@ export default function QrPoster({ endpoint, ratingUrl, version = "" }) {
   );
 }
 
-function LinkRow({ label, url, hint }) {
+function LinkRow({ label, url, hint, w }) {
   return (
     <div>
       <p className="font-medium">{label}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <code className="min-w-0 rounded-lg bg-stone-100 px-3 py-2 text-xs break-all">{url}</code>
-        <CopyButton text={url} label="Copy" />
+        <CopyButton text={url} label={w.dlQpCopy} done={w.dlQpCopied} />
       </div>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>

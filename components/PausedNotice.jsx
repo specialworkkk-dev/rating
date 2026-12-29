@@ -22,8 +22,10 @@ const COPY = {
 
 /** Owner dashboard state when the shop is paused, its trial ended, or payment is due. */
 export default async function PausedNotice({ reason, shopName, endedAt, deals = false }) {
-  const [t, phone] = await Promise.all([getOwnerLang().then(tr), getSupportPhone()]);
-  const copy = deals ? { ...(COPY[reason] || COPY.paused), body: "Your products aren’t shown to customers right now." } : COPY[reason] || COPY.paused;
+  const [lang, phone] = await Promise.all([getOwnerLang(), getSupportPhone()]);
+  const t = tr(lang);
+  // The products screens are read in the owner's language; the rating screens keep their English words.
+  const copy = deals ? { title: { trial_ended: t.dlTrialT, payment_due: t.dlDueT }[reason] || t.dlPauseT, body: t.dlHiddenNow } : COPY[reason] || COPY.paused;
   return (
     <section className="mx-auto flex max-w-lg flex-col items-center rounded-3xl bg-white px-6 py-12 text-center shadow-sm ring-1 ring-stone-200">
       <UnavailableIcon tone="red" />
@@ -35,7 +37,7 @@ export default async function PausedNotice({ reason, shopName, endedAt, deals = 
       </p>
       <ul className="mt-6 w-full space-y-2 rounded-2xl bg-stone-50 p-4 text-left text-sm">
         <li className="flex gap-2">
-          <span className="text-emerald-600">✓</span> {deals ? "Your products and settings are safe. Nothing is deleted." : "Your ratings, complaints and settings are safe. Nothing is deleted."}
+          <span className="text-emerald-600">✓</span> {deals ? t.dlSafe : "Your ratings, complaints and settings are safe. Nothing is deleted."}
         </li>
         {!deals && (
           <li className="flex gap-2">

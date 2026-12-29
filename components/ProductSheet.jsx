@@ -15,6 +15,7 @@ import { noteOpened, teach } from "@/components/nearbyTaste";
 import WalkGuide from "@/components/WalkGuide";
 import { rememberHeading } from "@/components/nearbyRecent";
 import { loadGuideFlags, setWalkSkipped, walkSkipped } from "@/components/nearbyGuide";
+import { useBackLayers } from "@/components/useBackLayers";
 
 const endFmts = {};
 const endFmt = (lang) => (endFmts[lang] ||= new Intl.DateTimeFormat(nbLocale(lang), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }));
@@ -59,6 +60,7 @@ export default function ProductSheet() {
   const [skipped, setSkipped] = useState(false); // this phone chose "Skip preview"
   const walkOn = useRef(false);
   walkOn.current = walk;
+  useBackLayers(walk ? 1 : 0, () => setWalk(false));
   const closeBtn = useRef(null);
   const dialog = useRef(null);
   const overlay = useRef(null);
@@ -97,7 +99,7 @@ export default function ProductSheet() {
   };
 
   const close = useCallback(() => {
-    if (pushed.current && window.history.state?.nbSheet) window.history.back(); // the popstate handler below closes it
+    if (pushed.current && window.history.state?.nbSheet === pushed.current) window.history.back(); // the popstate handler below closes it
     else {
       pushed.current = false;
       setOpen(null);
@@ -116,11 +118,14 @@ export default function ProductSheet() {
       react(deal.id, "click"); // this product was opened
       if (!shop.ad) noteOpened(deal, shop.from);
       if (!pushed.current) {
-        window.history.pushState({ ...(window.history.state || {}), nbSheet: 1 }, "");
-        pushed.current = true;
+        const step = Date.now();
+        window.history.pushState({ ...(window.history.state || {}), nbSheet: step }, "");
+        pushed.current = step;
       }
     };
     const onPop = () => {
+      // Back from something that was on top of the product (the big photo, the walk screen) lands on the product's own step: it stays.
+      if (pushed.current && window.history.state?.nbSheet === pushed.current) return;
       pushed.current = false;
       setOpen(null);
     };
@@ -191,7 +196,7 @@ export default function ProductSheet() {
     const shade = (k) => (back.style.backgroundColor = `rgba(28, 25, 23, ${(0.6 * (1 - k)).toFixed(3)})`);
     const settle = (ms) => (box.style.transition = `transform ${ms}ms cubic-bezier(0.2, 0.9, 0.2, 1)`);
     const start = (e) => {
-      if (e.touches.length !== 1) return (y0 = null);
+      if (e.touches.length !== 1 || e.target.closest?.(".nb-scene")) return (y0 = null); // a finger on the photo turns the photo
       y0 = e.touches[0].clientY;
       t0 = performance.now();
       atTop = box.scrollTop <= 0;

@@ -158,7 +158,7 @@ export default function FeedList({ shops, sort, viewKey, filtering, builtAt, chi
       <div ref={grid} className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-4" data-testid="feed">
         {items.slice(0, shown).map((d, i) => (
           // (the padding leaves room for the card's shadow, which content-visibility would otherwise cut off)
-          <div key={d.id} data-i={i} data-id={d.id} className={`relative -m-1 flex min-w-0 p-1 [&>article]:min-w-0 ${i >= 8 ? "[contain-intrinsic-size:auto_340px] [content-visibility:auto]" : ""} ${d.gone ? "opacity-60" : ""}`}>
+          <div key={d.id} data-i={i} data-id={d.id} className={`relative -m-1 flex min-w-0 p-1 [&>article]:min-w-0 ${i >= 8 ? "[contain-intrinsic-size:auto_340px] [content-visibility:auto]" : ""} ${d.gone ? "opacity-60 [&>article]:pointer-events-none" : ""}`}>
             <DealTile d={d} wide from="feed" i={i} />
             {d.gone && <span className="absolute inset-x-3 top-1/3 rounded-lg bg-stone-900/85 px-2 py-1.5 text-center text-xs font-bold text-white">{t.feedEnded}</span>}
           </div>

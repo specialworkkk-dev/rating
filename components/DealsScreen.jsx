@@ -1,4 +1,5 @@
 import DealsManager from "@/components/DealsManager";
+import { NbLangProvider } from "@/components/NbLang";
 import { card } from "@/components/ui";
 import { connectDB } from "@/lib/db";
 import { reactionRowsOfShop } from "@/lib/dealReactions";
@@ -59,9 +60,11 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   const fee = shop.dealsFee > 0 ? { amount: shop.dealsFee, due: shop.dealsDue || null, ...(dueState(shop.dealsDue, istToday(now)) || {}) } : null;
   const words = Object.fromEntries(Object.entries(t).filter(([k]) => k.startsWith("dl") || k === "cancel"));
   return (
+    // The product cards borrow the customer app's ribbon ("30% OFF"), which takes its words from here.
+    <NbLangProvider lang={lang}>
     <DealsManager
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
-      key={`${JSON.stringify(lari)}|${opts.newChips}|${shop.dealsCat || ""}|${slots.on}|${slots.limit}|${slots.photos.length}|${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${shop.dealsLandmark || ""}|${shop.dealsEntrance || ""}|${guide.walk ? 1 : 0}|${shop.publicPhone || ""}|${shop.dealsHours?.open || ""}${shop.dealsHours?.close || ""}${shop.dealsHours?.closedDay ?? ""}|${numbers ? `${numbers.today.open}.${numbers.today.directions}.${numbers.today.call}.${numbers.week.open}` : ""}|${deals.map((d) => `${d.id}${d.hidden}${d.oldPrice}.${d.newPrice}.${d.endsAt}.${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}|${endedDeals.map((d) => d.id).join()}`}
+      key={`${istToday(now)}|${JSON.stringify(lari)}|${opts.newChips}|${shop.dealsCat || ""}|${slots.on}|${slots.limit}|${slots.photos.length}|${shop.dealsLimit}|${rules.maxDays}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area}|${shop.dealsPhoto || ""}|${shop.dealsLandmark || ""}|${shop.dealsEntrance || ""}|${guide.walk ? 1 : 0}|${shop.publicPhone || ""}|${shop.dealsHours?.open || ""}${shop.dealsHours?.close || ""}${shop.dealsHours?.closedDay ?? ""}|${numbers ? `${numbers.today.open}.${numbers.today.directions}.${numbers.today.call}.${numbers.week.open}` : ""}|${deals.map((d) => `${d.id}${d.hidden}${d.oldPrice}.${d.newPrice}.${d.endsAt}.${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}|${endedDeals.map((d) => d.id).join()}`}
       slots={slots}
       slug={slug}
       lari={lari}
@@ -92,5 +95,6 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
       fee={fee}
       w={words}
     />
+    </NbLangProvider>
   );
 }

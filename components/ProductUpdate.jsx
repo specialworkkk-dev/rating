@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { inputClass } from "@/components/ui";
 import { fmtRs } from "@/lib/dealsBillingCore";
-import { DEAL_CATEGORIES, istToday, workOutPrices } from "@/lib/dealsCore";
+import { DEAL_CATEGORIES, istToday, typedPriceBox, workOutPrices } from "@/lib/dealsCore";
 import { extraDays } from "@/lib/dealsUpdateCore";
 
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -27,7 +27,7 @@ export default function ProductUpdate({ d, w, lang, ended, minEnds, maxEnds, pri
   const [f, setF] = useState({ oldPrice: str(d.oldPrice), newPrice: str(d.newPrice), percent: d.oldPrice == null ? str(d.percent) : "", endsOn: startEnd, category: d.category || "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
-  const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
+  const set = (k) => (e) => setF((v) => typedPriceBox(v, k, e.target.value));
 
   const calc = workOutPrices(f);
   const calcOk = calc.error ? null : calc;

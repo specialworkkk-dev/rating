@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { OffBadge, Photo } from "@/components/NearbyDeal";
 import ProductUpdate from "@/components/ProductUpdate";
+import { useBackLayers } from "@/components/useBackLayers";
 import { categoryById, istToday } from "@/lib/dealsCore";
 
 const nextDay = (key) => new Date(Date.parse(`${key}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -66,8 +67,9 @@ function StatTiles({ s, w }) {
  * One product as the owner sees it: the same look customers get (whole photo, ribbon, prices), then how long it runs,
  * what customers did with it, and Remove.
  */
-export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, removing, ended = false, update = null }) {
+export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, removing, removeError = null, ended = false, update = null }) {
   const [open, setOpen] = useState(false);
+  useBackLayers(open ? 1 : 0, () => setOpen(false)); // the phone's Back button closes the photo, not the page
   const [editing, setEditing] = useState(false);
   const [quickBusy, setQuickBusy] = useState(false);
   const [quickErr, setQuickErr] = useState(null);
@@ -151,6 +153,7 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
         >
           {w.dlRemove}
         </button>
+        {removeError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{removeError}</p>}
       </div>
       {open && d.imageUrl && <Viewer d={d} w={w} onClose={() => setOpen(false)} />}
     </li>

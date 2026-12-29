@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import OwnerProductCard from "@/components/OwnerProductCard";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
 import { suggestCategory } from "@/lib/categoryHint";
-import { categoryById, DEAL_CATEGORIES, DEAL_CATEGORY_IDS, istToday, workOutPrices } from "@/lib/dealsCore";
+import { categoryById, DEAL_CATEGORIES, DEAL_CATEGORY_IDS, istToday, typedPriceBox, workOutPrices } from "@/lib/dealsCore";
 import { fmtWeekday } from "@/lib/dealsHours";
+import { ownerError } from "@/lib/ownerErrors";
 import { withPhotoImage } from "@/lib/readPhoto";
 import { THUMB_PX } from "@/lib/thumbCore";
 import { whatsappDigits, whatsappLink } from "@/lib/vendorMessage";
@@ -45,8 +47,13 @@ async function shrinkPhoto(file, max = 900) {
 const fill = (text, vars) => Object.entries(vars).reduce((t, [k, v]) => t.replaceAll(`{${k}}`, v), text);
 const mapUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
 const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
-const endFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-const dueFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const LOCALE = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
+const perLang = (opts) => Object.fromEntries(Object.entries(LOCALE).map(([l, loc]) => [l, new Intl.DateTimeFormat(loc, opts)]));
+const END_FMT = perLang({ day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const DUE_FMT = perLang({ day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// Set when something was saved here. The other tabs' pages are kept by the browser for a short while, so coming back
+// can show the list as it was before the change: the screen then asks for fresh data once.
+let savedSinceLoad = false;
 const FEE_TONE = { ok: "bg-emerald-50 ring-emerald-200 text-emerald-900", soon: "bg-amber-50 ring-amber-300 text-amber-900", today: "bg-amber-50 ring-amber-300 text-amber-900", late: "bg-red-50 ring-red-300 text-red-900" };
 
 const ZERO = { likes: 0, shares: 0, clicks: 0 };
@@ -97,22 +104,22 @@ function NumbersCard({ n, w }) {
         <p className="text-sm text-stone-700" data-testid="numbers-today">{w.dlNumNone}</p>
       )}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[19rem] text-left text-sm tabular-nums">
+        <table className="w-full text-left text-sm tabular-nums">
           <thead>
             <tr className="text-xs text-stone-600">
               <th className="py-1 pr-2 font-semibold" />
-              <th className="px-2 py-1 text-right font-semibold">👀 {w.dlNumOpen}</th>
-              <th className="px-2 py-1 text-right font-semibold">🧭 {w.dlNumDir}</th>
-              <th className="py-1 pl-2 text-right font-semibold">📞 {w.dlNumCall}</th>
+              <th className="px-1 py-1 text-right align-bottom font-semibold"><span className="block" aria-hidden="true">👀</span>{w.dlNumOpen}</th>
+              <th className="px-1 py-1 text-right align-bottom font-semibold"><span className="block" aria-hidden="true">🧭</span>{w.dlNumDir}</th>
+              <th className="py-1 pl-1 text-right align-bottom font-semibold"><span className="block" aria-hidden="true">📞</span>{w.dlNumCall}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(([label, v], i) => (
               <tr key={label} className={`border-t border-stone-100 ${i === 0 ? "font-bold" : ""}`}>
-                <th className="py-1.5 pr-2 font-semibold" scope="row">{label}</th>
-                <td className="px-2 py-1.5 text-right">{v.open}</td>
-                <td className="px-2 py-1.5 text-right">{v.directions}</td>
-                <td className="py-1.5 pl-2 text-right">{v.call}</td>
+                <th className="py-1.5 pr-1 font-semibold" scope="row">{label}</th>
+                <td className="px-1 py-1.5 text-right">{v.open}</td>
+                <td className="px-1 py-1.5 text-right">{v.directions}</td>
+                <td className="py-1.5 pl-1 text-right">{v.call}</td>
               </tr>
             ))}
           </tbody>
@@ -130,6 +137,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   // A password changed or switched off by the admin while the page is open: start from the password box again.
   const api = async (url, opts = {}) => {
     const res = await fetch(url, opts);
+    if (res.ok && opts.method && opts.method !== "GET") savedSinceLoad = true;
     if (res.status === 401) {
       if (slug) location.reload();
       else location.href = "/app/login"; // the owner's sign-in ran out while the page was open
@@ -138,7 +146,12 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   };
   // What the owner reads when something goes wrong: in their language, never a raw browser message.
   const failText = (err) => (err instanceof PhotoReadError ? w.dlPhotoRead : isNetworkError(err) ? w.dlNoNet : err.message);
-  const httpMsg = (res, json, fallback) => json?.error || (res.status === 429 ? w.dlTooMany : res.status === 413 || res.status >= 500 ? w.dlUpFail : fallback);
+  // The server answers in English: in Hindi and Gujarati the owner gets the same thing said in their words.
+  const httpMsg = (res, json, fallback) => {
+    const plain = res.status === 429 ? w.dlTooMany : res.status === 413 || res.status >= 500 ? fallback : null;
+    if (!json?.error) return plain || fallback;
+    return lang === "en" ? json.error : ownerError(json.error, w) || plain || fallback;
+  };
   const [deals, setDeals] = useState(initialDeals);
   const [bank, setBank] = useState(slots?.photos || []); // the product photos this shop stores (only while the admin has photo slots on)
   const [showBank, setShowBank] = useState(false);
@@ -182,6 +195,23 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
   const [removing, setRemoving] = useState(null);
+  const [removeErr, setRemoveErr] = useState(null); // { id, text }: said on the product itself, where the owner is looking
+  const [photoMsg, setPhotoMsg] = useState(null); // said beside the photo button: the form's own message is far below it
+  const lastSend = useRef(null); // { body, id }: a second tap after a lost reply sends the same id, so it can't add the product twice
+
+  const router = useRouter();
+  useEffect(() => {
+    if (savedSinceLoad) {
+      savedSinceLoad = false;
+      router.refresh();
+    }
+    // A screen left open overnight has yesterday's days on it ("keep for tomorrow" would only keep until tonight).
+    const onShow = () => {
+      if (document.visibilityState === "visible" && istToday() !== minEnds) router.refresh();
+    };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, [minEnds, router]);
 
   const rupees = (paise) => fmtRs(paise);
   // What this product will cost: each day from today to the last day, at the shop's price.
@@ -232,7 +262,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     try {
       const res = await api("/api/dashboard/deals/location", { method: "PUT", headers: jsonH, body: JSON.stringify(locDraft) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
       setLoc(json.location);
       setLocDraft(json.location);
       setEditingLoc(false);
@@ -251,7 +281,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     try {
       const res = await api("/api/dashboard/deals/phone", { method: "PUT", headers: jsonH, body: JSON.stringify({ phone }) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
       setPhone(json.phone);
       setSavedPhone(json.phone);
       setPhoneMsg({ type: "ok", text: json.phone ? w.dlPhoneSaved : w.dlPhoneCleared });
@@ -271,7 +301,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     try {
       const res = await api("/api/dashboard/deals/hours", { method: "PUT", headers: jsonH, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Couldn’t save");
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
       const next = json.hours ? { open: json.hours.open, close: json.hours.close, closedDay: json.hours.closedDay == null ? "" : json.hours.closedDay } : { open: "", close: "", closedDay: "" };
       setHours(next);
       setSavedHours(next);
@@ -314,7 +344,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       body.append("file", new File([small], small.type === "image/webp" ? "entrance.webp" : "entrance.jpg", { type: small.type }));
       const res = await api("/api/dashboard/deals/entrance-photo", { method: "POST", headers: hx, body });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlPhotoFail));
       setEntrance(json.url);
       setEntMsg({ type: "ok", text: w.dlEntSaved });
     } catch (err) {
@@ -330,7 +360,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     try {
       const res = await api("/api/dashboard/deals/entrance-photo", { method: "DELETE", headers: hx });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlPhotoFail));
       setEntrance(null);
       setEntMsg({ type: "ok", text: w.dlEntRemoved });
     } catch (err) {
@@ -352,7 +382,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       body.append("file", new File([small], small.type === "image/webp" ? "shop.webp" : "shop.jpg", { type: small.type }));
       const res = await api("/api/dashboard/deals/shop-photo", { method: "POST", headers: hx, body });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlPhotoFail));
       setFront(json.url);
       setFrontMsg({ type: "ok", text: w.dlFrontSaved });
     } catch (err) {
@@ -371,7 +401,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    setMsg(null);
+    setPhotoMsg(null);
     setUploading(true);
     try {
       const small = await shrinkPhoto(file);
@@ -385,11 +415,11 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         if (json.slots?.photos) setBank(json.slots.photos);
         throw new Error(fill(w.dlSlotsFull, { n: json.slots?.limit ?? slots?.limit }));
       }
-      if (!res.ok) throw new Error(httpMsg(res, json, w.dlUpFail));
+      if (!res.ok) throw new Error(httpMsg(res, json, w.dlPhotoFail));
       discardPhoto(photo);
       setPhoto({ url: json.url });
     } catch (err) {
-      setMsg({ type: "error", text: failText(err) });
+      setPhotoMsg({ type: "error", text: failText(err) });
     } finally {
       setUploading(false);
     }
@@ -400,7 +430,9 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     setSaving(true);
     setMsg(null);
     try {
-      const res = await api("/api/dashboard/deals", { method: "POST", headers: jsonH, body: JSON.stringify({ ...f, imageUrl: photo?.url || null }) });
+      const body = JSON.stringify({ ...f, imageUrl: photo?.url || null });
+      if (lastSend.current?.body !== body) lastSend.current = { body, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` };
+      const res = await api("/api/dashboard/deals", { method: "POST", headers: jsonH, body: JSON.stringify({ ...f, imageUrl: photo?.url || null, requestId: lastSend.current.id }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (json.code === "need_front") {
@@ -415,7 +447,8 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       }
       if (json.slots?.photos) setBank(json.slots.photos);
       setShowBank(false);
-      setDeals((d) => [json.deal, ...d]);
+      lastSend.current = null;
+      setDeals((d) => [json.deal, ...d.filter((x) => x.id !== json.deal.id)]);
       setF(blank);
       setPhoto(null);
       setMsg({ type: "ok", text: w.dlAdded });
@@ -430,11 +463,11 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   async function remove(d) {
     if (!window.confirm(fill(w.dlConfirmRm, { name: d.name }))) return;
     setRemoving(d.id);
-    setMsg(null);
+    setRemoveErr(null);
     try {
       const res = await api(`/api/dashboard/deals/${d.id}`, { method: "DELETE", headers: hx });
       const rj = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(rj.error || "Couldn’t remove it");
+      if (!res.ok && res.status !== 404) throw new Error(httpMsg(res, rj, w.dlRmFail)); // 404: it is gone already
       if (rj.slots?.photos) {
         setBank(rj.slots.photos); // the freed slot shows at once
         // An earlier photo picked for the new product may have just gone with the product that owned it: don't keep a dead picture.
@@ -443,7 +476,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       setDeals((all) => all.filter((x) => x.id !== d.id));
       setEnded((all) => all.filter((x) => x.id !== d.id));
     } catch (err) {
-      setMsg({ type: "error", text: failText(err) });
+      setRemoveErr({ id: d.id, text: failText(err) });
     } finally {
       setRemoving(null);
     }
@@ -484,7 +517,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     setUpMsg(done === keepable.length ? { type: "ok", text: fill(w.dlKeepAllDone, { n: done }) } : { type: "error", text: fill(w.dlKeepAllPart, { n: done, m: keepable.length }) });
   }
 
-  const set = (k) => (e) => setF((v) => ({ ...v, [k]: e.target.value }));
+  const set = (k) => (e) => setF((v) => typedPriceBox(v, k, e.target.value));
 
   // Lari wala, when the admin has it on: the products come first and the one-time setup cards fold below. The cards that block adding a
   // product (the shop photo, the location) stay on top until they are done, so a new vendor still does them first.
@@ -705,6 +738,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
                 <p className="text-sm text-muted">{w.dlNoPhotos}</p>
               )}
             </div>
+            <Msg m={photoMsg} />
             {slotsFull && <p className="text-sm text-amber-800" data-testid="slots-full">{fill(w.dlSlotsFull, { n: slots.limit })}</p>}
             {slotsOn && showBank && bank.length > 0 && (
               <div data-testid="reuse-bank">
@@ -828,7 +862,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
             {deals.map((d) => (
-              <OwnerProductCard key={d.id} d={d} w={w} endLabel={fill(w.dlUntilDay, { d: endFmt.format(new Date(d.endsAt)) })} daysLeft={daysLeft(d)} onRemove={() => remove(d)} removing={removing === d.id} update={upProps(d)} />
+              <OwnerProductCard key={d.id} d={d} w={w} endLabel={fill(w.dlUntilDay, { d: END_FMT[lang].format(new Date(d.endsAt)) })} daysLeft={daysLeft(d)} onRemove={() => remove(d)} removing={removing === d.id} removeError={removeErr?.id === d.id ? removeErr.text : null} update={upProps(d)} />
             ))}
           </ul>
         )}
@@ -838,7 +872,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             <p className="text-xs text-muted">{full ? w.dlEndedFull : w.dlEndedHint}</p>
             <ul className="grid gap-4 sm:grid-cols-2">
               {ended.map((d) => (
-                <OwnerProductCard key={d.id} d={d} w={w} ended endLabel={fill(w.dlEndedOn, { d: endFmt.format(new Date(d.endsAt)) })} onRemove={() => remove(d)} removing={removing === d.id} update={upProps(d)} />
+                <OwnerProductCard key={d.id} d={d} w={w} ended endLabel={fill(w.dlEndedOn, { d: END_FMT[lang].format(new Date(d.endsAt)) })} onRemove={() => remove(d)} removing={removing === d.id} removeError={removeErr?.id === d.id ? removeErr.text : null} update={upProps(d)} />
               ))}
             </ul>
           </div>
@@ -866,7 +900,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           </p>
           {fee.due && (
             <p className="text-sm font-medium" data-testid="fee-due">
-              {fill(w.dlFeeDue, { d: dueFmt.format(new Date(`${fee.due}T00:00:00Z`)) })}
+              {fill(w.dlFeeDue, { d: DUE_FMT[lang].format(new Date(`${fee.due}T00:00:00Z`)) })}
               {fee.state === "today" && <> · <b>{w.dlFeeToday}</b></>}
               {fee.state === "soon" && <> · <b>{fill(w.dlFeeSoon, { n: fee.days })}</b></>}
             </p>

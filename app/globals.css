@@ -637,3 +637,8 @@ html[data-nb-nav="back"]::view-transition-new(root) {
     font-size: 1rem !important;
   }
 }
+
+/* Back from a shop page: the list is drawn at its real height, so the customer's place is where they left it. */
+.nb-restored * {
+  content-visibility: visible !important;
+}
