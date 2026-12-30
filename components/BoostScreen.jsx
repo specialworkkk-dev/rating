@@ -1,7 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import BoostCover from "@/components/BoostCover";
 import { btnPrimary, btnSecondary, card } from "@/components/ui";
+import { holdDays } from "@/lib/boostCore";
+import { fmtRs } from "@/lib/dealsBillingCore";
 import { withPhotoImage } from "@/lib/readPhoto";
 
 const LOCALE = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
@@ -95,6 +99,7 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
   const [ask, setAsk] = useState(null); // the booking being cancelled
   const [copied, setCopied] = useState(false);
   const fileRef = useRef(null);
+  const router = useRouter();
   const topRef = useRef(null);
   const hx = useMemo(() => (slug ? { "x-deals-slug": slug } : {}), [slug]);
 
@@ -148,6 +153,21 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
   async function reload() {
     const json = await fetch("/api/dashboard/boost", { headers: hx, cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null);
     if (json) setView(json);
+  }
+
+  /** Keep these products running till `till`, at the prices they have. Answers how many were kept. */
+  async function keepTill(ids, till) {
+    let done = 0;
+    try {
+      for (const id of ids) {
+        const res = await fetch(`/api/dashboard/deals/${id}`, { method: "PUT", headers: { "Content-Type": "application/json", ...hx }, body: JSON.stringify({ keep: true, endsOn: till }) });
+        if (signedOut(res) || !res.ok) break;
+        done++;
+      }
+    } catch {}
+    await reload();
+    if (done) router.refresh(); // the Products tab must not show the old last days
+    return done;
   }
 
   // What is still missing for the step on screen (and the line that says so).
@@ -279,6 +299,7 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
   // Bookings that need the owner (to pay) come first.
   const mine = [...view.boosts].sort((a, b) => Number(b.state === "approved" && b.price > 0) - Number(a.state === "approved" && a.price > 0));
 
+  const cover = view.cover && { ...view.cover, w, lang, today: view.today, onKeep: keepTill, addHref: slug ? `/deals/${slug}` : "/app/dashboard/deals" };
   const optionCard = (selected) => `w-full rounded-2xl px-4 py-3.5 text-left ring-2 transition ${selected ? "bg-sky-50 ring-sky-600" : "bg-white ring-stone-200 hover:ring-stone-400"}`;
   const tick = (selected) => <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${selected ? "bg-sky-600 text-white" : "bg-stone-200 text-transparent"}`} aria-hidden="true">✓</span>;
   const lowest = (k) => Math.min(...(offers?.[k] || []).flatMap((a) => Object.values(a.prices)));
@@ -458,6 +479,21 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
                 </label>
               )}
 
+              {type === "featured" ? (
+                <ul className="space-y-1.5 rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-950 ring-1 ring-sky-200" data-testid="boost-rules">
+                  <li>✓ {fill(w.bstCovRuleKeep, { d: day(endsOn) })}</li>
+                  <li>✓ {w.bstCovRuleOne}</li>
+                  <li>✓ {w.bstCovRuleStop}</li>
+                  {view.cover?.price > 0 && holdDays(view.cover.products, endsOn) > 0 && (
+                    <li className="font-bold" data-testid="boost-rules-cost">
+                      {fill(w.bstCovCost, { d: holdDays(view.cover.products, endsOn), p: fmtRs(Math.round(view.cover.price * 100)), a: fmtRs(Math.round(holdDays(view.cover.products, endsOn) * view.cover.price * 100)) })}
+                    </li>
+                  )}
+                </ul>
+              ) : (
+                cover && <BoostCover {...cover} boost={{ type, startsOn, endsOn }} />
+              )}
+
               <div className="rounded-2xl bg-white px-4 py-3 text-center ring-2 ring-sky-300" data-testid="boost-price">
                 <p className="text-sm text-stone-600">{w.bstPrice}</p>
                 <p className="text-3xl font-extrabold">{price === 0 ? w.bstFreeBoost : inr(price)}</p>
@@ -512,6 +548,9 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
               <p className="text-sm font-medium text-stone-800">{fill(w[`bstH_${said}`] || "", { a: inr(b.price), d: day(b.startsOn) })}</p>
               {b.freeBack && <p className="text-sm font-medium text-emerald-800">{w.bstFreeBack}</p>}
               <Track b={b} w={w} />
+              {b.type === "featured" && ["requested", "approved"].includes(b.state) && <p className="text-sm text-stone-700">{fill(w.bstCovRuleKeep, { d: day(b.endsOn) })} {w.bstCovRuleOne}</p>}
+              {b.type === "featured" && ["scheduled", "live"].includes(b.state) && <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm font-medium text-sky-950 ring-1 ring-sky-200" data-testid="boost-hold">🔒 {fill(w.bstCovHold, { d: day(b.endsOn) })}</p>}
+              {cover && (b.type === "banner" ? ["requested", "approved", "scheduled", "live"] : ["scheduled", "live"]).includes(b.state) && <BoostCover {...cover} boost={b} />}
               <p className="text-sm text-stone-700">{b.areaLabel} · {daysText(b.days)} · {fill(w.bstDates, { a: day(b.startsOn), b: day(b.endsOn) })}</p>
               <p className="text-sm font-semibold">{b.price === 0 ? w.bstFreeBoost : inr(b.price)} <span className="text-xs font-normal text-stone-500">· {fill(w.bstReq, { id: b.id.slice(-6).toUpperCase() })}</span></p>
               {b.image && (

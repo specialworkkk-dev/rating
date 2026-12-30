@@ -1,3 +1,5 @@
+import { daysAllowed } from "@/lib/boostCore";
+import { holdTill } from "@/lib/boostHold";
 import { connectDB } from "@/lib/db";
 import { clearNearbyLists, ownerDeal } from "@/lib/deals";
 import { rulesFor } from "@/lib/dealsBillingCore";
@@ -38,7 +40,7 @@ export async function POST(req) {
     if (sent) return Response.json({ deal: ownerDeal(sent), slots: slotsView(await photoSlotsOf(shop)) }, { status: 201 });
   }
   const rules = rulesFor(shop, await getDealsSettings());
-  const c = cleanDeal(body, new Date(), rules.maxDays);
+  const c = cleanDeal(body, new Date(), daysAllowed(rules.maxDays, await holdTill(shop._id)));
   if (c.error) return bad(c.error);
   const imageUrl = typeof body.imageUrl === "string" && body.imageUrl ? body.imageUrl : null;
   if (imageUrl && !isShopOfferImage(imageUrl, shop._id, "deals")) return bad("Please upload the photo again");

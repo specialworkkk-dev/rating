@@ -27,6 +27,8 @@ const BoostSchema = new mongoose.Schema(
     note: String, // the owner's note
     adminNote: String, // why it was not accepted
     payRef: String, // the payment's reference (UTR) the admin typed
+    refundDue: Number, // a started boost the admin took off: rupees to give back for the unused days (the app moves no money)
+    usedDays: Number,
     approvedAt: Date,
     approvedBy: String,
     paidAt: Date,

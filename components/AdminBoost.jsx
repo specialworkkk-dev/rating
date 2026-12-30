@@ -54,8 +54,9 @@ function BoostRow({ b, onChanged, setMsg }) {
     setBusy(true);
     setMsg(null);
     try {
-      await call(`/api/admin/boost/${b.id}`, "PATCH", { action, ...extra });
+      const r = await call(`/api/admin/boost/${b.id}`, "PATCH", { action, ...extra });
       setOpen(null);
+      if (r.refundDue != null) setMsg({ ok: true, text: r.refundDue > 0 ? `Removed. Give back ${inr(r.refundDue)} to ${b.shopName || b.shopSlug}.` : "Removed. Nothing to give back." });
       onChanged();
     } catch (e) {
       setMsg({ ok: false, text: e.message });
@@ -84,6 +85,16 @@ function BoostRow({ b, onChanged, setMsg }) {
       </p>
       <Track state={b.state} />
       {b.noProducts && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-noproducts">⚠ This shop has no product on show right now, so there is nothing to show in the app yet. {b.status === "paid" ? "It will show as soon as the shop adds one." : "Ask the shop to add a product before you take the money."}</p>}
+      {!b.noProducts && b.coversTill && b.coversTill < b.endsOn && (b.type === "banner" ? ["requested", "approved", "scheduled", "live"] : ["scheduled", "live"]).includes(b.state) && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-short">⚠ This shop’s products end on {day(b.coversTill)}, but this boost runs till {day(b.endsOn)}. After that it has nothing to show. Ask the shop to press “Keep them” on their Boost page.</p>
+      )}
+      {b.type === "featured" && ["requested", "approved", "scheduled", "live"].includes(b.state) && (b.shopOff || (b.planEnds && b.planEnds < b.endsOn)) && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-plan">⚠ {b.shopOff ? "This shop is paused or its plan has ended, so it is not shown." : `This shop’s plan ends on ${day(b.planEnds)}, before this boost ends on ${day(b.endsOn)}. After that it is not shown.`} Renew the plan first.</p>
+      )}
+      {b.type === "featured" && waiting && <p className="text-xs text-stone-600">When it starts, the shop’s products are kept running till {day(b.endsOn)}, and the shop can’t remove its last one.</p>}
+      {b.status === "cancelled" && b.refundDue != null && (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200" data-testid="boost-refund-due">Removed after {b.usedDays} of {b.days} day{b.days === 1 ? "" : "s"}. To give back: {inr(b.refundDue)} (send it yourself; the app moves no money).</p>
+      )}
       {b.image && (
         <a href={b.image} target="_blank" rel="noopener noreferrer" className="block w-fit">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -137,14 +148,27 @@ function BoostRow({ b, onChanged, setMsg }) {
       )}
       {b.status === "paid" && b.state !== "ended" && (
         <button type="button" disabled={busy} onClick={() => setOpen(open === "cancel" ? null : "cancel")} className="text-sm font-medium text-red-700 underline">
-          Cancel this booking…
+          {b.type === "featured" ? "Remove from boost…" : "Cancel this booking…"}
         </button>
+      )}
+      {open === "cancel" && b.refund && (
+        <div className="space-y-1 rounded-xl bg-emerald-50 px-3 py-2 text-emerald-950 ring-1 ring-emerald-200" data-testid="boost-refund">
+          {b.refund.price > 0 ? (
+            <>
+              <p className="text-sm">Paid {inr(b.refund.price)} for {b.refund.days} day{b.refund.days === 1 ? "" : "s"} · used {b.refund.used} (today counts) · left {b.refund.left}</p>
+              <p className="text-xl font-extrabold">Give back {inr(b.refund.amount)}</p>
+              <p className="text-xs">{inr(b.refund.price)} × {b.refund.left} ÷ {b.refund.days}. The app moves no money: send it to the shop yourself.</p>
+            </>
+          ) : (
+            <p className="text-sm font-semibold">This boost was free: nothing to give back.</p>
+          )}
+        </div>
       )}
       {open && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-red-50 px-3 py-2" role="alertdialog">
           <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Reason the shop will see (optional)" maxLength={300} className={`${smallInputClass} min-w-48 flex-1`} aria-label="Reason" />
           <button type="button" disabled={busy} onClick={() => act(open, { note: why })} className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white" data-testid="boost-confirm-no">
-            {open === "reject" ? "Yes, reject" : "Yes, cancel it"}
+            {open === "reject" ? "Yes, reject" : b.type === "featured" && b.status === "paid" ? "Yes, remove it" : "Yes, cancel it"}
           </button>
           <button type="button" onClick={() => setOpen(null)} className={btnSecondary}>
             Keep it
@@ -237,6 +261,21 @@ export default function AdminBoost({ initial }) {
         </div>
         <Note msg={msg} testid="boost-admin-msg" />
       </section>
+
+      {summary.empty?.length > 0 && (
+        <section className="space-y-2 rounded-2xl bg-amber-50 px-4 py-3 text-amber-950 ring-1 ring-amber-300" data-testid="admin-boost-empty" role="status">
+          <h2 className="text-sm font-bold">⚠ {summary.empty.length} paid boost{summary.empty.length === 1 ? "" : "s"} with nothing to show tomorrow</h2>
+          <ul className="space-y-1 text-sm">
+            {summary.empty.map((e) => (
+              <li key={e.id}>
+                <Link href={`/app/admin/shops/${e.shopId}`} className="font-semibold underline">{e.shopName}</Link> · {TYPE_NAMES[e.type]} till {day(e.endsOn)} ·{" "}
+                {e.till ? "its last product ends tonight" : e.running ? "no product running now" : "no product running"}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs">Call the shop and ask them to open their products page or Boost page.</p>
+        </section>
+      )}
 
       {tab === "setup" && <AdminBoostSetup saved={saved} onSaved={setSaved} />}
       {tab === "shops" && <AdminBoostShops first={initial.shops} changed={changed} setChanged={setChanged} onCount={onCount} setOnCount={setOnNow} />}

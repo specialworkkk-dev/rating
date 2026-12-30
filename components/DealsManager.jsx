@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import BoostCover from "@/components/BoostCover";
 import DealsPager, { PageSizes } from "@/components/DealsPager";
 import OwnerProductCard from "@/components/OwnerProductCard";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
@@ -150,7 +151,7 @@ function NumbersCard({ n, w }) {
   );
 }
 
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, slots = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null, lari = null, categories = DEAL_CATEGORIES, defaultCategory = "", supportPhone = "", shopName = "", newChips = false }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, slots = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null, lari = null, categories = DEAL_CATEGORIES, defaultCategory = "", supportPhone = "", shopName = "", newChips = false, boost = null, holdTill = null }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -168,6 +169,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const failText = (err) => (err instanceof PhotoReadError ? w.dlPhotoRead : isNetworkError(err) ? w.dlNoNet : err.message);
   // The server answers in English: in Hindi and Gujarati the owner gets the same thing said in their words.
   const httpMsg = (res, json, fallback) => {
+    if (json?.code === "boost_hold" && json.till) return fill(w.bstCovHold, { d: END_FMT[lang].format(new Date(`${json.till}T12:00:00+05:30`)) }); // the last product a boost needs
     const plain = res.status === 429 ? w.dlTooMany : res.status === 413 || res.status >= 500 ? fallback : null;
     if (!json?.error) return plain || fallback;
     return lang === "en" ? json.error : ownerError(json.error, w) || plain || fallback;
@@ -630,6 +632,19 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     setUpMsg(done === keepable.length ? { type: "ok", text: fill(w.dlKeepAllDone, { n: done }) } : { type: "error", text: fill(w.dlKeepAllPart, { n: done, m: keepable.length }) });
   }
 
+  // A paid boost with nothing to show on some of its days: the products customers can see now, and the one tap that keeps them.
+  const seenByCustomers = boost ? deals.filter((d) => !d.hidden).slice(0, limit).map((d) => ({ id: d.id, till: istToday(new Date(d.endsAt)) })) : [];
+  async function keepForBoost(ids, till) {
+    let done = 0;
+    for (const id of ids) {
+      const d = deals.find((x) => x.id === id);
+      if (!d || (await updateDeal(d, { keep: true, endsOn: till }))) break;
+      done++;
+    }
+    setUpMsg(null); // said by the warning box itself
+    return done;
+  }
+
   const set = (k) => (e) => setF((v) => typedPriceBox(v, k, e.target.value));
 
   // Lari wala, when the admin has it on: the products come first and the one-time setup cards fold below. The cards that block adding a
@@ -1019,6 +1034,8 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const hasProducts = deals.length > 0 || ended.length > 0;
   return (
     <div className="space-y-5">
+      {holdTill && <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm font-medium text-sky-950 ring-1 ring-sky-200" data-testid="boost-hold">🔒 {fill(w.bstCovHold, { d: END_FMT[lang].format(new Date(`${holdTill}T12:00:00+05:30`)) })}</p>}
+      {boost && <BoostCover w={w} lang={lang} boost={boost} products={seenByCustomers} today={minEnds} maxDays={maxDays} price={price} onKeep={keepForBoost} />}
       {(!productsFirst || !lari) && numbers && <NumbersCard n={numbers} w={w} />}
       {fee && (
         <section className={`space-y-1 rounded-2xl p-4 ring-1 ${FEE_TONE[fee.state] || FEE_TONE.ok}`} data-testid="fee-card" aria-label={w.dlFeeTitle}>
