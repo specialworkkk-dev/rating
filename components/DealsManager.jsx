@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import DealsPager, { PageSizes } from "@/components/DealsPager";
 import OwnerProductCard from "@/components/OwnerProductCard";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
 import { suggestCategory } from "@/lib/categoryHint";
-import { categoryById, DEAL_CATEGORIES, DEAL_CATEGORY_IDS, istToday, typedPriceBox, workOutPrices } from "@/lib/dealsCore";
+import { categoryById, DEAL_CATEGORIES, DEAL_CATEGORY_IDS, istToday, PAGE_SIZE_START, PAGE_SIZES, pageSlice, typedPriceBox, workOutPrices } from "@/lib/dealsCore";
 import { fmtWeekday } from "@/lib/dealsHours";
 import { ownerError } from "@/lib/ownerErrors";
 import { withPhotoImage } from "@/lib/readPhoto";
@@ -63,6 +64,10 @@ let savedSinceLoad = false;
 let draft = null; // { who, f, photo, defaultEnds, at }
 let lastSent = null; // the last "add" not yet answered for sure: a second try carries the same id, so it can't add the product twice
 const DRAFT_MS = 3_600_000;
+// The open page of each list and how many products it holds, kept for the same reason. The number is also remembered on the phone.
+let openPages = null; // { who, live, ended }
+let pickedSize = null;
+const SIZE_KEY = "dl_page_size";
 const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 /** Whether a saved product carries the figures that are in the boxes. */
 function sameFigures(d, f) {
@@ -172,6 +177,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [showBank, setShowBank] = useState(false);
   const [ended, setEnded] = useState(initialEnded); // recently ended products the owner can put back
   const [upMsg, setUpMsg] = useState(null);
+  const [pageSize, setPageSize] = useState(() => pickedSize || PAGE_SIZE_START);
   const [loc, setLoc] = useState(initialLocation);
   const [editingLoc, setEditingLoc] = useState(!initialLocation);
   const [locDraft, setLocDraft] = useState(initialLocation || { lat: "", lng: "", area: "", address: "" });
@@ -216,6 +222,37 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     const added = Boolean(sent && initialDeals.some((d) => sameName(d.name, f.name) && (d.imageUrl || null) === (kept.photo?.url || null) && sameFigures(d, f) && sameName(sent.name, f.name)));
     return added ? { f: blank, photo: null, added } : { f, photo: kept.photo, added };
   });
+  // Lari wala only: the product lists come a page at a time. A shop owner's own page shows them all, as before.
+  const paged = Boolean(slug);
+  const [pages, setPages] = useState(() => {
+    const kept = openPages?.who === who ? openPages : { who, live: 1, ended: 1 };
+    return start.added ? { ...kept, live: 1 } : kept;
+  });
+  useEffect(() => {
+    openPages = pages;
+  }, [pages]);
+  useEffect(() => {
+    let n = 0;
+    try {
+      n = Number(localStorage.getItem(SIZE_KEY));
+    } catch {}
+    if (PAGE_SIZES.includes(n)) setPageSize((pickedSize = n));
+  }, []);
+  const liveTop = useRef(null);
+  const endedTop = useRef(null);
+  const toNewest = () => setPages((p) => ({ ...p, live: 1 })); // a product just added or put back is at the top of the first page
+  function pickSize(n) {
+    setPageSize((pickedSize = n));
+    setPages((p) => ({ ...p, live: 1, ended: 1 }));
+    try {
+      localStorage.setItem(SIZE_KEY, String(n));
+    } catch {}
+  }
+  // The buttons are under the list: the new page is shown from its top.
+  function turnPage(which, n, top) {
+    setPages((p) => ({ ...p, [which]: n }));
+    requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
+  }
   const [f, setF] = useState(start.f);
   const [photo, setPhoto] = useState(start.photo); // { url, preview }
   useEffect(() => {
@@ -512,6 +549,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       setShowBank(false);
       lastSent = null;
       setDeals((d) => [json.deal, ...d.filter((x) => x.id !== json.deal.id)]);
+      toNewest();
       // The first try had arrived after all, so the server answered with that product: put the corrected figures on it.
       const fix = again && !sameFigures(json.deal, f) ? await updateDeal(json.deal, { oldPrice: f.oldPrice, newPrice: f.newPrice, percent: f.percent, endsOn: f.endsOn, category: f.category }) : null;
       setF(blank);
@@ -520,7 +558,10 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       window.dispatchEvent(new Event("dl-product-saved")); // the password-link page may now ask to put the app on the phone
     } catch (err) {
       setMsg({ type: "error", text: failText(err) });
-      if (isNetworkError(err)) freshSoon.current?.(); // it may have arrived although the answer was lost
+      if (isNetworkError(err)) {
+        toNewest();
+        freshSoon.current?.(); // it may have arrived although the answer was lost
+      }
     } finally {
       setSaving(false);
     }
@@ -560,6 +601,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         return httpMsg(res, json, w.dlUpFail);
       }
       const next = { ...json.deal, stats: d.stats };
+      if (ended.some((x) => x.id === d.id)) toNewest(); // put back: it moves to the top of the running ones
       setEnded((all) => all.filter((x) => x.id !== d.id));
       setDeals((all) => (all.some((x) => x.id === d.id) ? all.map((x) => (x.id === d.id ? next : x)) : [next, ...all]));
       setUpMsg({ type: "ok", text: fill(w.dlUpdated, { name: d.name }) });
@@ -910,10 +952,19 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
 
     </>
   );
+  const liveView = paged ? pageSlice(deals, pages.live, pageSize) : { items: deals };
+  const endedView = paged ? pageSlice(ended, pages.ended, pageSize) : { items: ended };
+  const sizesShown = paged && Math.max(deals.length, ended.length) > PAGE_SIZES[0]; // with 3 or fewer there is nothing to choose
   const listBlock = (
     <>
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">{w.dlYours}</h2>
+        <div ref={liveTop} className="flex scroll-mt-20 flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">
+            {w.dlYours}
+            {paged && deals.length > 0 && <span className="tabular-nums"> ({deals.length})</span>}
+          </h2>
+          {sizesShown && <PageSizes w={w} size={pageSize} onSize={pickSize} />}
+        </div>
         {(price > 0 || bill.paise > 0) && (
           <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm" data-testid="bill-so-far">
             {fill(w.dlBillSoFar, { a: rupees(bill.paise), days: bill.days })}
@@ -936,20 +987,22 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           <p className="rounded-2xl bg-stone-100 px-4 py-6 text-center text-sm text-muted">{w.dlNone}</p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
-            {deals.map((d) => (
+            {liveView.items.map((d) => (
               <OwnerProductCard key={d.id} d={d} w={w} endLabel={fill(w.dlUntilDay, { d: END_FMT[lang].format(new Date(d.endsAt)) })} daysLeft={daysLeft(d)} onRemove={() => remove(d)} removing={removing === d.id} removeError={removeErr?.id === d.id ? removeErr.text : null} update={upProps(d)} />
             ))}
           </ul>
         )}
+        {paged && <DealsPager w={w} page={liveView.page} pages={liveView.pages} onPage={(n) => turnPage("live", n, liveTop)} label={w.dlYours} />}
         {ended.length > 0 && (
-          <div className="space-y-3 pt-2" data-testid="ended-section">
+          <div ref={endedTop} className="scroll-mt-20 space-y-3 pt-2" data-testid="ended-section">
             <h2 className="text-lg font-bold">{w.dlEndedTitle}</h2>
             <p className="text-xs text-muted">{full ? w.dlEndedFull : w.dlEndedHint}</p>
             <ul className="grid gap-4 sm:grid-cols-2">
-              {ended.map((d) => (
+              {endedView.items.map((d) => (
                 <OwnerProductCard key={d.id} d={d} w={w} ended endLabel={fill(w.dlEndedOn, { d: END_FMT[lang].format(new Date(d.endsAt)) })} onRemove={() => remove(d)} removing={removing === d.id} removeError={removeErr?.id === d.id ? removeErr.text : null} update={upProps(d)} />
               ))}
             </ul>
+            {paged && <DealsPager w={w} page={endedView.page} pages={endedView.pages} onPage={(n) => turnPage("ended", n, endedTop)} label={w.dlEndedTitle} />}
           </div>
         )}
       </section>
