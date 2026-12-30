@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useFromServer } from "./useFromServer";
 import { PACKS, SHOP_PAGE_DEFAULT_PRICE, WHEEL_DEFAULT_PRICE } from "@/lib/addons";
 import { formatINR } from "@/lib/pricing";
 import { btnSecondary, card } from "./ui";
@@ -46,6 +47,11 @@ export default function AddonsPanel({ shop }) {
   const [shopPagePrice, setShopPagePrice] = useState(String(shop.shopPagePrice));
   const [wheelPrice, setWheelPrice] = useState(String(shop.wheelPrice));
   const [packsPrice, setPacksPrice] = useState(shop.packsPrice == null ? "" : String(shop.packsPrice));
+  useFromServer([shop.shopPagePrice, shop.wheelPrice, shop.packsPrice], () => {
+    setShopPagePrice(String(shop.shopPagePrice));
+    setWheelPrice(String(shop.wheelPrice));
+    setPacksPrice(shop.packsPrice == null ? "" : String(shop.packsPrice));
+  });
   const packListPrice = shop.packs.reduce((a, id) => a + (PACKS.find((p) => p.id === id)?.price || 0), 0);
 
   async function patch(body) {

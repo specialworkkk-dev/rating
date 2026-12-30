@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import AdminFresh from "@/components/AdminFresh";
 import AppHeader from "@/components/AppHeader";
 import PwaRegister from "@/components/PwaRegister";
 import { appMetadata, appViewport } from "@/lib/appMeta";
@@ -19,6 +21,9 @@ export default async function AdminLayout({ children }) {
   return (
     <>
       <PwaRegister />
+      <Suspense>
+        <AdminFresh />
+      </Suspense>
       <AppHeader title={user.role === "admin" ? "Admin" : "Team"} user={user} links={links} />
       <main className="admin-ui mx-auto max-w-5xl px-4 py-6">{children}</main>
     </>

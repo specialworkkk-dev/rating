@@ -68,9 +68,16 @@ export default function NearbyInstall() {
   // The moments to ask.
   useEffect(() => {
     if (!state || !kind) return;
+    let again;
     const ask = () => {
       const s = installState.load();
       if (asked.current || !mayNudge(kind, s)) return;
+      // Not over their typing, or over something they have open: a moment later.
+      if (document.activeElement?.matches?.("input, textarea, select") || document.querySelector('[role="dialog"]')) {
+        clearTimeout(again);
+        again = setTimeout(ask, 8000);
+        return;
+      }
       asked.current = true;
       setOpen(true);
     };
@@ -78,6 +85,7 @@ export default function NearbyInstall() {
     window.addEventListener("nb-engaged", ask);
     return () => {
       clearTimeout(timer);
+      clearTimeout(again);
       window.removeEventListener("nb-engaged", ask);
     };
   }, [state, kind]);

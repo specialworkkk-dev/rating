@@ -74,7 +74,7 @@ function PushStatus({ push }) {
             <li key={j.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5" data-testid={`push-job-${j.id}`}>
               <b className="w-28">{j.label}</b>
               <span className="w-32 text-xs text-muted">{j.time}</span>
-              <code className="min-w-0 flex-1 text-xs break-all text-stone-600">{j.url}</code>
+              <code className="min-w-48 flex-1 text-xs break-all text-stone-600">{j.url}</code>
               <span className={`text-xs font-medium ${r?.at ? "text-emerald-800" : "text-amber-800"}`}>{r?.at ? `Last run ${when.format(new Date(r.at))} · ${r.sent} sent` : "Never run yet"}</span>
               {runNote(r) && <span className={`basis-full pl-0 text-xs ${r?.status === "off" ? "font-semibold text-red-700" : "text-stone-600"}`} data-testid={`push-why-${j.id}`}>{runNote(r)}</span>}
             </li>

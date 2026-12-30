@@ -1,6 +1,7 @@
 import { sheetShop } from "@/lib/nearbyUi";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { tidySlug } from "@/lib/dealsCore";
 import NearbyShopActions from "@/components/NearbyShopActions";
 import { DealTile } from "@/components/NearbyDeal";
 import NearbyHours from "@/components/NearbyHours";
@@ -34,7 +35,11 @@ export async function generateMetadata({ params }) {
 export default async function NearbyShopPage({ params }) {
   const { slug } = await params;
   const [s, { walk }] = await Promise.all([getShopDeals(slug), getGuideFlags()]);
-  if (!s) notFound();
+  if (!s) {
+    const tidy = tidySlug(slug);
+    if (tidy && tidy !== slug) redirect(`/nearby/shop/${tidy}`); // a link forwarded with a full stop or bracket stuck to it
+    notFound();
+  }
   const lang = await langFromRequest();
   const t = nbt(lang);
   const shop = sheetShop(s, null);

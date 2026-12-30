@@ -310,13 +310,13 @@ export function FeePanel({ row, onSaved }) {
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch(`/api/admin/deals/shops/${row.id}/fee`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fee, due }) });
+      const res = await fetch(`/api/admin/deals/shops/${row.id}/fee`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fee, due, seenFee: row.fee ?? null, seenDue: row.due || null }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
       setFee(json.fee == null ? "" : String(json.fee));
       setDue(json.due || "");
       onSaved({ fee: json.fee, due: json.due });
-      setMsg({ ok: true, text: json.fee == null ? "Removed. This shop is billed per product per day again." : "Saved. The owner now sees this price and date in one card." });
+      setMsg({ ok: true, text: json.fee == null ? "Removed. This shop is billed per product per day again, for products added or extended from now on. Products already listed keep their price." : "Saved. The owner now sees this price and date in one card." });
     } catch (err) {
       setMsg({ ok: false, text: err.message });
     } finally {

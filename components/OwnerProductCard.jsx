@@ -87,7 +87,7 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
   async function quick() {
     setQuickBusy(true);
     setQuickErr(null);
-    const out = await update.onSave({ oldPrice: d.oldPrice ?? "", newPrice: d.newPrice ?? "", percent: d.oldPrice == null ? d.percent ?? "" : "", endsOn: quickEnd });
+    const out = await update.onSave({ keep: true, endsOn: quickEnd });
     setQuickBusy(false);
     if (out) setQuickErr(out);
   }

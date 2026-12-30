@@ -38,9 +38,13 @@ export default function DealsLogin({ slug, shopName, w, initial = { wait: 0, sho
     if (locked) return;
     setBusy(true);
     setErr(null);
+    let opening = false; // signed in: the button stays busy until the page takes its place
     try {
       const res = await fetch("/api/deals-access/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, password: pw }) });
-      if (res.ok) return router.refresh();
+      if (res.ok) {
+        opening = true;
+        return router.refresh();
+      }
       const json = await res.json().catch(() => ({}));
       if (typeof json.wait === "number") {
         // A wrong password (or a lock still running): the server says how long to wait and whether to show the help number.
@@ -57,7 +61,7 @@ export default function DealsLogin({ slug, shopName, w, initial = { wait: 0, sho
     } catch {
       setErr(w.dlNoNet);
     } finally {
-      setBusy(false);
+      if (!opening) setBusy(false);
     }
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 const STATUSES = [
   { key: "all", label: "All" },
@@ -25,11 +25,16 @@ export default function AdminShopFilters({ counts }) {
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [q, setQ] = useState(params.get("q") || "");
+  const urlQ = params.get("q") || "";
+  const sent = useRef(urlQ); // the search this box last put in the address
   const status = params.get("status") || "all";
   const sort = params.get("sort") || "new";
 
   const push = (changes) => {
     const next = new URLSearchParams(params);
+    // What is in the box goes too, so a tap on a tab while the search is still waiting can't leave the two disagreeing.
+    changes = { q: q.trim(), ...changes };
+    sent.current = changes.q;
     for (const [k, v] of Object.entries(changes)) {
       if (!v || (k === "status" && v === "all") || (k === "sort" && v === "new")) next.delete(k);
       else next.set(k, v);
@@ -39,13 +44,20 @@ export default function AdminShopFilters({ counts }) {
     startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   };
 
+  // The address changed from outside (a link like "Clear filters", or Back): the box follows.
+  useEffect(() => {
+    if (urlQ === sent.current) return;
+    sent.current = urlQ;
+    setQ(urlQ);
+  }, [urlQ]);
+
   // Search as you type, after a short pause.
   useEffect(() => {
-    if (q === (params.get("q") || "")) return;
+    if (q.trim() === urlQ) return;
     const t = setTimeout(() => push({ q: q.trim() }), 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  }, [q, status, sort]);
 
   return (
     <div className={`flex flex-wrap items-center gap-2 transition-opacity ${pending ? "opacity-60" : ""}`}>

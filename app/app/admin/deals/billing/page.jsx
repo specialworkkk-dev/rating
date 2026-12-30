@@ -63,7 +63,7 @@ export default async function DealsBillingPage({ searchParams }) {
       {r.flat.length > 0 && (
         <section className={`${card} space-y-2`} data-testid="flat-fees">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-semibold">Fixed monthly prices</h2>
+            <h2 className="font-semibold">Fixed monthly prices{month !== thisMonth && <span className="block text-xs font-normal text-muted">As they are today, not as they were that month.</span>}</h2>
             <p className="text-lg font-bold">{fmtRs(r.flatTotal)} <span className="text-xs font-normal text-muted">a month</span></p>
           </div>
           <ul className="divide-y divide-stone-100 text-sm">

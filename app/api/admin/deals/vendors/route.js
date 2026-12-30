@@ -9,6 +9,8 @@ import { clearShopCache } from "@/lib/shopCache";
 import DealsAccess from "@/models/DealsAccess";
 import Shop from "@/models/Shop";
 
+const AGAIN_MS = 10 * 60_000;
+
 /**
  * Add a lari wala (hand cart or small shop) in one step: the shop (active, no end date), its location, product limit and fixed monthly price,
  * and its password link switched on. Body: see parseNewVendor. Needs "shops_edit", "deals" and "plan": it starts the shop as active with no end date, which is a plan decision (the ordinary New shop form asks for the same).
@@ -21,11 +23,21 @@ export async function POST(req) {
   if (r.error) return bad(r.error);
   await connectDB();
 
+  // The same form sent again because the first answer was lost: answer with the shop it already made.
+  const made = async () => {
+    const found = await Shop.findOne({ name: r.shop.name, publicPhone: r.shop.publicPhone, createdAt: { $gte: new Date(Date.now() - AGAIN_MS) } }).select("slug publicPhone").lean();
+    const access = found && (await DealsAccess.findById(found._id).select("hash helpPhone").lean());
+    if (!access?.hash || !(await bcrypt.compare(r.password, access.hash))) return null;
+    return Response.json({ ok: true, id: String(found._id), slug: found.slug, phone: found.publicPhone || "", helpPhone: access.helpPhone || "" }, { status: 201 });
+  };
+  const before = await made();
+  if (before) return before;
+
   let shop;
   try {
     shop = await Shop.create(r.shop);
   } catch (err) {
-    if (err?.code === 11000) return bad("That link name is already taken. Change the link name and try again.", 409);
+    if (err?.code === 11000) return (await made()) || bad("That link name is already taken. Change the link name and try again.", 409);
     throw err;
   }
   try {

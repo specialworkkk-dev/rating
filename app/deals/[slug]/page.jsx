@@ -9,6 +9,7 @@ import LangSwitch from "@/components/LangSwitch";
 import PausedNotice from "@/components/PausedNotice";
 import PlanEndingPopup from "@/components/PlanEndingPopup";
 import { connectDB } from "@/lib/db";
+import { tidySlug } from "@/lib/dealsCore";
 import { shopFromAccessCookie, touchSeen, validSlug } from "@/lib/dealsAccess";
 import { failKey, loginHelpState } from "@/lib/dealsLockout";
 import { tr } from "@/lib/ownerLang";
@@ -24,7 +25,8 @@ export const dynamic = "force-dynamic";
 /** A shop's password link: one text box, then only the products page. Nothing else of the app is reachable from here. */
 export default async function DealsLinkPage({ params }) {
   const { slug } = await params;
-  if (slug !== slug.toLowerCase() && validSlug(slug.toLowerCase())) redirect(`/deals/${slug.toLowerCase()}`); // a link typed in capitals
+  const tidy = tidySlug(slug);
+  if (tidy !== slug && validSlug(tidy)) redirect(`/deals/${tidy}`); // a link typed in capitals, or forwarded with a full stop stuck to it
   if (!validSlug(slug)) notFound();
   await connectDB();
   const lang = await getOwnerLang();

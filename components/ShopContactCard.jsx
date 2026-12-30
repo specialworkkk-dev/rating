@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useFromServer } from "./useFromServer";
 import { whatsappLink } from "@/lib/format";
 import { isIndianMobile, telHref } from "@/lib/phone";
 import { btnPrimary, btnSecondary, card, smallInputClass as input } from "./ui";
@@ -38,6 +39,7 @@ export default function ShopContactCard({ shopId, contact }) {
   const [f, setF] = useState(contact);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useFromServer(contact, () => !editing && setF(contact));
   const set = (k) => (e) => setF((prev) => ({ ...prev, [k]: e.target.value }));
 
   async function save(e) {

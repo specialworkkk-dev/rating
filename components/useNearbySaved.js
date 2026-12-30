@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { react, toast } from "@/components/nearbyTap";
 import { note, teach } from "@/components/nearbyTaste";
 import { dropCopy, keepCopy } from "@/components/nearbySavedCopies";
+import { keep } from "@/components/nearbyKeep";
 import { useNb } from "@/components/NbLang";
 import { toggleId } from "@/lib/nearbyUi";
 
@@ -49,11 +50,7 @@ export function useSaved() {
       keepCopy(deal, shop || deal?.shop);
     } else dropCopy(id);
     const next = toggleId(read(), id);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      mem = next;
-    }
+    mem = keep(KEY, next) ? null : next;
     window.dispatchEvent(new Event(EVT));
     toast(adding ? t.toastSaved : t.toastRemoved);
     react(id, adding ? "like" : "unlike"); // an anonymous +1 / -1 on that product, so its owner can see how many people like it

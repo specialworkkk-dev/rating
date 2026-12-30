@@ -58,6 +58,17 @@ const DUE_FMT = perLang({ day: "numeric", month: "short", year: "numeric", timeZ
 // Set when something was saved here. The other tabs' pages are kept by the browser for a short while, so coming back
 // can show the list as it was before the change: the screen then asks for fresh data once.
 let savedSinceLoad = false;
+// What is being typed in "Add a product" is kept outside the screen: the screen starts again when fresh data arrives (a new
+// day, a product added from another phone), and the words typed must survive that.
+let draft = null; // { who, f, photo, defaultEnds, at }
+let lastSent = null; // the last "add" not yet answered for sure: a second try carries the same id, so it can't add the product twice
+const DRAFT_MS = 3_600_000;
+const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+/** Whether a saved product carries the figures that are in the boxes. */
+function sameFigures(d, f) {
+  const want = workOutPrices(f);
+  return !want.error && (d.oldPrice ?? null) === want.oldPrice && (d.newPrice ?? null) === want.newPrice && (d.percent ?? null) === want.percent && istToday(new Date(d.endsAt)) === f.endsOn && (d.category || "") === (f.category || "");
+}
 const FEE_TONE = { ok: "bg-emerald-50 ring-emerald-200 text-emerald-900", soon: "bg-amber-50 ring-amber-300 text-amber-900", today: "bg-amber-50 ring-amber-300 text-amber-900", late: "bg-red-50 ring-red-300 text-red-900" };
 
 const ZERO = { likes: 0, shares: 0, clicks: 0 };
@@ -193,16 +204,33 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const startCategory = lari?.cat && DEAL_CATEGORY_IDS.includes(defaultCategory) ? defaultCategory : "";
   const blank = { name: "", oldPrice: "", newPrice: "", percent: "", endsOn: defaultEnds, category: startCategory };
   const catName = (c) => c[lang] || c.en;
-  const [f, setF] = useState(blank);
-  const [photo, setPhoto] = useState(null); // { url, preview }
+  const who = slug || "owner";
+  // Where the form starts: empty, or what was typed a moment ago on the screen this one replaced.
+  const [start] = useState(() => {
+    const kept = draft && draft.who === who && Date.now() - draft.at < DRAFT_MS ? draft : null;
+    if (!kept) return { f: blank, photo: null, added: false };
+    const f = { ...kept.f };
+    if (f.endsOn === kept.defaultEnds || f.endsOn < minEnds || f.endsOn > maxEnds) f.endsOn = defaultEnds;
+    // The product whose answer was lost is in the list after all: it was added, so the form is empty again.
+    const sent = lastSent?.who === who ? lastSent : null;
+    const added = Boolean(sent && initialDeals.some((d) => sameName(d.name, f.name) && (d.imageUrl || null) === (kept.photo?.url || null) && sameFigures(d, f) && sameName(sent.name, f.name)));
+    return added ? { f: blank, photo: null, added } : { f, photo: kept.photo, added };
+  });
+  const [f, setF] = useState(start.f);
+  const [photo, setPhoto] = useState(start.photo); // { url, preview }
+  useEffect(() => {
+    if (start.added) lastSent = null;
+  }, [start]);
+  useEffect(() => {
+    draft = { who, f, photo, defaultEnds, at: Date.now() };
+  }, [who, f, photo, defaultEnds]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState(null);
+  const [msg, setMsg] = useState(start.added ? { type: "ok", text: w.dlAdded } : null);
   const [removing, setRemoving] = useState(null);
   const [removeErr, setRemoveErr] = useState(null); // { id, text }: said on the product itself, where the owner is looking
   const [photoMsg, setPhotoMsg] = useState(null); // said beside the photo button: the form's own message is far below it
-  const lastSend = useRef(null); // { body, id }: a second tap after a lost reply sends the same id, so it can't add the product twice
-
+  const freshSoon = useRef(null); // ask for fresh data: the screen may not show what is really saved
   const savedHere = useRef(false); // this very screen did the saving, so it already shows it
   const router = useRouter();
   useEffect(() => {
@@ -220,12 +248,18 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     };
     // A screen left open overnight has yesterday's days on it ("keep for tomorrow" would only keep until tonight).
     let askedFor = minEnds; // once per new day, also on a phone whose date is wrong
+    let stale = false; // a lost answer, or a change made on another phone
     const check = () => {
+      if (stale) return refresh(() => (stale = false));
       if (savedSinceLoad && !savedHere.current) return refresh(() => (savedSinceLoad = false));
       const today = istToday();
       if (document.visibilityState === "visible" && today !== minEnds && today !== askedFor) refresh(() => (askedFor = today));
     };
     check();
+    freshSoon.current = () => {
+      stale = true;
+      check();
+    };
     document.addEventListener("visibilitychange", check);
     window.addEventListener("online", check);
     return () => {
@@ -246,6 +280,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const slotsOn = Boolean(slots?.on);
   const slotsFull = slotsOn && bank.length >= slots.limit;
   const used = deals.length;
+  const shownCount = deals.filter((d) => !d.hidden).length; // after the admin lowers the limit, only the newest ones reach customers
   const full = used >= limit;
   // The same sums the server does when saving, shown while the owner types, so nobody has to work out a percentage.
   const typedPrice = ["oldPrice", "newPrice", "percent"].some((k) => String(f[k]).trim() !== "");
@@ -452,11 +487,17 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     setSaving(true);
     setMsg(null);
     try {
-      const body = JSON.stringify({ ...f, imageUrl: photo?.url || null });
-      if (lastSend.current?.body !== body) lastSend.current = { body, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` };
-      const res = await api("/api/dashboard/deals", { method: "POST", headers: jsonH, body: JSON.stringify({ ...f, imageUrl: photo?.url || null, requestId: lastSend.current.id }) });
+      // The same name and photo sent again after no clear answer: the same id, even if a price was corrected in between.
+      const imageUrl = photo?.url || null;
+      const key = JSON.stringify([f.name.trim().toLowerCase(), imageUrl]);
+      if (lastSent?.who !== who || lastSent.key !== key) lastSent = { who, key, name: f.name, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, unsure: false };
+      const again = lastSent.unsure;
+      lastSent.unsure = true;
+      const res = await api("/api/dashboard/deals", { method: "POST", headers: jsonH, body: JSON.stringify({ ...f, imageUrl, requestId: lastSent.id }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status < 500 && lastSent) lastSent.unsure = false; // the server said no: nothing was added
+        if (res.status === 409) freshSoon.current?.(); // full: perhaps filled from another phone, so show what is really there
         if (json.code === "need_front") {
           setFront(null); // this page was opened before the rule: show the shop photo box
           throw new Error(w.dlFrontNeed);
@@ -469,14 +510,17 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       }
       if (json.slots?.photos) setBank(json.slots.photos);
       setShowBank(false);
-      lastSend.current = null;
+      lastSent = null;
       setDeals((d) => [json.deal, ...d.filter((x) => x.id !== json.deal.id)]);
+      // The first try had arrived after all, so the server answered with that product: put the corrected figures on it.
+      const fix = again && !sameFigures(json.deal, f) ? await updateDeal(json.deal, { oldPrice: f.oldPrice, newPrice: f.newPrice, percent: f.percent, endsOn: f.endsOn, category: f.category }) : null;
       setF(blank);
       setPhoto(null);
-      setMsg({ type: "ok", text: w.dlAdded });
+      setMsg(fix ? { type: "error", text: fix } : { type: "ok", text: w.dlAdded });
       window.dispatchEvent(new Event("dl-product-saved")); // the password-link page may now ask to put the app on the phone
     } catch (err) {
       setMsg({ type: "error", text: failText(err) });
+      if (isNetworkError(err)) freshSoon.current?.(); // it may have arrived although the answer was lost
     } finally {
       setSaving(false);
     }
@@ -497,6 +541,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       }
       setDeals((all) => all.filter((x) => x.id !== d.id));
       setEnded((all) => all.filter((x) => x.id !== d.id));
+      if (ended.some((x) => x.id === d.id)) freshSoon.current?.(); // only the newest ended ones are listed: the next one comes up
     } catch (err) {
       setRemoveErr({ id: d.id, text: failText(err) });
     } finally {
@@ -510,13 +555,17 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     try {
       const res = await api(`/api/dashboard/deals/${d.id}`, { method: "PUT", headers: jsonH, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) return httpMsg(res, json, w.dlUpFail);
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 409) freshSoon.current?.(); // removed or changed on another phone
+        return httpMsg(res, json, w.dlUpFail);
+      }
       const next = { ...json.deal, stats: d.stats };
       setEnded((all) => all.filter((x) => x.id !== d.id));
       setDeals((all) => (all.some((x) => x.id === d.id) ? all.map((x) => (x.id === d.id ? next : x)) : [next, ...all]));
       setUpMsg({ type: "ok", text: fill(w.dlUpdated, { name: d.name }) });
       return null;
     } catch (err) {
+      if (isNetworkError(err)) freshSoon.current?.(); // the change may have been saved although the answer was lost
       return failText(err);
     }
   }
@@ -531,7 +580,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     setUpMsg(null);
     let done = 0;
     for (const d of keepable) {
-      const out = await updateDeal(d, { oldPrice: d.oldPrice ?? "", newPrice: d.newPrice ?? "", percent: d.oldPrice == null ? d.percent ?? "" : "", endsOn: tomorrowKey });
+      const out = await updateDeal(d, { keep: true, endsOn: tomorrowKey });
       if (out) break; // stop at the first problem (no internet, a limit): the rest can be done one by one
       done++;
     }
@@ -645,6 +694,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
                 </button>
               )}
             </div>
+            {locDraft.lat === "" && <p className="text-xs text-muted">{w.dlSaveLocFirst}</p>}
           </form>
         )}
         <Msg m={locMsg} />
@@ -724,6 +774,9 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             {fill(w.dlUsed, { a: used, b: limit })}
           </span>
         </div>
+        {shownCount > limit && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900" data-testid="over-limit">{fill(w.dlOverLimit, { b: limit, n: shownCount - limit })}</p>
+        )}
         {slotsOn && (
           <p className={`text-sm font-medium ${slotsFull ? "text-amber-800" : "text-stone-700"}`} data-testid="photo-slots">
             📷 {fill(w.dlSlots, { a: bank.length, b: slots.limit })}
@@ -924,12 +977,12 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
             <p className="text-sm font-medium" data-testid="fee-due">
               {fill(w.dlFeeDue, { d: DUE_FMT[lang].format(new Date(`${fee.due}T00:00:00Z`)) })}
               {fee.state === "today" && <> · <b>{w.dlFeeToday}</b></>}
-              {fee.state === "soon" && <> · <b>{fill(w.dlFeeSoon, { n: fee.days })}</b></>}
+              {fee.state === "soon" && <> · <b>{fill(fee.days === 1 ? w.dlFeeSoon1 : w.dlFeeSoon, { n: fee.days })}</b></>}
             </p>
           )}
           {fee.state === "late" && (
             <p role="alert" className="text-sm font-bold" data-testid="fee-late">
-              {fill(w.dlFeeLate, { n: -fee.days })}
+              {fill(fee.days === -1 ? w.dlFeeLate1 : w.dlFeeLate, { n: -fee.days })}
             </p>
           )}
         </section>

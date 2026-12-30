@@ -7,6 +7,7 @@ import AdPicture from "@/components/AdPicture";
 import ShopPicker from "@/components/ShopPicker";
 import { AD_MAX_SHOWN, adStatus, ctr } from "@/lib/adsCore";
 import { fmtRs } from "@/lib/dealsBillingCore";
+import { istToday } from "@/lib/dealsCore";
 import { withPhotoImage } from "@/lib/readPhoto";
 
 const SLOTS = [
@@ -41,6 +42,8 @@ const toBody = (f, paused) => ({
   target: { kind: f.kind, value: f.value, text: f.text }, startsOn: f.startsOn, endsOn: f.endsOn,
   area: f.areaOn ? { lat: f.lat, lng: f.lng, km: f.km } : null, price: f.price, paid: f.paid, paused,
 });
+/** An edit leaves out what this form didn't change, so it can't switch a campaign back on (or unpaid) behind another admin's back. */
+const editBody = (f, from) => ({ ...toBody(f), paused: undefined, ...(f.paid === from.paid ? { paid: undefined } : {}) });
 
 /** A banner picture made small enough for a phone (at most 1600 px wide), as WebP (or JPEG where the phone can't make WebP). */
 async function shrink(file, max = 1600) {
@@ -142,10 +145,11 @@ function Editor({ start, uploads, places, onSaved, onCancel }) {
     setErr("");
     setBusy(true);
     try {
-      const res = await fetch(f.id ? `/api/admin/ads/${f.id}` : "/api/admin/ads", { method: f.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(toBody(f, start.paused)) });
+      const res = await fetch(f.id ? `/api/admin/ads/${f.id}` : "/api/admin/ads", { method: f.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f.id ? editBody(f, start.form) : toBody(f, false)) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      onSaved(f.id ? "Campaign saved." : "Campaign created. It shows in the app within a few minutes once its first day arrives.");
+      const over = f.endsOn < istToday();
+      onSaved(f.id ? "Campaign saved." : over ? "Campaign created, but its last day has passed, so it is not shown. Change the dates to run it." : "Campaign created. It shows in the app within a few minutes once its first day arrives.");
     } catch (e2) {
       setErr(e2.message);
       setBusy(false);
@@ -396,6 +400,7 @@ export default function AdminAds({ initial, initialOn, today, uploads, places })
                     </div>
                     <p className="text-sm text-muted">{a.advertiser} · {dayName(a.startsOn)} to {dayName(a.endsOn)}</p>
                     <p className="text-sm text-muted">Goes to: {tgt?.label.toLowerCase()} <span className="break-all text-stone-800">{a.target.value}</span>{a.area ? ` · only within ${a.area.km} km of ${a.area.lat}, ${a.area.lng}` : ""}{a.imageHi || a.imageGu ? ` · own picture in ${[a.imageHi && "Hindi", a.imageGu && "Gujarati"].filter(Boolean).join(" and ")}` : ""}</p>
+                    {a.closedShop && <p className="text-sm font-medium text-amber-800">Not shown to customers: this shop has no page now (paused, ended, removed or without Nearby Deals).</p>}
                     <p className="text-sm" data-testid="ad-figures"><b>{a.views.toLocaleString("en-IN")}</b> views · <b>{a.clicks.toLocaleString("en-IN")}</b> taps · <b>{ctr(a.views, a.clicks)}%</b> tap rate</p>
                   </div>
                 </div>

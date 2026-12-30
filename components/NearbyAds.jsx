@@ -40,6 +40,9 @@ export default function NearbyAds({ ads, generatedAt = 0, loc = null }) {
   useEffect(() => {
     setToday(istToday());
     setTurn(Date.now());
+    const back = () => document.visibilityState === "visible" && setToday(istToday()); // left open past midnight
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, []);
   const list = useMemo(() => adsFor(ads, { today, loc, now: turn }).filter((a) => !broken.has(a.id)), [ads, today, loc, broken, turn]);
   const many = list.length > 1;

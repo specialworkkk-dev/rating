@@ -102,7 +102,7 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
     try {
       setLoadErr(null);
       const res = await fetch("/api/dashboard/boost", { headers: hx, cache: "no-store" });
-      if (res.status === 401 && slug) return location.reload(); // signed out meanwhile: the password box
+      if (signedOut(res)) return;
       if (!res.ok) throw new Error();
       setView(await res.json());
     } catch {
@@ -173,6 +173,14 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
     setDays((d) => (ls.includes(d) ? d : ls[0] || 0)); // the shortest length is ready chosen (they can change it on the next step)
   }
 
+  /** Signed out meanwhile (a changed password, an old sign-in): go back to the sign-in. */
+  function signedOut(res) {
+    if (res.status !== 401) return false;
+    if (slug) location.reload();
+    else location.href = "/app/login";
+    return true;
+  }
+
   async function pick(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -185,6 +193,7 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
       const fd = new FormData();
       fd.append("file", blob, "banner.jpg");
       const res = await fetch("/api/dashboard/boost/image", { method: "POST", headers: hx, body: fd });
+      if (signedOut(res)) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(w.bstE_upload);
       setPic({ url: json.url, preview: URL.createObjectURL(blob) });
@@ -204,6 +213,7 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
         headers: { "Content-Type": "application/json", ...hx },
         body: JSON.stringify({ type, areaId, days, startsOn, useFree, note: note.trim() || undefined, image: type === "banner" ? pic?.url : undefined }),
       });
+      if (signedOut(res)) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(why(json));
       setView(json);
@@ -230,6 +240,7 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
     setMsg(null);
     try {
       const res = await fetch(`/api/dashboard/boost/${id}`, { method: "DELETE", headers: hx });
+      if (signedOut(res)) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(why(json));
       setView(json);
@@ -490,13 +501,16 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
         {!view.boosts.length && <p className={`${card} text-sm text-stone-600`}>{w.bstNoneYet}</p>}
         {mine.map((b) => {
           const needsPay = b.state === "approved" && b.price > 0;
+          // Nobody checked it in time (it was never approved, so nobody could pay): say that, not "not paid".
+          const said = b.freeBack || (b.state === "lapsed" && b.status === "requested") ? "lapsedAsk" : b.state;
           return (
             <article key={b.id} className={`${card} space-y-3 ${needsPay ? "ring-2 ring-sky-400" : ""}`} data-testid="boost-item" data-state={b.state}>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="min-w-0 flex-1 text-base font-bold">{b.type === "featured" ? "⭐ " : "🖼 "}{b.type === "featured" ? w.bstFeatured : w.bstBanner}</p>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${TONE[b.state] || TONE.ended}`}>{fill(w[`bstS_${b.state}`] || b.state, { d: day(b.startsOn) })}</span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${TONE[b.state] || TONE.ended}`}>{fill(w[`bstS_${said}`] || b.state, { d: day(b.startsOn) })}</span>
               </div>
-              <p className="text-sm font-medium text-stone-800">{fill(w[`bstH_${b.state}`] || "", { a: inr(b.price), d: day(b.startsOn) })}</p>
+              <p className="text-sm font-medium text-stone-800">{fill(w[`bstH_${said}`] || "", { a: inr(b.price), d: day(b.startsOn) })}</p>
+              {b.freeBack && <p className="text-sm font-medium text-emerald-800">{w.bstFreeBack}</p>}
               <Track b={b} w={w} />
               <p className="text-sm text-stone-700">{b.areaLabel} · {daysText(b.days)} · {fill(w.bstDates, { a: day(b.startsOn), b: day(b.endsOn) })}</p>
               <p className="text-sm font-semibold">{b.price === 0 ? w.bstFreeBoost : inr(b.price)} <span className="text-xs font-normal text-stone-500">· {fill(w.bstReq, { id: b.id.slice(-6).toUpperCase() })}</span></p>

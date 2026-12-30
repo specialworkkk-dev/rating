@@ -86,6 +86,15 @@ export function queueEvent(e, { quiet = false } = {}) {
   } catch {}
 }
 
+/** Take a waiting count back (a newer one has made it out of date). */
+export function unqueueEvent(e) {
+  try {
+    const q = read();
+    const kept = q.filter((x) => !same(x, e));
+    if (kept.length !== q.length) write(kept);
+  } catch {}
+}
+
 /** At the start of a visit: send any counts left over from last time (the page was closed before they went), and listen for the page being hidden. */
 export function initBeacon() {
   hook();

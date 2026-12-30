@@ -2,10 +2,10 @@ import { clearNearbyLists, ownerDeal } from "@/lib/deals";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { recordsOf, stopCharging } from "@/lib/dealsBilling";
-import { rulesFor } from "@/lib/dealsBillingCore";
+import { dayDiff, rulesFor } from "@/lib/dealsBillingCore";
 import { istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
-import { cleanUpdate, listingPlan } from "@/lib/dealsUpdateCore";
+import { cleanKeep, cleanUpdate, listingPlan } from "@/lib/dealsUpdateCore";
 import { bad, readJson } from "@/lib/http";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { isShopActive } from "@/lib/shop";
@@ -21,7 +21,7 @@ const full = (n) => `You can show ${n} product${n === 1 ? "" : "s"} at a time. R
 
 /**
  * The owner updates one of their products: new prices and/or a new last day. Also puts an ended product back.
- * Body: { oldPrice?, newPrice?, percent?, endsOn }. The name, photo and category stay, so its likes, shares and clicks stay too.
+ * Body: { oldPrice?, newPrice?, percent?, endsOn }, or { keep: true, endsOn } to move only the last day. The name, photo and category stay, so its likes, shares and clicks stay too.
  */
 export async function PUT(req, { params }) {
   const { user, error } = await requireShopOwner();
@@ -39,12 +39,16 @@ export async function PUT(req, { params }) {
   const body = await readJson(req);
   const rules = rulesFor(shop, await getDealsSettings());
   const now = new Date();
-  const c = cleanUpdate(body, now, rules.maxDays);
-  if (c.error) return bad(c.error);
-
   const before = await Deal.findOne({ _id: id, shopId: shop._id }).lean(); // only their own
   if (!before) return bad("Product not found", 404);
   const live = before.endsAt >= now;
+  const keep = body.keep === true;
+  // A live product that already runs longer than today's limit (the limit was lowered) keeps that last day when only its price changes.
+  const maxDays = live ? Math.max(rules.maxDays, dayDiff(istToday(now), istToday(before.endsAt)) + 1) : rules.maxDays;
+  const c = keep ? cleanKeep(body, now, rules.maxDays) : cleanUpdate(body, now, maxDays);
+  if (c.error) return bad(c.error);
+  // "Keep" never shortens a run that was already made longer (on another phone): answer with the product as it is.
+  if (keep && live && before.endsAt >= c.data.endsAt) return Response.json({ deal: ownerDeal(before) });
   if (!live && (await Deal.countDocuments({ shopId: shop._id, endsAt: { $gte: now } })) >= shop.dealsLimit) return bad(full(shop.dealsLimit), 409);
 
   const purgeAt = new Date(c.data.endsAt.getTime() + 30 * 86400e3);

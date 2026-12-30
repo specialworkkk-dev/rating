@@ -9,6 +9,7 @@ import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { requireApiPerm } from "@/lib/session";
 import AdCampaign from "@/models/AdCampaign";
 import AdStat from "@/models/AdStat";
+import Shop from "@/models/Shop";
 
 export const dynamic = "force-dynamic";
 
@@ -60,8 +61,12 @@ export async function PUT(req, { params }) {
   if (before.boostId) return bad("This banner was bought through Boost, so its dates, picture and place are kept by the booking. Change or cancel it in Deals → Boost. (You can still pause it here.)", 409);
   const r = cleanAd(body, { isImage: isAdImage });
   if (r.error) return bad(r.error);
+  // (a campaign whose shop has since been removed can still be edited, as long as the address isn't changed to another unknown one)
+  if (r.data.target.kind === "shop" && r.data.target.value !== before.target?.value && !(await Shop.exists({ slug: r.data.target.value }))) return bad("No shop has that address name. Copy the last part of the shop’s link.");
   const set = { ...r.data };
   const unset = {};
+  // Not sent = not changed by this edit.
+  for (const k of ["paused", "paid"]) if (body[k] === undefined) delete set[k];
   // The target is written field by field (a whole-object write next to a field-level change would clash in MongoDB).
   const { kind, value, text } = set.target;
   delete set.target;

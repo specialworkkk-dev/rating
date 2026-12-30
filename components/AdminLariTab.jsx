@@ -51,6 +51,7 @@ export default function AdminLariTab({ initial, shared, categories = DEAL_CATEGO
           <label className="space-y-1">
             <span className="block text-xs text-muted">Product limit (0 = not in the app)</span>
             <FieldCell key={r.limit} row={r} field="dealsLimit" label="Product limit" value={r.limit} min="0" max="50" step="1" onSaved={(n) => set({ limit: n })} />
+            {r.fee == null && Number(r.price ?? shared.price) > 0 && <span className="block max-w-52 text-xs text-muted">Lowering it hides products from customers, but those already listed are still charged until their last day.</span>}
           </label>
           <label className="space-y-1">
             <span className="block text-xs text-muted">Days a product stays</span>

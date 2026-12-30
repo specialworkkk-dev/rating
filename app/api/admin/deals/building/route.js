@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { followShopMove } from "@/lib/boost";
 import { planBuildingPin, readPoint } from "@/lib/buildingPin";
 import { clearNearbyCache } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
@@ -51,6 +52,7 @@ export async function PUT(req) {
   if (plan.updates.length) {
     await Shop.bulkWrite(plan.updates.map((u) => ({ updateOne: { filter: { _id: u.id }, update: { $set: { dealsLocation: u.location } } } })));
     clearNearbyCache();
+    for (const u of plan.updates) await followShopMove(u.id, u.location).catch((err) => console.error("[boost] move sync failed:", err?.message));
   }
   const before = shops.filter((s) => plan.updates.some((u) => u.id === s.id)).map((s) => ({ id: s.id, loc: s.loc })); // loc null: it had no pin, so undo removes the one we gave it
   const after = plan.updates.map((u) => ({ id: u.id, loc: { lat: u.location.lat, lng: u.location.lng, area: u.location.area || "", address: u.location.address || "" } }));

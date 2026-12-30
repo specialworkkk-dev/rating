@@ -1,3 +1,4 @@
+import { followShopMove } from "@/lib/boost";
 import { clearNearbyLists } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
 import { cleanLocation } from "@/lib/dealsCore";
@@ -18,5 +19,6 @@ export async function PUT(req) {
   const res = await Shop.updateOne({ _id: user.shopId }, { $set: { dealsLocation: c.data } });
   if (!res.matchedCount) return bad("Shop not found", 404);
   clearNearbyLists();
+  await followShopMove(user.shopId, c.data).catch((err) => console.error("[boost] move sync failed:", err?.message)); // an area boost moves with the shop
   return Response.json({ ok: true, location: c.data });
 }

@@ -153,7 +153,7 @@ export default async function AdminShopPage({ params, searchParams }) {
             termsAgreed={shop.termsAgreed}
             termsAcceptedAt={shop.termsAcceptedAt}
           />
-          <ShopForm shop={shop} />
+          <ShopForm shop={shop} lariOn={lariOn} />
         </>
       )}
 

@@ -1,4 +1,5 @@
 import RawKeepSelect from "@/components/RawKeepSelect";
+import { can } from "@/lib/permissions";
 import EconomyControl from "@/components/EconomyControl";
 import UsageAlertSetup from "@/components/UsageAlertSetup";
 import ServicePlanEditor from "@/components/ServicePlanEditor";
@@ -19,7 +20,7 @@ const pct = (p) => (p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`);
 const approx = (n) => fmtNum(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n));
 
 export default async function ServicesPage() {
-  await requirePagePerm("services");
+  const me = await requirePagePerm("services");
   const [vercel, mongo, alertStatus, eco] = await Promise.all([getVercelUsage(), getMongoUsage(), usageAlertStatus(), getEconomy()]);
   const totalCost = vercel.cost + mongo.cost;
   const allFree = vercel.free && mongo.free;
@@ -38,7 +39,7 @@ export default async function ServicesPage() {
       </div>
 
       <VercelCard v={vercel} alertStatus={alertStatus} eco={eco} />
-      <MongoCard m={mongo} />
+      <MongoCard m={mongo} me={me} />
     </div>
   );
 }
@@ -243,7 +244,7 @@ function Backups({ last }) {
   );
 }
 
-function MongoCard({ m }) {
+function MongoCard({ m, me }) {
   const limitBytes = m.limit * 1048576;
   const othersBytes = m.others.reduce((a, d) => a + d.bytes, 0);
   const free = Math.max(0, limitBytes - m.used);
@@ -332,10 +333,12 @@ function MongoCard({ m }) {
           ({pct(m.steadyPercent)} of the plan with the other projects). This plan has room for about{" "}
           <b className="text-ink">{approx(m.capacityPerDay)}</b> customers a day.
         </p>
-        <RawKeepSelect
-          months={m.rawKeep.months}
-          changed={m.rawKeep.at ? `${fmtFull(m.rawKeep.at)}${m.rawKeep.by ? ` by ${m.rawKeep.by}` : ""}` : null}
-        />
+        {can(me, "settings") && (
+          <RawKeepSelect
+            months={m.rawKeep.months}
+            changed={m.rawKeep.at ? `${fmtFull(m.rawKeep.at)}${m.rawKeep.by ? ` by ${m.rawKeep.by}` : ""}` : null}
+          />
+        )}
         <p className="mt-2 text-muted">
           Daily cleanup (about 3 AM):{" "}
           {m.lastCleanup ? (
@@ -349,7 +352,7 @@ function MongoCard({ m }) {
         </p>
       </div>
 
-      <Backups last={m.lastBackup} />
+      {me.role === "admin" && <Backups last={m.lastBackup} />} {/* only the super admin may download them */}
 
       <Footer id="mongodb" setting={m}>
         Exact sizes, read from the database just now. Atlas’s own page can show slightly different numbers.

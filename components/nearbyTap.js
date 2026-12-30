@@ -1,6 +1,6 @@
 // Counting what customers do (one count per person per day per kind) - shared by the shop page, the shop cards and the product sheet.
 // The counts are queued and sent together in one request (see nearbyBeacon.js); likes and un-likes are sent at once.
-import { queueEvent } from "@/components/nearbyBeacon";
+import { queueEvent, unqueueEvent } from "@/components/nearbyBeacon";
 import { who } from "@/components/nearbyId";
 import { note, teach } from "@/components/nearbyTaste";
 
@@ -50,7 +50,8 @@ export function react(dealId, kind) {
     queueEvent(["r", dealId, kind]);
     return;
   }
-  fetch("/api/nearby/react", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dealId, kind, d: who() }), keepalive: true }).catch(() => {});
+  unqueueEvent(["r", dealId, kind === "like" ? "unlike" : "like"]); // an older one still waiting is out of date now
+  fetch("/api/nearby/react", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dealId, kind, d: who() }), keepalive: true }).catch(() => queueEvent(["r", dealId, kind])); // no internet: it travels with the next batch
 }
 
 export const mapsUrl = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;

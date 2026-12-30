@@ -103,6 +103,7 @@ const ShopSchema = new mongoose.Schema(
     walletChallenge: { nonce: String, address: String, issuedAt: Date },
     // When the shop was last paused, for the "delete within 90 days" reminder.
     pausedAt: Date,
+    pausedFrom: String, // "trial" or "active": what it was when it was paused
     // The owner's answer to the "delete feedback older than 2 months?" pop-up:
     // asked again 2 months after answering; "later" snoozes it for a week.
     feedbackReminder: { answeredAt: Date, snoozeUntil: Date },

@@ -7,7 +7,7 @@
 // copy (or a friendly offline page) is shown. The admin area (/app/admin) is the exception: always fresh, saved copy only offline.
 // So are the owner pages where something is typed or edited (menu, products, messages): a form started from an old copy could
 // save the old values back over the newer ones. And after anything is saved, every saved copy is thrown away.
-const CACHE = "rb-shell-v4";
+const CACHE = "rb-shell-v5";
 const PAGES = "rb-pages-v1";
 const OFFLINE_URL = "/offline.html";
 // Always loaded fresh (the saved copy only without internet): the admin area, and the owner's editing pages.

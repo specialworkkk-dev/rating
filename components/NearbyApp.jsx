@@ -11,7 +11,7 @@ import NearbyAlerts from "@/components/NearbyAlerts";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
 import { fresh, isEco, setEco } from "@/components/nearbyEco";
-import { scrollBehavior, who } from "@/components/nearbyTap";
+import { scrollBehavior, visit, who } from "@/components/nearbyTap";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { useRecent } from "@/components/nearbyRecent";
 import { copyOf, keepCopy } from "@/components/nearbySavedCopies";
@@ -29,6 +29,7 @@ import { categoryCounts, filterShops, flattenDeals, listedShops, MIN_NEAR, pickS
 
 const KEY = "nb_loc";
 const PLACE_DAYS = 30; // how long the place stays on the phone after the app was last opened
+const PLACE_STALE_MS = 10 * 60_000; // coming back to the app, a place read longer ago than this is read again (they may be somewhere else)
 const WITHIN_KEY = "nb_within";
 const FAR_KEY = "nb_far";
 const WALK_KEY = "nb_walk"; // "0" = the customer turned the 5-minute walk filter off (it is on until they do)
@@ -140,6 +141,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const listRef = useRef(null);
   const loadedAt = useRef(generatedAt);
   const late = useRef(!seed); // no list came with the page: the numbers appear after it opens, so they count up from zero
+  const locAsk = useRef(0); // the latest "where am I": an answer that arrives after "Stop" is ignored
+  const day = useRef(""); // the day the screen belongs to
+  const broken = useRef(false); // something on screen could not be fetched
   const reqId = useRef(0); // only the newest request may fill the screen, so a slow older one can't overwrite it
   const listAt = useRef(was?.listAt ?? generatedAt); // when the city-wide list on screen arrived (loadedAt is when one was last asked for)
   const whole = useRef(was?.whole ?? (Boolean(seed) && !partial)); // the list is the server's own and whole (not the copy kept on the phone, which may be cut short)
@@ -211,6 +215,10 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   useEffect(() => {
     setEco(initialEco); // the page says whether economy mode is on; the phone keeps it for next time
     setLearning(initialFeed);
+    day.current = istToday();
+    // A slow phone: words typed before the app was ready are in the box already, and must not be wiped.
+    const typed = searchRef.current?.value;
+    if (typed && !was) setQ((cur) => cur || typed);
     // Open filled with what the customer saw last time; the fresh list replaces it a moment later.
     try {
       const old = readSnapshot(localStorage.getItem(SNAPSHOT_KEY));
@@ -244,12 +252,27 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     if (!was && new URLSearchParams(location.search).get("tab") === "saved") setTab("saved");
     const back = () => {
       if (document.visibilityState !== "visible") return;
+      // Left open past midnight: it is a new day's visit, with its own count, banners and order of products.
+      if (day.current !== istToday()) {
+        day.current = istToday();
+        visit();
+        setTurnAt(Date.now());
+        restartFeed();
+        if (!document.querySelector('[role="dialog"]')) window.scrollTo(0, 0);
+      }
+      // Nothing left on screen once ended offers go (also a phone whose date is wrong): ask for the list at once.
+      const had = kept?.area?.shops ?? kept?.shops;
+      const allEnded = Boolean(had?.length) && !liveOnly(had).length;
       dropEnded();
-      if (Date.now() - loadedAt.current <= fresh("back")) return;
+      freshPlace();
+      if (!allEnded && Date.now() - loadedAt.current <= fresh("back")) return;
       const cameBack = (loadedAt.current = Date.now());
       reloadAll().then(() => Date.now() - cameBack < 3000 && openNewer()); // later than that they are already looking: next time
     };
     document.addEventListener("visibilitychange", back);
+    // The internet is back: fetch again what could not be fetched.
+    const online = () => broken.current && reloadAll();
+    window.addEventListener("online", online);
     // Pull down to refresh (installed app): fetch the list again, and the customer's square if one is known.
     const refresh = (e) => {
       e.detail.handled = true;
@@ -261,6 +284,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     return () => {
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("nb-refresh", refresh);
+      window.removeEventListener("online", online);
       wentBackAt = 0; // leaving: only a step back made after this brings the same list again
     };
   }, []);
@@ -328,6 +352,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     };
   }, [searchKey, searchTry]);
   const searching = Boolean(searchKey) && found?.key !== searchKey && searchFail !== searchKey;
+  broken.current = failed || Boolean(searchKey && searchFail === searchKey) || Boolean(ck && areaFail === ck);
 
   const limited = within && Boolean(loc); // the 10 km limit only means something once the phone's position is known
   const filtering = Boolean(q.trim() || category || under != null);
@@ -440,11 +465,38 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     }, forgetOld);
   }
 
+  /** Back in the app after a while: if location is already allowed, look again quietly (they may be in another part of town). */
+  function freshPlace() {
+    let s = null;
+    try {
+      s = JSON.parse(localStorage.getItem(KEY) || "null");
+    } catch {}
+    if (!s || !(Date.now() - s.at > PLACE_STALE_MS) || !navigator.permissions?.query || !navigator.geolocation) return;
+    const asked = locAsk.current;
+    navigator.permissions.query({ name: "geolocation" }).then((p) => {
+      if (p.state !== "granted") return; // asking would show the phone's question: only their own tap does that
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (asked !== locAsk.current || !localStorage.getItem(KEY)) return; // they tapped "Stop" or "Update" meanwhile
+          const where = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: Date.now() };
+          savePlace(where);
+          if (Math.abs(where.lat - s.lat) <= 0.002 && Math.abs(where.lng - s.lng) <= 0.002) return; // not moved (about 200 m)
+          setLoc(where);
+          if (distanceKm(s, where) > 2) restartFeed();
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 12000, maximumAge: 60_000 }
+      );
+    }, () => {});
+  }
+
   function locate() {
     if (!navigator.geolocation) return setStatus("error");
     setStatus("locating");
+    const mine = ++locAsk.current;
     navigator.geolocation.getCurrentPosition(
       (p) => {
+        if (mine !== locAsk.current) return; // stopped meanwhile
         const where = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
         savePlace(where);
         setLoc(where);
@@ -452,7 +504,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         restartFeed();
         setStatus("idle");
       },
-      (err) => setStatus(err.code === 1 ? "denied" : "error"),
+      (err) => mine === locAsk.current && setStatus(err.code === 1 ? "denied" : "error"),
       { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60_000 }
     );
   }
@@ -488,6 +540,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   }
 
   function forget() {
+    locAsk.current++;
+    setStatus("idle");
     try {
       localStorage.removeItem(KEY);
     } catch {}

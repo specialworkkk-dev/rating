@@ -1,7 +1,8 @@
 import mongoose from "mongoose";
+import { followShopMove } from "@/lib/boost";
 import { clearNearbyCache } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
-import { cleanLocation, parseMapsPoint } from "@/lib/dealsCore";
+import { cleanLocation, NOT_INDIA, NOT_INDIA_ADMIN, parseMapsPoint } from "@/lib/dealsCore";
 import { bad, readJson } from "@/lib/http";
 import { requireApiPerm } from "@/lib/session";
 import DealsAccess from "@/models/DealsAccess";
@@ -24,12 +25,13 @@ export async function PUT(req, { params }) {
     input = { ...body, ...p };
   }
   const c = cleanLocation(input);
-  if (c.error) return bad(c.error);
+  if (c.error) return bad(c.error === NOT_INDIA ? NOT_INDIA_ADMIN : c.error);
   await connectDB();
   // Only for a shop that uses the products-only password link (a lari wala); regular shops set their own.
   if (!(await DealsAccess.exists({ _id: id, on: true }))) return bad("This is only for shops that use the products-only link. Switch the link on first.");
   const res = await Shop.updateOne({ _id: id }, { $set: { dealsLocation: c.data } });
   if (!res.matchedCount) return bad("Shop not found", 404);
   clearNearbyCache();
+  await followShopMove(id, c.data).catch((err) => console.error("[boost] move sync failed:", err?.message)); // an area boost moves with the shop
   return Response.json({ ok: true, location: c.data });
 }

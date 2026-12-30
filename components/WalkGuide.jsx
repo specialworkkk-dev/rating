@@ -141,7 +141,7 @@ export default function WalkGuide({ deal, shop, best = null, onClose, onSkip }) 
   }, [onClose]);
   return (
     <div className="nb-fade fixed inset-0 z-[55] flex items-end justify-center bg-stone-900/70 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t.walkTitle} className="nb-sheet max-h-[94dvh] w-full max-w-xl space-y-3 overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 px-4 pt-3 shadow-2xl outline-none" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }} data-testid="walk-guide">
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t.walkTitle} className="nb-sheet max-h-[94dvh] w-full max-w-xl space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 px-4 pt-3 shadow-2xl outline-none" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }} data-testid="walk-guide">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-extrabold">{t.walkTitle}</h2>
           <button type="button" onClick={onClose} aria-label={t.walkClose} className="nb-hit grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
@@ -158,7 +158,7 @@ export default function WalkGuide({ deal, shop, best = null, onClose, onSkip }) 
           {!deal && best > 0 && <span className="rounded-md bg-rose-600 px-2 py-0.5 text-xs font-extrabold text-white" data-testid="walk-best">🏷️ {fillNb(t.upTo, { n: best })}</span>}
         </div>
         {shop.landmark && (
-          <p className="rounded-2xl bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-950 ring-1 ring-amber-200" data-testid="walk-landmark">
+          <p className="rounded-2xl bg-amber-50 px-3 py-2.5 text-sm font-semibold break-words text-amber-950 ring-1 ring-amber-200" data-testid="walk-landmark">
             <span className="mr-1 text-[11px] font-extrabold tracking-wide text-amber-800 uppercase">{t.walkLandmark}</span> 📍 {shop.landmark}
           </p>
         )}

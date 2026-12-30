@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ShopFront from "@/components/ShopFront";
 import { OffBadge, Photo, Price, SaveButton, ShareButton, TimeChip } from "@/components/NearbyDeal";
-import { mapsUrl, react, tap, telHref } from "@/components/nearbyTap";
+import { mapsUrl, react, tap, telHref, toast } from "@/components/nearbyTap";
 import { categoryById } from "@/lib/dealsCore";
 import { fillNb, fmtDistT, nbLocale } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
@@ -65,6 +65,7 @@ export default function ProductSheet() {
   const dialog = useRef(null);
   const overlay = useRef(null);
   const pushed = useRef(false);
+  const leaving = useRef(false); // a Back to close is on its way (a slow phone): a second tap must not go back again
   const router = useRouter();
   const path = usePathname();
 
@@ -99,12 +100,50 @@ export default function ProductSheet() {
   };
 
   const close = useCallback(() => {
-    if (pushed.current && window.history.state?.nbSheet === pushed.current) window.history.back(); // the popstate handler below closes it
-    else {
+    if (leaving.current) return;
+    if (pushed.current && window.history.state?.nbSheet === pushed.current) {
+      leaving.current = true;
+      setTimeout(() => (leaving.current = false), 1500); // no pop came: let them try again
+      window.history.back(); // the popstate handler below closes it
+    } else {
       pushed.current = false;
       setOpen(null);
     }
   }, []);
+
+  // A double tap on ✕ or beside the sheet: the second tap would open whatever is under it, so it is swallowed.
+  const tapClose = (e) => {
+    const { clientX: x, clientY: y } = e;
+    const eat = (again) => {
+      if (Math.hypot(again.clientX - x, again.clientY - y) > 40) return;
+      again.preventDefault();
+      again.stopPropagation();
+    };
+    window.addEventListener("click", eat, true);
+    setTimeout(() => window.removeEventListener("click", eat, true), 450);
+    close();
+  };
+
+  // Left open (overnight) until its offer ended: close it and say so.
+  useEffect(() => {
+    if (!open) return;
+    let timer;
+    const back = () => {
+      if (document.visibilityState !== "visible" || !(new Date(open.deal.endsAt).getTime() < Date.now())) return;
+      const gone = () => {
+        close();
+        toast(t.feedEnded);
+      };
+      if (!walkOn.current) return gone();
+      setWalk(false); // the walk screen's own step goes first, then the product's
+      timer = setTimeout(gone, 300);
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [open, close, t]);
 
   useEffect(() => {
     const onOpen = (e) => {
@@ -124,6 +163,7 @@ export default function ProductSheet() {
       }
     };
     const onPop = () => {
+      leaving.current = false;
       // Back from something that was on top of the product (the big photo, the walk screen) lands on the product's own step: it stays.
       if (pushed.current && window.history.state?.nbSheet === pushed.current) return;
       pushed.current = false;
@@ -258,11 +298,11 @@ export default function ProductSheet() {
   const preview = canGo && flags.walk && !skipped; // the walk preview comes before Maps (only while the admin has it on)
 
   return (
-    <div ref={overlay} className="nb-fade fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && close()}>
+    <div ref={overlay} className="nb-fade fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && tapClose(e)}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-label={d.name} className="nb-sheet relative max-h-[94dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 shadow-2xl">
         <div data-sheet-bar className="sticky top-0 z-20 flex items-center justify-between px-4 pt-3 pb-1">
           <span className="mx-auto absolute left-1/2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-stone-300" aria-hidden="true" />
-          <button ref={closeBtn} type="button" onClick={close} aria-label={t.close} className="nb-hit grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
+          <button ref={closeBtn} type="button" onClick={tapClose} aria-label={t.close} className="nb-hit grid size-10 place-items-center rounded-full bg-white text-lg font-bold shadow ring-1 ring-black/5 active:scale-90">✕</button>
           <div className="flex gap-2">
             <ShareButton deal={d} shop={s} />
             <SaveButton deal={d} shop={s} />

@@ -38,6 +38,8 @@
       <button id="b" type="button" onclick="location.reload()">Try again</button>
     </main>
     <script>
+      // Leave by itself when the internet is back.
+      addEventListener("online", function () { location.reload(); });
       // The words in the phone's language (the one chosen in the app, else the phone's own): English, Hindi or Gujarati.
       (function () {
         var T = {

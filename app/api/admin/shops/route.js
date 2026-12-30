@@ -4,7 +4,7 @@ import { getTermsVersion } from "@/lib/tokenSettings";
 import { can, shopEditFieldsOnly } from "@/lib/permissions";
 import { requireApiPerm } from "@/lib/session";
 import { clearShopCache } from "@/lib/shopCache";
-import { adminShop, parseShopInput } from "@/lib/shopInput";
+import { adminShop, endOfPlanDay, parseShopInput } from "@/lib/shopInput";
 import Shop from "@/models/Shop";
 import User from "@/models/User";
 
@@ -35,7 +35,7 @@ export async function POST(req) {
 
   data.status ??= "trial";
   if (data.status === "trial" && !data.trialEndsAt) {
-    data.trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+    data.trialEndsAt = endOfPlanDay(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
   }
 
   try {

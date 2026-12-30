@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { keep } from "@/components/nearbyKeep";
 import { teach } from "@/components/nearbyTaste";
 import { addRecent, dropGone, liveRecent, removeRecent } from "@/lib/recentCore";
 
@@ -25,11 +26,7 @@ const readRaw = () => {
 };
 
 const write = (list) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    mem = list;
-  }
+  mem = keep(KEY, list) ? null : list;
   window.dispatchEvent(new Event(EVT));
 };
 

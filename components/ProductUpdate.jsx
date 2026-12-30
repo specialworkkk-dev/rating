@@ -24,6 +24,8 @@ export default function ProductUpdate({ d, w, lang, ended, minEnds, maxEnds, pri
   const currentEnd = istToday(new Date(d.endsAt));
   // A product that ends today carries on tomorrow; an ended one is put back for today (a longer run is one tap away).
   const startEnd = ended ? today : currentEnd <= today && nextDay(today) <= maxEnds ? nextDay(today) : currentEnd;
+  // A run that is already longer than today's limit (the limit was lowered) may stay as it is, so prices can still be changed.
+  const lastAllowed = !ended && currentEnd > maxEnds ? currentEnd : maxEnds;
   const [f, setF] = useState({ oldPrice: str(d.oldPrice), newPrice: str(d.newPrice), percent: d.oldPrice == null ? str(d.percent) : "", endsOn: startEnd, category: d.category || "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
@@ -32,7 +34,7 @@ export default function ProductUpdate({ d, w, lang, ended, minEnds, maxEnds, pri
   const calc = workOutPrices(f);
   const calcOk = calc.error ? null : calc;
   const msg = calc.error ? w[`dlE_${calc.code}`] || calc.error : null;
-  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(f.endsOn) && f.endsOn >= today && f.endsOn <= maxEnds;
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(f.endsOn) && f.endsOn >= today && f.endsOn <= lastAllowed;
   const days = dateOk ? extraDays({ live: !ended, currentEnd, endsOn: f.endsOn, today }) : 0;
   const workedOut = (k) => (calcOk && str(f[k]).trim() === "" && calcOk[k] != null ? String(calcOk[k]) : null);
 
@@ -72,7 +74,7 @@ export default function ProductUpdate({ d, w, lang, ended, minEnds, maxEnds, pri
       {msg && <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">{msg}</p>}
       <label className="block text-xs font-medium">
         {w.dlUntil}
-        <input type="date" className={`${inputClass} mt-1`} value={f.endsOn} min={today} max={maxEnds} onChange={set("endsOn")} required data-testid="up-ends" />
+        <input type="date" className={`${inputClass} mt-1`} value={f.endsOn} min={today} max={lastAllowed} onChange={set("endsOn")} required data-testid="up-ends" />
       </label>
       <div>
         <p className="text-xs font-medium">{w.dlCategory}</p>

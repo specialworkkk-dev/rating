@@ -4,11 +4,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { btnSecondary, card } from "@/components/ui";
-import { fmtRs } from "@/lib/dealsBillingCore";
+import { addMonthToKey, fmtRs } from "@/lib/dealsBillingCore";
+import { istToday } from "@/lib/dealsCore";
 
 const dayName = (k) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${k}T00:00:00Z`));
 
 const keyOf = (r) => `${r.shopId}|${r.due}`;
+
+/** How many monthly dates have passed since (and including) the one it was due on. */
+const monthsMissed = (due, today) => {
+  let n = 0;
+  while (n < 120 && addMonthToKey(due, n) < today) n++;
+  return n;
+};
 
 /**
  * One page of the shops whose fixed monthly payment is late (`count` shops and `rupees` are over all pages).
@@ -70,6 +78,7 @@ export default function OverdueList({ rows: fromServer, count, rupees, canMark }
                   <p className="text-xl font-bold">{fmtRs(Math.round(r.fee * 100))}</p>
                   <p className="text-sm font-semibold text-red-700">
                     due {dayName(r.due)} · {r.daysLate} day{r.daysLate === 1 ? "" : "s"} late
+                    {monthsMissed(r.due, istToday()) > 1 && <span className="block text-xs">{monthsMissed(r.due, istToday())} monthly payments missed</span>}
                   </p>
                   {canMark &&
                     (ask === r.shopId ? (

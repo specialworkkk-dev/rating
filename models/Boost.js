@@ -20,6 +20,7 @@ const BoostSchema = new mongoose.Schema(
     price: { type: Number, required: true },
     discountPct: Number,
     usedFree: { type: Boolean, default: false },
+    freeBack: Boolean, // nobody checked the request in time: the free boost went back to the shop
     status: { type: String, enum: ["requested", "approved", "paid", "rejected", "cancelled"], default: "requested" },
     image: String, // banner only: the owner's uploaded picture
     campaignId: mongoose.Schema.Types.ObjectId, // banner only: the running campaign made when it was paid

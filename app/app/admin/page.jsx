@@ -62,7 +62,7 @@ export default async function AdminHome({ searchParams }) {
         <Summary
           label="Monthly revenue"
           value={formatINR(revenue)}
-          hint={`≈ ${formatINR(revenue / 30)}/day · goal ₹5,000/day`}
+          hint={`≈ ${formatINR(revenue / 30)}/day · goal ₹5,000/day · rating plans only (lari prices are in Deals → Billing)`}
         />
       </div>
 

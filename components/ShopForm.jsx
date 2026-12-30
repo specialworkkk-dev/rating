@@ -6,6 +6,7 @@ import { withPhotoImage } from "@/lib/readPhoto";
 import { googleReviewUrl } from "@/lib/shop";
 import { slugify } from "@/lib/shopInput";
 import { btnPrimary, btnSecondary, card, smallInputClass as input } from "./ui";
+import { useFromServer } from "./useFromServer";
 
 const PLACE_ID_FINDER =
   "https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder";
@@ -48,21 +49,31 @@ function Field({ label, hint, children }) {
   );
 }
 
-export default function ShopForm({ shop, canPlan = true }) {
+/** The boxes of the edit form, as the shop has them. */
+const boxesOf = (shop) => ({
+  name: shop?.name || "",
+  slug: shop?.slug || "",
+  googlePlaceId: shop?.googlePlaceId || "",
+  logoUrl: shop?.logoUrl || "",
+  alertEmail: shop?.alertEmail || "",
+});
+
+export default function ShopForm({ shop, canPlan = true, lariOn = false }) {
   const router = useRouter();
   const editing = Boolean(shop);
-  const [f, setF] = useState({
-    name: shop?.name || "",
-    slug: shop?.slug || "",
-    googlePlaceId: shop?.googlePlaceId || "",
-    logoUrl: shop?.logoUrl || "",
-    alertEmail: shop?.alertEmail || "",
-    ...(shop ? {} : { monthlyPrice: "499", contactName: "", contactPhone: "" }),
-  });
+  const [f, setF] = useState({ ...boxesOf(shop), ...(shop ? {} : { monthlyPrice: "499", contactName: "", contactPhone: "" }) });
   const [slugTouched, setSlugTouched] = useState(editing);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState(null); // { type: "error" | "ok", text }
+  const [start, setStart] = useState(() => boxesOf(shop)); // what the boxes held before the admin touched them
+  useFromServer(boxesOf(shop), () => {
+    if (!editing) return;
+    const now = boxesOf(shop);
+    // A box the admin has typed in keeps their words; the others take the new value.
+    setF((mine) => Object.fromEntries(Object.entries(now).map(([k, v]) => [k, mine[k] === start[k] ? v : mine[k]])));
+    setStart(now);
+  });
 
   const set = (k) => (e) => {
     const v = e.target.value;
@@ -99,18 +110,24 @@ export default function ShopForm({ shop, canPlan = true }) {
 
   async function save(e) {
     e.preventDefault();
-    setBusy(true);
     setMsg(null);
+    // Only what was changed is sent, so saving one box can't undo another admin's change to the rest.
+    const changed = Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== start[k]));
+    if (editing && !Object.keys(changed).length) return setMsg({ type: "ok", text: "Saved" });
+    setBusy(true);
     const res = await fetch(editing ? `/api/admin/shops/${shop.id}` : "/api/admin/shops", {
       method: editing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(editing ? f : canPlan ? { ...f, monthlyPrice: Number(f.monthlyPrice) } : (({ monthlyPrice, ...rest }) => rest)(f)), // eslint-disable-line no-unused-vars
+      body: JSON.stringify(editing ? changed : canPlan ? { ...f, monthlyPrice: Number(f.monthlyPrice) } : (({ monthlyPrice, ...rest }) => rest)(f)), // eslint-disable-line no-unused-vars
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
     if (!res?.ok) return setMsg({ type: "error", text: json?.error || "Couldn’t save" });
     if (editing) {
       setMsg({ type: "ok", text: "Saved" });
+      const saved = boxesOf(json.shop);
+      setF(saved);
+      setStart(saved);
       router.refresh();
     } else {
       router.push(`/app/admin/shops/${json.shop.id}?created=1`);
@@ -132,7 +149,7 @@ export default function ShopForm({ shop, canPlan = true }) {
         label="Link name"
         hint={
           slugChanged
-            ? "⚠ Changing this breaks QR codes that are already printed."
+            ? `⚠ Changing this breaks QR codes that are already printed.${lariOn ? " The vendor’s products link changes too: send them the new link, and the password will be asked again." : ""}`
             : `Rating page: /r/${f.slug || "…"}`
         }
       >

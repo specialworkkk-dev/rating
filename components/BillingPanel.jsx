@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BRAND } from "@/lib/brand";
 import { formatINR } from "@/lib/pricing";
+import { istToday } from "@/lib/dealsCore";
 import StatusBadge from "./StatusBadge";
+import { useFromServer } from "./useFromServer";
 import { btnPrimary, btnSecondary, card, fmtDate, smallInputClass as input } from "./ui";
 
-const toInputDate = (iso) => (iso ? iso.slice(0, 10) : "");
+const toInputDate = (iso) => (iso ? istToday(new Date(iso)) : ""); // the day in India
 
 export default function BillingPanel({ shop }) {
   const router = useRouter();
@@ -21,6 +23,14 @@ export default function BillingPanel({ shop }) {
   const [offersPrice, setOffersPrice] = useState(String(shop.offersPrice));
   const [offersLimit, setOffersLimit] = useState(String(shop.offersMonthlyLimit));
   const offersChanged = offersPrice !== String(shop.offersPrice) || offersLimit !== String(shop.offersMonthlyLimit);
+  useFromServer([shop.trialEndsAt, shop.paidUntil, shop.monthlyPrice, shop.offersPrice, shop.offersMonthlyLimit], () => {
+    setTrialEndsAt(toInputDate(shop.trialEndsAt));
+    setPaidUntil(toInputDate(shop.paidUntil));
+    setPrice(String(shop.monthlyPrice));
+    setOffersPrice(String(shop.offersPrice));
+    setOffersLimit(String(shop.offersMonthlyLimit));
+  });
+  const markPaid = (months) => patch({ action: "extendPaid", months, seen: shop.paidUntil });
 
   async function patch(body) {
     setBusy(true);
@@ -33,6 +43,7 @@ export default function BillingPanel({ shop }) {
     const json = await res?.json().catch(() => ({}));
     setBusy(false);
     if (!res?.ok) {
+      if (!res || res.status === 409) router.refresh(); // changed by someone else, or the answer was lost: show what is saved
       setSelKey((k) => k + 1); // put the dropdown back to the real value
       return setError(json?.error || "Couldn’t update");
     }
@@ -188,10 +199,10 @@ export default function BillingPanel({ shop }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy || priceChanged} onClick={() => patch({ action: "extendPaid", months: 1 })} className={btnPrimary}>
+        <button type="button" disabled={busy || priceChanged} onClick={() => markPaid(1)} className={btnPrimary}>
           Mark paid +1 month ({formatINR(shop.totalPrice)})
         </button>
-        <button type="button" disabled={busy || priceChanged} onClick={() => patch({ action: "extendPaid", months: 12 })} className={btnSecondary}>
+        <button type="button" disabled={busy || priceChanged} onClick={() => markPaid(12)} className={btnSecondary}>
           +12 months ({formatINR(shop.totalPrice * 12)})
         </button>
         {shop.status === "paused" ? (
@@ -199,7 +210,8 @@ export default function BillingPanel({ shop }) {
             type="button"
             disabled={busy}
             onClick={() => {
-              const next = shop.paidUntil ? "active" : "trial";
+              // Back to what it was. (A shop paid with no end date stays that way: it is not put on a trial.)
+              const next = shop.pausedFrom === "active" || shop.paidUntil ? "active" : shop.pausedFrom === "trial" || shop.trialEndsAt ? "trial" : "active";
               const end = next === "active" ? shop.paidUntil : shop.trialEndsAt;
               // Resuming a shop whose dates are over would change nothing: it would still be off. Say what to do instead.
               if (end && new Date(end) <= new Date()) return setError(`The ${next === "active" ? "paid-until" : "trial"} date (${fmtDate(end)}) is over, so the shop would still be off. Use “Mark paid” or set a new date under “Edit dates manually”.`);

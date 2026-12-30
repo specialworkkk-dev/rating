@@ -7,7 +7,7 @@ import { requireApiPerm } from "@/lib/session";
 import { clearShopCache } from "@/lib/shopCache";
 import { clearAdminShops } from "@/lib/adminHome";
 import { deleteShopAndData } from "@/lib/deleteShop";
-import { addMonths, adminShop, parseShopInput } from "@/lib/shopInput";
+import { adminShop, paidUntilAfter, parseShopInput } from "@/lib/shopInput";
 import { getTermsVersion } from "@/lib/tokenSettings";
 import Shop from "@/models/Shop";
 
@@ -35,17 +35,23 @@ export async function PATCH(req, { params }) {
   if (body.action === "extendPaid") {
     const months = Number(body.months) || 1;
     if (!Number.isInteger(months) || months < 1 || months > 24) return bad("months must be 1–24");
+    const changed = () => bad("This shop’s paid date has just changed. Refresh the page.", 409);
+    // `seen`: the date the admin was looking at, so a second press (or a second admin) can't add the months twice.
+    if (body.seen !== undefined && body.seen !== (shop.paidUntil ? shop.paidUntil.toISOString() : null)) return changed();
     const from = shop.paidUntil && shop.paidUntil > new Date() ? shop.paidUntil : new Date();
-    shop.status = "active";
-    shop.paidUntil = addMonths(from, months);
+    const paid = { status: "active", paidUntil: paidUntilAfter(from, months) };
+    const done = await Shop.updateOne({ _id: id, paidUntil: shop.paidUntil ?? null }, { $set: paid, $unset: { pausedAt: "" } });
+    if (!done.matchedCount) return changed();
+    shop.set({ ...paid, pausedAt: undefined });
   } else {
     const parsed = parseShopInput(body, { partial: true });
     if (parsed.error) return bad(parsed.error);
+    if (parsed.data.status === "paused" && shop.status !== "paused") shop.pausedFrom = shop.status; // "Resume" goes back to it
     shop.set(parsed.data);
   }
 
   try {
-    await shop.save();
+    if (body.action !== "extendPaid") await shop.save(); // (a payment was already written above)
   } catch (err) {
     if (err?.code === 11000) return bad("That link name is already taken", 409);
     throw err;
@@ -53,7 +59,7 @@ export async function PATCH(req, { params }) {
 
   // Customers' rating page must reflect the change right away (both links if renamed).
   clearShopCache(oldSlug, shop.slug);
-  if (oldSlug !== shop.slug || oldName !== shop.name) await followShopRename(shop).catch((err) => console.error("[boost] rename sync failed:", err?.message)); // paid boosts follow the shop's new name
+  if (oldSlug !== shop.slug || oldName !== shop.name) await followShopRename(shop, oldSlug).catch((err) => console.error("[boost] rename sync failed:", err?.message)); // paid boosts follow the shop's new name
   if (shop.dealsLimit > 0) clearNearbyCache(); // Nearby Deals too: a shop that was paused, renamed or whose plan changed
 
   const owner = shop.ownerId ? await User.findById(shop.ownerId).select("name email").lean() : null;
