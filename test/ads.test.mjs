@@ -135,3 +135,16 @@ test("tap rate", () => {
 test("the banner's words exist in all three languages", () => {
   for (const l of ["en", "hi", "gu"]) for (const k of ["adTag", "adRegion", "adDot", "adPause", "adPlay", "adCtaShop", "adCtaCall", "adCtaChat", "adCtaLink"]) assert.ok(NB[l][k], `${l}.${k}`);
 });
+
+test("banners shops paid for get the places first; the admin's own fill what is left, in the admin's order", () => {
+  const today = "2026-12-30";
+  const ad = (id, order, first) => ({ id, order, startsOn: today, endsOn: today, area: null, ...(first ? { first } : {}) });
+  const ids = (list, now) => adsFor(list, { today, now }).map((a) => a.id);
+  const own = [ad("o1", 0), ad("o2", 1), ad("o3", 2)];
+  assert.deepEqual(ids(own), ["o1", "o2", "o3"]);
+  assert.deepEqual(ids([...own, ad("p1", 9, true)]), ["o1", "o2", "p1"]); // shown in the admin's order: theirs still leads
+  assert.deepEqual(ids([...own, ad("p1", 7, true), ad("p2", 8, true), ad("p3", 9, true)]), ["p1", "p2", "p3"]);
+  const many = [...own, ...[1, 2, 3, 4].map((n) => ad(`p${n}`, 10 + n, true))];
+  for (let turn = 0; turn < 8; turn++) assert.equal(ids(many, turn * 300_000).filter((id) => id.startsWith("p")).length, 3); // paid ones take turns among themselves
+  assert.equal(new Set([0, 1, 2, 3].flatMap((turn) => ids(many, turn * 300_000))).size, 4);
+});

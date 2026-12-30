@@ -342,6 +342,8 @@ export default function AdminAds({ initial, initialOn, today, uploads, places })
   }
   const toggleSwitch = async () => {
     const next = !on;
+    const bought = ads.filter((a) => a.boost && !a.paused && a.endsOn >= today).length; // shops paid for these
+    if (!next && bought && !window.confirm(`${bought} paid shop banner${bought === 1 ? " is" : "s are"} running or waiting to start. Switching off hides ${bought === 1 ? "it" : "them"} too, and the paid days keep counting. Switch all banners off?`)) return;
     const r = await call("switch", "/api/admin/ads/switch", "PUT", { on: next }, next ? "Banners are on." : "All banners are off. Customers see none.");
     if (r) setOn(next);
   };
@@ -369,7 +371,7 @@ export default function AdminAds({ initial, initialOn, today, uploads, places })
           </button>
         </div>
         {!on && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Every banner is hidden from customers until you switch this back on.</p>}
-        {live.length > AD_MAX_SHOWN && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{live.length} campaigns are live but only the first {AD_MAX_SHOWN} (in the order below) are shown to a customer. Use “Show first” to change who goes first, or pause some.</p>}
+        {live.length > AD_MAX_SHOWN && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{live.length} campaigns are live but a customer sees only {AD_MAX_SHOWN}. Banners shops paid for through Boost get the places first; yours fill what is left, in the order below.</p>}
       </section>
 
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`} data-testid="ad-msg">{msg.text}</p>}

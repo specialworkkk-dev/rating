@@ -60,8 +60,8 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   const loc = shop.dealsLocation;
   const now = new Date();
   const dayFromToday = (n) => istToday(new Date(now.getTime() + (n - 1) * 86400e3));
-  // During a paid "Featured shop" boost a new product starts with the boost's last day, so an old one can be swapped out.
-  const holdTill = boosts.reduce((m, b) => (b.type === "featured" && b.endsOn > (m || "") ? b.endsOn : m), null);
+  // During a paid boost a new product starts with the boost's last day, so an old one can be swapped out.
+  const holdTill = boosts.reduce((m, b) => (b.endsOn > (m || "") ? b.endsOn : m), null);
   const maxDays = daysAllowed(rules.maxDays, holdTill, istToday(now));
   const usualEnd = dayFromToday(Math.min(DEAL_DEFAULT_DAYS, rules.maxDays));
   // One fixed monthly price the admin decided (lari wala): the owner sees just this and its due date, no per-product price.

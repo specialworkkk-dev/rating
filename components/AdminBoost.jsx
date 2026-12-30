@@ -71,7 +71,7 @@ function BoostRow({ b, onChanged, setMsg }) {
     <article className={`${card} space-y-3 ${waiting ? "ring-2 ring-sky-200" : ""}`} data-testid="admin-boost-row" data-status={b.status} data-state={b.state}>
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/app/admin/shops/${b.shopId}`} className="min-w-0 flex-1 truncate text-base font-bold underline-offset-2 hover:underline">{b.shopName || b.shopSlug}</Link>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${TONE[b.state] || TONE.ended}`}>{STATE_WORD[b.state] || b.state}</span>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${b.notShown ? TONE.requested : TONE[b.state] || TONE.ended}`}>{b.notShown ? (b.notShown === "off" ? "Not shown: banners off" : "Paused") : STATE_WORD[b.state] || b.state}</span>
       </div>
       <p className="text-sm text-stone-700">
         {b.type === "featured" ? "⭐" : "🖼"} <b>{TYPE_NAMES[b.type]}</b> · {b.areaLabel} · {b.days} day{b.days === 1 ? "" : "s"} · {day(b.startsOn)} to {day(b.endsOn)}
@@ -84,14 +84,17 @@ function BoostRow({ b, onChanged, setMsg }) {
         {b.payRef && <span className="text-xs text-stone-500"> · ref {b.payRef}</span>}
       </p>
       <Track state={b.state} />
+      {b.notShown && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-notshown">⏸ {b.notShown === "off" ? "All banners are switched off" : "You paused this banner on the Ads page"}, so customers don’t see it. The paid days keep counting. <Link href="/app/admin/deals/ads" className="underline">Open Ads</Link></p>
+      )}
       {b.noProducts && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-noproducts">⚠ This shop has no product on show right now, so there is nothing to show in the app yet. {b.status === "paid" ? "It will show as soon as the shop adds one." : "Ask the shop to add a product before you take the money."}</p>}
-      {!b.noProducts && b.coversTill && b.coversTill < b.endsOn && (b.type === "banner" ? ["requested", "approved", "scheduled", "live"] : ["scheduled", "live"]).includes(b.state) && (
+      {!b.noProducts && b.coversTill && b.coversTill < b.endsOn && ["scheduled", "live"].includes(b.state) && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-short">⚠ This shop’s products end on {day(b.coversTill)}, but this boost runs till {day(b.endsOn)}. After that it has nothing to show. Ask the shop to press “Keep them” on their Boost page.</p>
       )}
-      {b.type === "featured" && ["requested", "approved", "scheduled", "live"].includes(b.state) && (b.shopOff || (b.planEnds && b.planEnds < b.endsOn)) && (
+      {["requested", "approved", "scheduled", "live"].includes(b.state) && (b.shopOff || (b.planEnds && b.planEnds < b.endsOn)) && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-plan">⚠ {b.shopOff ? "This shop is paused or its plan has ended, so it is not shown." : `This shop’s plan ends on ${day(b.planEnds)}, before this boost ends on ${day(b.endsOn)}. After that it is not shown.`} Renew the plan first.</p>
       )}
-      {b.type === "featured" && waiting && <p className="text-xs text-stone-600">When it starts, the shop’s products are kept running till {day(b.endsOn)}, and the shop can’t remove its last one.</p>}
+      {waiting && <p className="text-xs text-stone-600">When it starts, the shop’s products are kept running till {day(b.endsOn)}, and the shop can’t remove its last one.</p>}
       {b.status === "cancelled" && b.refundDue != null && (
         <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200" data-testid="boost-refund-due">Removed after {b.usedDays} of {b.days} day{b.days === 1 ? "" : "s"}. To give back: {inr(b.refundDue)} (send it yourself; the app moves no money).</p>
       )}
@@ -148,7 +151,7 @@ function BoostRow({ b, onChanged, setMsg }) {
       )}
       {b.status === "paid" && b.state !== "ended" && (
         <button type="button" disabled={busy} onClick={() => setOpen(open === "cancel" ? null : "cancel")} className="text-sm font-medium text-red-700 underline">
-          {b.type === "featured" ? "Remove from boost…" : "Cancel this booking…"}
+          Remove from boost…
         </button>
       )}
       {open === "cancel" && b.refund && (
@@ -168,7 +171,7 @@ function BoostRow({ b, onChanged, setMsg }) {
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-red-50 px-3 py-2" role="alertdialog">
           <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Reason the shop will see (optional)" maxLength={300} className={`${smallInputClass} min-w-48 flex-1`} aria-label="Reason" />
           <button type="button" disabled={busy} onClick={() => act(open, { note: why })} className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white" data-testid="boost-confirm-no">
-            {open === "reject" ? "Yes, reject" : b.type === "featured" && b.status === "paid" ? "Yes, remove it" : "Yes, cancel it"}
+            {open === "reject" ? "Yes, reject" : "Yes, remove it"}
           </button>
           <button type="button" onClick={() => setOpen(null)} className={btnSecondary}>
             Keep it
@@ -261,6 +264,15 @@ export default function AdminBoost({ initial }) {
         </div>
         <Note msg={msg} testid="boost-admin-msg" />
       </section>
+
+      {summary.bannersOff && (
+        <section className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-300" data-testid="admin-boost-bannersoff" role="status">
+          <b>⚠ All banners are switched off.</b>{" "}
+          {summary.bannersOff.paid > 0 && `${summary.bannersOff.paid} paid shop banner${summary.bannersOff.paid === 1 ? " is" : "s are"} not being shown. `}
+          {summary.bannersOff.waiting > 0 && `${summary.bannersOff.waiting} banner request${summary.bannersOff.waiting === 1 ? "" : "s"} can’t be approved or started. `}
+          <Link href="/app/admin/deals/ads" className="font-semibold underline">Switch them on in Ads</Link>.
+        </section>
+      )}
 
       {summary.empty?.length > 0 && (
         <section className="space-y-2 rounded-2xl bg-amber-50 px-4 py-3 text-amber-950 ring-1 ring-amber-300" data-testid="admin-boost-empty" role="status">

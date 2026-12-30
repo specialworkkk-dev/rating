@@ -479,20 +479,16 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
                 </label>
               )}
 
-              {type === "featured" ? (
-                <ul className="space-y-1.5 rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-950 ring-1 ring-sky-200" data-testid="boost-rules">
-                  <li>✓ {fill(w.bstCovRuleKeep, { d: day(endsOn) })}</li>
-                  <li>✓ {w.bstCovRuleOne}</li>
-                  <li>✓ {w.bstCovRuleStop}</li>
-                  {view.cover?.price > 0 && holdDays(view.cover.products, endsOn) > 0 && (
-                    <li className="font-bold" data-testid="boost-rules-cost">
-                      {fill(w.bstCovCost, { d: holdDays(view.cover.products, endsOn), p: fmtRs(Math.round(view.cover.price * 100)), a: fmtRs(Math.round(holdDays(view.cover.products, endsOn) * view.cover.price * 100)) })}
-                    </li>
-                  )}
-                </ul>
-              ) : (
-                cover && <BoostCover {...cover} boost={{ type, startsOn, endsOn }} />
-              )}
+              <ul className="space-y-1.5 rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-950 ring-1 ring-sky-200" data-testid="boost-rules">
+                <li>✓ {fill(w.bstCovRuleKeep, { d: day(endsOn) })}</li>
+                <li>✓ {w.bstCovRuleOne}</li>
+                <li>✓ {w.bstCovRuleStop}</li>
+                {view.cover?.price > 0 && holdDays(view.cover.products, endsOn) > 0 && (
+                  <li className="font-bold" data-testid="boost-rules-cost">
+                    {fill(w.bstCovCost, { d: holdDays(view.cover.products, endsOn), p: fmtRs(Math.round(view.cover.price * 100)), a: fmtRs(Math.round(holdDays(view.cover.products, endsOn) * view.cover.price * 100)) })}
+                  </li>
+                )}
+              </ul>
 
               <div className="rounded-2xl bg-white px-4 py-3 text-center ring-2 ring-sky-300" data-testid="boost-price">
                 <p className="text-sm text-stone-600">{w.bstPrice}</p>
@@ -538,19 +534,20 @@ export default function BoostScreen({ w, lang = "en", slug = null }) {
         {mine.map((b) => {
           const needsPay = b.state === "approved" && b.price > 0;
           // Nobody checked it in time (it was never approved, so nobody could pay): say that, not "not paid".
-          const said = b.freeBack || (b.state === "lapsed" && b.status === "requested") ? "lapsedAsk" : b.state;
+          // Paid for but not shown (paused, or banners switched off): don't call it running.
+          const said = b.freeBack || (b.state === "lapsed" && b.status === "requested") ? "lapsedAsk" : b.paused && ["scheduled", "live"].includes(b.state) ? "paused" : b.state;
           return (
             <article key={b.id} className={`${card} space-y-3 ${needsPay ? "ring-2 ring-sky-400" : ""}`} data-testid="boost-item" data-state={b.state}>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="min-w-0 flex-1 text-base font-bold">{b.type === "featured" ? "⭐ " : "🖼 "}{b.type === "featured" ? w.bstFeatured : w.bstBanner}</p>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${TONE[b.state] || TONE.ended}`}>{fill(w[`bstS_${said}`] || b.state, { d: day(b.startsOn) })}</span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${said === "paused" ? TONE.requested : TONE[b.state] || TONE.ended}`}>{fill(w[`bstS_${said}`] || b.state, { d: day(b.startsOn) })}</span>
               </div>
               <p className="text-sm font-medium text-stone-800">{fill(w[`bstH_${said}`] || "", { a: inr(b.price), d: day(b.startsOn) })}</p>
               {b.freeBack && <p className="text-sm font-medium text-emerald-800">{w.bstFreeBack}</p>}
               <Track b={b} w={w} />
-              {b.type === "featured" && ["requested", "approved"].includes(b.state) && <p className="text-sm text-stone-700">{fill(w.bstCovRuleKeep, { d: day(b.endsOn) })} {w.bstCovRuleOne}</p>}
-              {b.type === "featured" && ["scheduled", "live"].includes(b.state) && <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm font-medium text-sky-950 ring-1 ring-sky-200" data-testid="boost-hold">🔒 {fill(w.bstCovHold, { d: day(b.endsOn) })}</p>}
-              {cover && (b.type === "banner" ? ["requested", "approved", "scheduled", "live"] : ["scheduled", "live"]).includes(b.state) && <BoostCover {...cover} boost={b} />}
+              {["requested", "approved"].includes(b.state) && <p className="text-sm text-stone-700">{fill(w.bstCovRuleKeep, { d: day(b.endsOn) })} {w.bstCovRuleOne}</p>}
+              {["scheduled", "live"].includes(b.state) && <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm font-medium text-sky-950 ring-1 ring-sky-200" data-testid="boost-hold">🔒 {fill(w.bstCovHold, { d: day(b.endsOn) })}</p>}
+              {cover && ["scheduled", "live"].includes(b.state) && <BoostCover {...cover} boost={b} />}
               <p className="text-sm text-stone-700">{b.areaLabel} · {daysText(b.days)} · {fill(w.bstDates, { a: day(b.startsOn), b: day(b.endsOn) })}</p>
               <p className="text-sm font-semibold">{b.price === 0 ? w.bstFreeBoost : inr(b.price)} <span className="text-xs font-normal text-stone-500">· {fill(w.bstReq, { id: b.id.slice(-6).toUpperCase() })}</span></p>
               {b.image && (
