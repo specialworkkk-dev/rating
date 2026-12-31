@@ -3,12 +3,14 @@ import { notFound, redirect } from "next/navigation";
 import DealsSignOut from "@/components/DealsSignOut";
 import DealsTabs from "@/components/DealsTabs";
 import LangSwitch from "@/components/LangSwitch";
+import LkFrame from "@/components/look/LkFrame";
 import PausedNotice from "@/components/PausedNotice";
 import QrPoster from "@/components/QrPoster";
 import { card, fmtDateTime } from "@/components/ui";
 import { connectDB } from "@/lib/db";
 import { shopFromAccessCookie, validSlug } from "@/lib/dealsAccess";
 import { ratingStats } from "@/lib/dealsRatingCount";
+import { getOpts } from "@/lib/nearbyOpts";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
@@ -44,14 +46,7 @@ export default async function DealsRatingsPage({ params, searchParams }) {
   const stats = !paused && access.showCount ? await ratingStats(shop._id) : null;
   const msgs = !paused && access.showMessages ? await getFeedbackPage(shop._id, { page: Number(sp?.m) || 1, pageSize: MSG_PAGE }) : null;
   const tabLabel = access.showCount || access.showMessages ? t.dlTabRatings : t.dlTabQr;
-  return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
-      <div className="flex items-center gap-3">
-        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">🏷️ {shop.name}</h1>
-        <DealsSignOut slug={slug} label={t.dlSignOut} />
-      </div>
-      <DealsTabs slug={slug} active="qr" products={t.dlTabProducts} qr={tabLabel} poster={access.shopPoster ? t.dlTabPoster : null} boost={access.boostOn ? t.tabBoost : null} />
-      {paused ? (
+  const screen = paused ? (
         <PausedNotice reason={paused} shopName={shop.name} endedAt={shop.status === "trial" ? shop.trialEndsAt : shop.paidUntil} deals />
       ) : (
         <>
@@ -133,7 +128,16 @@ export default async function DealsRatingsPage({ params, searchParams }) {
             </section>
           )}
         </>
-      )}
+      );
+  if ((await getOpts()).newLook) return <LkFrame slug={slug} name={shop.name} lang={lang} t={t} active="qr" qr={tabLabel} poster={access.shopPoster ? t.dlTabPoster : null} boost={access.boostOn ? t.tabBoost : null}>{screen}</LkFrame>;
+  return (
+    <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
+      <div className="flex items-center gap-3">
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">🏷️ {shop.name}</h1>
+        <DealsSignOut slug={slug} label={t.dlSignOut} />
+      </div>
+      <DealsTabs slug={slug} active="qr" products={t.dlTabProducts} qr={tabLabel} poster={access.shopPoster ? t.dlTabPoster : null} boost={access.boostOn ? t.tabBoost : null} />
+      {screen}
       <LangSwitch lang={lang} label={t.language} />
     </main>
   );

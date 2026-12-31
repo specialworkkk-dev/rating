@@ -3,18 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import RenewButtons from "@/components/RenewButtons";
 import { useBackLayers } from "@/components/useBackLayers";
+import { dueLine } from "@/lib/feeMessage";
 import { istDayKey } from "@/lib/planEnding";
 import { tr } from "@/lib/ownerLang";
 
 const KEY = "rb_plan_pop";
 const LOCALE = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
 
+/** "opened *42 times*" with the starred part in bold. */
+const Bold = ({ text }) => text.split("*").map((part, i) => (i % 2 ? <b key={i} className="font-extrabold text-ink">{part}</b> : part));
+
 /**
  * "Your plan ends soon" for owners and lari wala: a card that pops up when the end is close, with Call and WhatsApp
  * buttons for the admin's phone. ✕ or "Remind me tomorrow" hides it for the rest of the day; it comes back tomorrow
- * until the plan is renewed. `shopKey` keeps one phone with several shops apart.
+ * until the plan is renewed. For a lari wala on a fixed monthly price it says the payment is due instead (`ending.kind` "payment"), with `results`: what
+ * customers did with the shop (may be blank). `shopKey` keeps one phone with several shops apart.
  */
-export default function PlanEndingPopup({ ending, phone, shopName, shopKey, lang = "en", deals = false }) {
+export default function PlanEndingPopup({ ending, phone, shopName, shopKey, lang = "en", deals = false, results = "" }) {
   const t = tr(lang);
   const [open, setOpen] = useState(false);
   const card = useRef(null);
@@ -52,7 +57,9 @@ export default function PlanEndingPopup({ ending, phone, shopName, shopKey, lang
 
   if (!open || !ending) return null;
   const what = ending.kind === "trial" ? t.peWhatTrial : t.peWhatPlan;
-  const title = (ending.daysLeft === 0 ? t.peToday : ending.daysLeft === 1 ? t.peTomorrow : t.peInDays).replace("{what}", what).replace("{n}", String(ending.daysLeft));
+  const pay = ending.kind === "payment";
+  const [today, tomorrow, inDays] = pay ? [t.pePayToday, t.pePayTomorrow, t.pePayInDays] : [t.peToday, t.peTomorrow, t.peInDays];
+  const title = (ending.daysLeft === 0 ? today : ending.daysLeft === 1 ? tomorrow : inDays).replace("{what}", what).replace("{n}", String(ending.daysLeft));
   const date = new Intl.DateTimeFormat(LOCALE[lang] || "en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(new Date(`${ending.endsOn}T12:00:00+05:30`));
   const urgent = ending.daysLeft <= 2;
 
@@ -74,11 +81,18 @@ export default function PlanEndingPopup({ ending, phone, shopName, shopKey, lang
             ⏰
           </div>
           <h2 className="relative mt-4 text-2xl leading-tight font-black drop-shadow-sm">{title}</h2>
-          <p className="relative mx-auto mt-2 inline-block rounded-full bg-white/20 px-4 py-1 text-sm font-bold">{t.peLast.replace("{date}", date)}</p>
+          <p className="relative mx-auto mt-2 inline-block rounded-full bg-white/20 px-4 py-1 text-sm font-bold">{(pay ? t.pePayDate : t.peLast).replace("{date}", date)}</p>
         </div>
         <div className="space-y-4 px-5 pt-5 pb-5">
-          <p className="text-center text-[15px] leading-snug text-stone-700">{deals ? t.peStopsDeals : t.peStops}</p>
-          <RenewButtons phone={phone} shopName={shopName} t={t} />
+          {pay ? (
+            <div className="space-y-2 text-center text-[15px] leading-snug text-stone-700">
+              {results && <p data-testid="pay-results"><Bold text={results} /></p>}
+              <p data-testid="pay-due"><Bold text={dueLine(lang, { fee: ending.fee, due: ending.endsOn })} /></p>
+            </div>
+          ) : (
+            <p className="text-center text-[15px] leading-snug text-stone-700">{deals ? t.peStopsDeals : t.peStops}</p>
+          )}
+          <RenewButtons phone={phone} shopName={shopName} t={pay ? { ...t, peCall: t.pePayCall, peWaText: t.pePayWaText, peNoPhone: t.pePayNoPhone } : t} />
           <button type="button" onClick={close} className="w-full rounded-xl py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100">
             {t.peLater}
           </button>

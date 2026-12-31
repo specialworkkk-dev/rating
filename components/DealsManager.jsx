@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import BoostCover from "@/components/BoostCover";
 import DealsPager, { PageSizes } from "@/components/DealsPager";
+import LkLari from "@/components/look/LkLari";
 import OwnerProductCard from "@/components/OwnerProductCard";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
@@ -151,7 +152,7 @@ function NumbersCard({ n, w }) {
   );
 }
 
-export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, slots = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null, lari = null, categories = DEAL_CATEGORIES, defaultCategory = "", supportPhone = "", shopName = "", newChips = false, boost = null, holdTill = null }) {
+export default function DealsManager({ limit, initialDeals, initialLocation, initialShopPhoto = null, guideOn = false, initialLandmark = "", initialEntrance = null, initialPhone = null, initialHours = { open: "", close: "", closedDay: "" }, numbers = null, slots = null, initialEnded = [], canUploadPhoto, defaultEnds, minEnds, maxEnds, maxDays, price, bill, fee = null, w, lang = "en", slug = null, lari = null, categories = DEAL_CATEGORIES, defaultCategory = "", supportPhone = "", shopName = "", newChips = false, boost = null, holdTill = null, look = false }) {
   // Through a shop's password link the calls carry the shop's link name instead of an owner login.
   const hx = slug ? { "x-deals-slug": slug } : {};
   const jsonH = { "Content-Type": "application/json", ...hx };
@@ -1032,6 +1033,18 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   // A vendor who already has products opens the page to change a price or keep them for tomorrow, not to add: the products come
   // first and the "Add a product" form (about a screen and a half tall) follows. A vendor with no products yet sees the form first.
   const hasProducts = deals.length > 0 || ended.length > 0;
+  // The new look (lari wala only, Admin → Deals): the same products, answers and actions, drawn by another component.
+  if (look)
+    return (
+      <LkLari
+        {...{ w, lang, who, limit, numbers, fee, boost, holdTill, price, bill, maxDays, minEnds, maxEnds, canUploadPhoto, categories, slotsOn, slots, bank, showBank, slotsFull, lari, supportPhone, shopName, slug }}
+        {...{ deals, ended, liveView, endedView, sizesShown, pageSize, pickSize, turnPage, liveTop, endedTop, shownCount, full, keepable, keeping, keepAll, removing, removeErr, remove, upProps, daysLeft, upMsg, seenByCustomers, keepForBoost }}
+        {...{ f, set, setF, photo, setPhoto, discardPhoto, uploading, saving, msg, setMsg, photoMsg, pickPhoto, add, setShowBank, suggested, calcOk, calcBad, workedOut, planOk, planDays, catName }}
+        {...{ loc, editingLoc, setEditingLoc, locDraft, setLocDraft, locMsg, setLocMsg, locating, rough, locDenied, savingLoc, useMyLocation, saveLocation }}
+        {...{ needFront, front, frontBusy, frontMsg, pickFront, guideOn, landmark, setLandmark, savedLandmark, savingLm, lmMsg, saveLandmark, entrance, entBusy, entMsg, pickEntrance, removeEntrance }}
+        {...{ phone, setPhone, savedPhone, savingPhone, phoneMsg, savePhone, hours, setHours, savedHours, savingHours, hoursMsg, saveHours }}
+      />
+    );
   return (
     <div className="space-y-5">
       {holdTill && <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm font-medium text-sky-950 ring-1 ring-sky-200" data-testid="boost-hold">🔒 {fill(w.bstCovHold, { d: END_FMT[lang].format(new Date(`${holdTill}T12:00:00+05:30`)) })}</p>}

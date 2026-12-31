@@ -1,5 +1,6 @@
 import AdminDeals from "@/components/AdminDeals";
 import AdminNearbyOptions from "@/components/AdminNearbyOptions";
+import AdminNewLook from "@/components/AdminNewLook";
 import AdminSubTabs from "@/components/AdminSubTabs";
 import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
 import { connectDB } from "@/lib/db";
@@ -104,6 +105,7 @@ export default async function AdminDealsPage({ searchParams }) {
   return (
     <div className="space-y-5">
       <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
+      <AdminNewLook key={String(opts.newLook)} initial={opts.newLook} />
       <AdminDeals key={`${key}|${guide.walk}`} guide={guide} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price, slotsOn: shared.slotsOn, slots: shared.slots }} view={{ q, sort, range, on: onlyOn, page, pages, total, per: PER, summary }}>
         <AdminNearbyOptions initial={opts} />
       </AdminDeals>

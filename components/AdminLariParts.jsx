@@ -327,7 +327,7 @@ export function FeePanel({ row, onSaved }) {
   return (
     <form onSubmit={save} className="space-y-3 text-sm" data-testid="fee-panel">
       <h2 className="font-semibold">Monthly advertising price (one fixed amount)</h2>
-      <p className="text-muted">Type the total you agreed with this shop, for example 3000 a month. The owner sees only this amount and the due date, in one card. No per-product or per-day price. Leave it blank to bill per product per day instead.</p>
+      <p className="text-muted">Type the total you agreed with this shop, for example 3000 a month. The owner sees only this amount and the due date, in one card. No per-product or per-day price. Leave it blank to bill per product per day instead. When the shop pays, press “Mark paid” in Deals → Billing: that moves the date and records the payment. A date changed here is not recorded as a payment.</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="space-y-1">
           <span className="block text-xs text-muted">₹ per month</span>
@@ -342,7 +342,7 @@ export function FeePanel({ row, onSaved }) {
         </button>
         <button disabled={busy || !changed} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy ? "…" : "Save"}</button>
       </div>
-      {late && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">The due date has passed. The owner sees a red “pay now” note. Their products stay on the app. When they pay, press +1 month and Save.</p>}
+      {late && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">The due date has passed. The owner sees a red “pay now” note. Their products stay on the app. When they pay, press “Mark paid” in Deals → Overdue or Billing, so the payment is recorded.</p>}
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
     </form>
   );

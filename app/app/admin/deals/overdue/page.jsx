@@ -25,8 +25,8 @@ export default async function OverduePage({ searchParams }) {
         <a href="/api/admin/deals/overdue?format=xlsx" className={pill} data-testid="overdue-xlsx">⬇ Excel</a>
         <a href="/api/admin/deals/overdue?format=csv" className={pill} data-testid="overdue-csv">⬇ CSV</a>
       </div>
-      <p className="text-sm text-muted">Shops with a fixed monthly advertising price whose due date has passed. Their products stay on the app. Once a shop pays, mark it paid and it leaves this list.</p>
-      <OverdueList rows={rows} count={count} rupees={rupees} canMark={can(me, "deals")} />
+      <p className="text-sm text-muted">Shops with a fixed monthly advertising price whose due date has passed. Customers still see these shops until you press “Stop showing”. Once a shop pays, mark it paid and it leaves this list.</p>
+      <OverdueList rows={rows} count={count} rupees={rupees} canMark={can(me, "deals")} canStop={can(me, "plan")} />
       {pages > 1 && <Pagination page={page} pages={pages} total={count} pageSize={per} sizes={false} noun="shops" hrefFor={hrefFor} />}
     </div>
   );

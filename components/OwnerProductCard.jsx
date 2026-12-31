@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { OffBadge, Photo } from "@/components/NearbyDeal";
+import LkProduct from "@/components/look/LkProduct";
 import ProductUpdate from "@/components/ProductUpdate";
 import { useBackLayers } from "@/components/useBackLayers";
 import { categoryById, istToday } from "@/lib/dealsCore";
@@ -67,7 +68,7 @@ function StatTiles({ s, w }) {
  * One product as the owner sees it: the same look customers get (whole photo, ribbon, prices), then how long it runs,
  * what customers did with it, and Remove.
  */
-export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, removing, removeError = null, ended = false, update = null }) {
+export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, removing, removeError = null, ended = false, update = null, look = false }) {
   const [open, setOpen] = useState(false);
   useBackLayers(open ? 1 : 0, () => setOpen(false)); // the phone's Back button closes the photo, not the page
   const [editing, setEditing] = useState(false);
@@ -93,6 +94,13 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
   }
   const cat = d.category ? categoryById(d.category) : null;
   const save = d.oldPrice != null && d.newPrice != null && d.oldPrice > d.newPrice ? d.oldPrice - d.newPrice : null;
+  if (look)
+    return (
+      <LkProduct {...{ d, w, endLabel, daysLeft, onRemove, removing, removeError, ended, editing, quickBusy, quickErr }} quick={quickEnd ? quick : null} onEdit={update ? () => setEditing(true) : null} onPhoto={() => setOpen(true)}>
+        {update && editing && <ProductUpdate d={d} w={w} lang={update.lang} ended={ended} minEnds={update.minEnds} maxEnds={update.maxEnds} price={update.price} categories={update.categories} onSave={saveUpdate} onClose={() => setEditing(false)} />}
+        {open && d.imageUrl && <Viewer d={d} w={w} onClose={() => setOpen(false)} />}
+      </LkProduct>
+    );
   const photo = <Photo d={d} full fill className="aspect-[4/3] w-full" pad="p-3" />;
   return (
     <li className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200" data-testid={ended ? "ended-product" : "owner-product"}>

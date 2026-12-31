@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export default function DealsSignOut({ slug, label }) {
+export default function DealsSignOut({ slug, label, className = "rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200 disabled:opacity-60" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   async function out() {
@@ -13,7 +13,7 @@ export default function DealsSignOut({ slug, label }) {
     setBusy(false);
   }
   return (
-    <button type="button" onClick={out} disabled={busy} className="rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200 disabled:opacity-60">
+    <button type="button" onClick={out} disabled={busy} className={className}>
       {label}
     </button>
   );

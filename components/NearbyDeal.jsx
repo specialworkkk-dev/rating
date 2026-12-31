@@ -11,6 +11,7 @@ import { openProduct, react } from "@/components/nearbyTap";
 import { note, teach } from "@/components/nearbyTaste";
 import { keepCopy } from "@/components/nearbySavedCopies";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
+import { LkSavedRow, LkTile } from "@/components/look/LkParts";
 
 export const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
 
@@ -178,9 +179,10 @@ export function Price({ d, big = false }) {
  * `shop` is needed only where the product does not carry its shop (the shop's own page).
  */
 export function DealTile({ d, shop, wide = false, i = 0, eager = false, from = "" }) {
-  const { t } = useNb();
+  const { t, look } = useNb();
   const s = d.shop || shop;
   const full = { ...d, shop: s };
+  if (look) return <LkTile d={d} shop={s} wide={wide} i={i} eager={eager} from={from} />;
   return (
     <article onClick={cardTap} style={{ "--i": i }} className={`${i < 6 ? "nb-rise " : ""}nb-card group flex cursor-pointer flex-col p-2 ${wide ? "w-full" : "w-[11.75rem] shrink-0 snap-start lg:w-auto"}`}>
       <button data-card-main type="button" onClick={() => openProduct(full, s, from)} className="block w-full text-left active:scale-[0.98]" aria-label={`${d.name}: ${t.seeFull}`}>
@@ -210,7 +212,8 @@ export function DealTile({ d, shop, wide = false, i = 0, eager = false, from = "
 
 /** A product in the Saved list. */
 export function SavedRow({ d }) {
-  const { t } = useNb();
+  const { t, look } = useNb();
+  if (look) return <LkSavedRow d={d} />;
   return (
     <div onClick={cardTap} className="nb-card flex cursor-pointer gap-3 p-3">
       <button data-card-main type="button" onClick={() => openProduct(d, d.shop)} className="relative w-28 shrink-0" aria-label={`${d.name}: ${t.seeFull}`}>

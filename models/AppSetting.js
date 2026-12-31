@@ -26,6 +26,7 @@ const AppSettingSchema = new mongoose.Schema(
     coinChangedAt: Date,
     coinChangedBy: String,
     // _id "nearbyopts": the optional new parts of the lari wala screen and the customer app (all off until the admin switches them on).
+    optNewLook: Boolean,
     optLariFirst: Boolean,
     optLariKeepAll: Boolean,
     optLariCat: Boolean,

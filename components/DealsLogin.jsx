@@ -11,7 +11,7 @@ const fill = (text, vars) => Object.entries(vars).reduce((t, [k, v]) => t.replac
  * admin's help phone number under it. The number stays until the password is typed right. `initial` is what the server
  * already knows when the page opens: { wait, showHelp, help }.
  */
-export default function DealsLogin({ slug, shopName, w, initial = { wait: 0, showHelp: false, help: "" } }) {
+export default function DealsLogin({ slug, shopName, w, initial = { wait: 0, showHelp: false, help: "" }, look = false }) {
   const router = useRouter();
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
@@ -69,8 +69,8 @@ export default function DealsLogin({ slug, shopName, w, initial = { wait: 0, sho
     <form onSubmit={submit} className="mx-auto w-full max-w-sm space-y-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
       <div className="space-y-1 text-center">
         <p className="text-4xl" aria-hidden="true">🏷️</p>
-        <h1 className="text-xl font-bold">{shopName}</h1>
-        <p className="text-sm text-stone-600">{w.dlLoginHint}</p>
+        {!look && <h1 className="text-xl font-bold">{shopName}</h1>}
+        <p className={look ? "text-lg font-bold" : "text-sm text-stone-600"}>{w.dlLoginHint}</p>
       </div>
       <div className="relative">
         <input

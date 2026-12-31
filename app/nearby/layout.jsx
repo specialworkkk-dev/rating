@@ -1,6 +1,7 @@
 import { preconnect } from "react-dom";
 import ErrorWatch from "@/components/ErrorWatch";
 import NbNav from "@/components/NbNav";
+import "@/components/look/look.css";
 
 const DESC = "See which shops near you have products on discount today, with directions and a call button.";
 

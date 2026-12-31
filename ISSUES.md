@@ -1,6 +1,6 @@
 # Issues found: time limits, data deletion and screens
 
-Found on 31 Dec 2026 on a local test database (not the live site). **12 of the 13 are fixed. Number 8 waits for your decision.**
+Found on 31 Dec 2026 on a local test database (not the live site). **All 13 are settled.**
 
 ## All issues
 
@@ -13,7 +13,7 @@ Found on 31 Dec 2026 on a local test database (not the live site). **12 of the 1
 | 5 | Medium | Products | Likes, shares and clicks of an extended product were deleted too early | Fixed, and a nightly check rescues older ones |
 | 6 | Medium | Customer app | "Remind me" could be lost when the owner extends the product | Fixed: the reminder moves to the new last day |
 | 7 | Medium | Delete shop | The shop's logo file was never deleted | Fixed: deleted with the shop or when replaced, unless another shop uses the same picture |
-| 8 | Medium | Money | A shop with an unpaid monthly fee stays in the app for ever | **Not changed: your decision** (after how many days should it be hidden, if at all?) |
+| 8 | Medium | Money | A shop with an unpaid monthly fee stays in the app for ever | Decided: never hidden automatically. You press "Stop showing" in Deals > Overdue or Billing, and "Show again" when they pay |
 | 9 | Medium | Nightly job | With thousands of shops it could not finish all of them in one night | Fixed: all 5,000 test shops done in one run |
 | 10 | Low | Boost | "Keep them" on the Boost page stopped at the shop's day limit | Fixed: allowed up to the boost's last day |
 | 11 | Low | Boost | Plan ends or shop is paused during a boost: no refund amount was shown | Fixed: the booking shows the lost days and what they are worth |

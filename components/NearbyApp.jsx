@@ -10,6 +10,7 @@ import NearbyAds from "@/components/NearbyAds";
 import NearbyAlerts from "@/components/NearbyAlerts";
 import NearbyHero3D from "@/components/NearbyHero3D";
 import { useNb } from "@/components/NbLang";
+import LkHome from "@/components/look/LkHome";
 import { fresh, isEco, setEco } from "@/components/nearbyEco";
 import { scrollBehavior, visit, who } from "@/components/nearbyTap";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
@@ -99,7 +100,7 @@ const withShops = (x, shops) => (shops === x.shops ? x : { ...x, shops });
  * filters and saved products all happen here, on the phone, so a customer's position and favourites never leave it.
  */
 export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false, initialFeed = false, partial = false }) {
-  const { t, lang } = useNb();
+  const { t, lang, look } = useNb();
   // The list that came with the page, judged at the moment the page was built (not "now"), so the phone draws exactly what the server drew.
   // A page that is older than 2 minutes (15 in economy mode) then asks for a fresh list (below), which drops any offer that has ended since.
   const seed = useMemo(() => {
@@ -651,6 +652,19 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       rows.push(<ShopCard key={s.slug} s={s} i={i} />);
     });
   }
+
+  // The new look: the same lists, words and actions, drawn by another component.
+  if (look)
+    return (
+      <LkHome
+        {...{ was, tab, q, category, under, walk, within, sort, sortChips, loc, status, feed, shown, failed, source, result, strips, cats, allDeals, savedDeals, saved, sponsored, featuredIds, recent, withKm, proof, todayPick, ads, generatedAt, viewKey }}
+        {...{ filtering, searching, limited, searchFailed, capped, fartherHidden, moreShops, moreBusy, grouped, bigShops, productCount, restTotal, shopCount: withDistance ? withDistance.length : 0, areaFailed: Boolean(areaFail && areaFail === ck && !areaNow), canLocateMore: Boolean(!loc && !searchKey && base && base.length >= GLOBAL_SIZE), walkable: Boolean(loc && !filtering && walkShops.length >= MIN_NEAR) }}
+        {...{ searchRef, listRef, moreRef, setQ, setTab, setCategory, setUnder, setSortKey, locate, forget, toggleWalk, toggleWithin, showFarther, clearAll, go, toList, pick, reloadAll }}
+        showMore={() => setShown((n) => n + PAGE)}
+        retry={() => (searchFailed ? setSearchTry((n) => n + 1) : loadArea(ck, AREA_SIZES[0]))}
+        loadMoreShops={() => loadArea(ck, AREA_SIZES[AREA_SIZES.length - 1])}
+      />
+    );
 
   // (coming back, every card is its real height at once: an estimate for the ones not yet drawn would move the customer's place)
   return (

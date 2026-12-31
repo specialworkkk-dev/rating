@@ -10,6 +10,7 @@ import { deleteShopAndData } from "@/lib/deleteShop";
 import { adminShop, paidUntilAfter, parseShopInput } from "@/lib/shopInput";
 import { getTermsVersion } from "@/lib/tokenSettings";
 import { deleteLogo } from "@/lib/imageStore";
+import { backUpdate } from "@/lib/feeCore";
 import { offUpdate } from "@/lib/offDaysCore";
 import { closingMoney } from "@/lib/shopMoney";
 import Shop from "@/models/Shop";
@@ -45,7 +46,8 @@ export async function PATCH(req, { params }) {
     const from = shop.paidUntil && shop.paidUntil > new Date() ? shop.paidUntil : new Date();
     const paid = { status: "active", paidUntil: paidUntilAfter(from, months) };
     const off = offUpdate(before, { ...before, ...paid, pausedAt: undefined });
-    const done = await Shop.updateOne({ _id: id, paidUntil: shop.paidUntil ?? null }, { $set: { ...paid, ...off.set }, $unset: { pausedAt: "" }, ...off.push });
+    const back = backUpdate(before); // (a monthly price: the days it was hidden are not lost)
+    const done = await Shop.updateOne({ _id: id, paidUntil: shop.paidUntil ?? null }, { $set: { ...paid, ...off.set, ...back.set }, $unset: { pausedAt: "", ...back.unset }, ...off.push });
     if (!done.matchedCount) return changed();
     shop.set({ ...paid, pausedAt: undefined });
   } else {
@@ -57,6 +59,11 @@ export async function PATCH(req, { params }) {
       const after = shop.toObject();
       if (shop.isModified("status")) after.pausedAt = after.status === "paused" ? new Date() : undefined; // (as the model does when it saves)
       const { set, push } = offUpdate(before, after);
+      if (before.status === "paused" && after.status !== "paused") {
+        const back = backUpdate(before); // (a monthly price: the days it was hidden are not lost)
+        shop.set(back.set);
+        if (back.unset.dealsStop === "") shop.dealsStop = undefined;
+      }
       shop.set(set);
       if (push.$push) shop.offDays = [...(before.offDays || []), push.$push.offDays];
     }

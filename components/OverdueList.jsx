@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import FeeActions from "@/components/FeeActions";
 import { btnSecondary, card } from "@/components/ui";
 import { addMonthToKey, fmtRs } from "@/lib/dealsBillingCore";
 import { istToday } from "@/lib/dealsCore";
@@ -22,7 +23,7 @@ const monthsMissed = (due, today) => {
  * One page of the shops whose fixed monthly payment is late (`count` shops and `rupees` are over all pages).
  * "Mark paid" moves the due date a month on and the shop leaves the list.
  */
-export default function OverdueList({ rows: fromServer, count, rupees, canMark }) {
+export default function OverdueList({ rows: fromServer, count, rupees, canMark, canStop }) {
   const router = useRouter();
   const [gone, setGone] = useState(() => new Set()); // just marked paid: left out until the server's fresh list arrives, which no longer has them
   const rows = fromServer.filter((r) => !gone.has(keyOf(r)));
@@ -35,7 +36,7 @@ export default function OverdueList({ rows: fromServer, count, rupees, canMark }
     setBusy(r.shopId);
     setMsg(null);
     try {
-      const res = await fetch(`/api/admin/deals/shops/${r.shopId}/fee/paid`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due: r.due }) });
+      const res = await fetch(`/api/admin/deals/shops/${r.shopId}/fee/paid`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due: r.due, fee: r.fee }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn’t save");
       setGone((x) => new Set(x).add(keyOf(r)));
@@ -77,10 +78,10 @@ export default function OverdueList({ rows: fromServer, count, rupees, canMark }
                   </div>
                   <p className="text-xl font-bold">{fmtRs(Math.round(r.fee * 100))}</p>
                   <p className="text-sm font-semibold text-red-700">
-                    due {dayName(r.due)} · {r.daysLate} day{r.daysLate === 1 ? "" : "s"} late
-                    {monthsMissed(r.due, istToday()) > 1 && <span className="block text-xs">{monthsMissed(r.due, istToday())} monthly payments missed</span>}
+                    due {dayName(r.due)}{!r.stopped && <> · {r.daysLate} day{r.daysLate === 1 ? "" : "s"} late</>}
+                    {!r.stopped && monthsMissed(r.due, istToday()) > 1 && <span className="block text-xs">{monthsMissed(r.due, istToday())} monthly payments missed</span>}
                   </p>
-                  {canMark &&
+                  {canMark && !r.stopped &&
                     (ask === r.shopId ? (
                       <span className="flex gap-2">
                         <button type="button" disabled={busy === r.shopId} onClick={() => paid(r)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy === r.shopId ? "…" : "Yes, paid"}</button>
@@ -89,6 +90,7 @@ export default function OverdueList({ rows: fromServer, count, rupees, canMark }
                     ) : (
                       <button type="button" onClick={() => setAsk(r.shopId)} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white">Mark paid</button>
                     ))}
+                  {r.desk && <FeeActions d={r.desk} canStop={canStop} />}
                 </div>
               </li>
             ))}

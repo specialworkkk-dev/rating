@@ -1,11 +1,14 @@
 import AdminSubTabs from "@/components/AdminSubTabs";
 import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
+import FeeActions from "@/components/FeeActions";
 import Link from "next/link";
 import Pagination from "@/components/Pagination";
-import { card } from "@/components/ui";
+import { btnSecondary, card, smallInputClass } from "@/components/ui";
 import { addMonths, describe, fmtRs, isMonthKey } from "@/lib/dealsBillingCore";
 import { monthReport, withItems } from "@/lib/dealsBillingReport";
 import { istToday } from "@/lib/dealsCore";
+import { feeDesk } from "@/lib/feeDesk";
+import { can } from "@/lib/permissions";
 import { requirePagePerm } from "@/lib/session";
 
 export const metadata = { title: "Deals billing · Admin · Review Booster" };
@@ -30,10 +33,13 @@ export default async function DealsBillingPage({ searchParams }) {
   const month = isMonthKey(q?.month) && q.month <= thisMonth ? q.month : thisMonth;
   const r = await monthReport(month);
   // The totals are over every shop; the two lists are shown 50 shops at a time, each with its own page number in the address.
-  const flat = onPage(r.flat, q?.fixed);
+  const word = typeof q?.shop === "string" ? q.shop.trim().slice(0, 80) : "";
+  const flat = onPage(word ? r.flat.filter((f) => f.name.toLowerCase().includes(word.toLowerCase())) : r.flat, q?.fixed);
+  const desk = await feeDesk(flat.rows.map((f) => f.shopId));
+  const stopped = r.flat.filter((f) => f.stopped).length;
   const list = onPage(r.rows, q?.page);
   const shown = await withItems(list.rows, r);
-  const hrefFor = (page, fixed) => `/app/admin/deals/billing?${new URLSearchParams({ month, ...(page > 1 ? { page } : {}), ...(fixed > 1 ? { fixed } : {}) })}`;
+  const hrefFor = (page, fixed) => `/app/admin/deals/billing?${new URLSearchParams({ month, ...(word ? { shop: word } : {}), ...(page > 1 ? { page } : {}), ...(fixed > 1 ? { fixed } : {}) })}`;
   const prev = addMonths(month, -1);
   const next = addMonths(month, 1);
 
@@ -66,14 +72,22 @@ export default async function DealsBillingPage({ searchParams }) {
             <h2 className="font-semibold">Fixed monthly prices{month !== thisMonth && <span className="block text-xs font-normal text-muted">As they are today, not as they were that month.</span>}</h2>
             <p className="text-lg font-bold">{fmtRs(r.flatTotal)} <span className="text-xs font-normal text-muted">a month</span></p>
           </div>
+          {stopped > 0 && <p className="text-xs text-muted">{stopped} shop{stopped === 1 ? " is" : "s are"} not shown to customers now and not counted in this amount.</p>}
+          <form className="flex flex-wrap gap-2">
+            <input type="hidden" name="month" value={month} />
+            <input name="shop" defaultValue={word} placeholder="Shop name" aria-label="Shop name" className={`${smallInputClass} !w-56`} />
+            <button className={btnSecondary}>Search</button>
+          </form>
+          {flat.total === 0 && <p className="py-3 text-sm text-muted">No shop with that name.</p>}
           <ul className="divide-y divide-stone-100 text-sm">
             {flat.rows.map((f) => (
-              <li key={f.shopId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+              <li key={f.shopId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3" data-testid="flat-row">
                 <Link href={`/app/admin/shops/${f.shopId}?tab=lari`} className="min-w-0 flex-1 font-medium underline">{f.name}</Link>
                 <span className="font-bold">{fmtRs(Math.round(f.fee * 100))}</span>
-                <span className={f.state === "late" ? "font-semibold text-red-700" : f.state === "soon" || f.state === "today" ? "font-semibold text-amber-800" : "text-muted"}>
+                {!f.stopped && <span className={f.state === "late" ? "font-semibold text-red-700" : f.state === "soon" || f.state === "today" ? "font-semibold text-amber-800" : "text-muted"}>
                   {f.due ? `due ${dayName(f.due)}${f.state === "late" ? ` · ${-f.days} day${f.days === -1 ? "" : "s"} late` : f.state === "today" ? " · today" : ""}` : "no due date"}
-                </span>
+                </span>}
+                {desk.get(f.shopId) && <FeeActions d={desk.get(f.shopId)} canMark={can(me, "deals")} canStop={can(me, "plan")} />}
               </li>
             ))}
           </ul>

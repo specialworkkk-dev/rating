@@ -15,12 +15,11 @@ import { openProduct } from "@/components/nearbyTap";
 import { forgetHeading } from "@/components/nearbyRecent";
 import { markPaid } from "@/components/nearbyTaste";
 import { shopTier } from "@/lib/nearbyRank";
+import { LkHeading, LkPick, LkShopCard } from "@/components/look/LkParts";
 
-/** A shop in the list: who and where, a sideways row of its products (whole photos), and the Directions button. */
-export function ShopCard({ s, i = 0, sponsor = null }) {
-  const { t } = useNb();
+/** A shop that paid to be shown first (`sponsor` = its booking's id): its card is counted as seen once it has been half on screen for a second. */
+function useSeen(sponsor) {
   const ref = useRef(null);
-  // A shop that paid to be shown first (`sponsor` = its booking's id): counted as seen once it has been half on screen for a second, and as tapped on any tap inside it.
   useEffect(() => {
     const el = ref.current;
     if (!sponsor || !el || typeof IntersectionObserver === "undefined") return;
@@ -48,12 +47,22 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
       io.disconnect();
     };
   }, [sponsor]);
+  return ref;
+}
+
+/** A shop in the list: who and where, a sideways row of its products (whole photos), and the Directions button. */
+export function ShopCard({ s, i = 0, sponsor = null }) {
+  const { t, look } = useNb();
+  const ref = useSeen(sponsor);
   const info = sponsor ? { ...sheetShop(s), ad: true } : sheetShop(s); // a paid card teaches the feed nothing
   const essential = shopTier(s) === 0;
   const one = s.deals.length === 1; // one product: a wide, large photo
   const many = s.deals.length >= 3; // three or more: a sideways row of big tiles
+  // A paid card: any tap inside it is counted as a tap, and (whatever the look) teaches the feed nothing.
+  const onTap = sponsor ? () => { countAd(sponsor, "click"); markPaid(s.slug); } : undefined;
+  if (look) return <LkShopCard s={s} info={info} boxRef={ref} sponsor={sponsor} onTap={onTap} />;
   return (
-    <article ref={ref} onClick={cardTap} onClickCapture={sponsor ? () => { countAd(sponsor, "click"); markPaid(s.slug); } : undefined} data-sponsored={sponsor ? "1" : undefined} style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}${sponsor ? "nb-sponsored " : ""}flex cursor-pointer flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
+    <article ref={ref} onClick={cardTap} onClickCapture={onTap} data-sponsored={sponsor ? "1" : undefined} style={{ "--i": i }} className={`${i < 4 ? "nb-rise " : ""}${sponsor ? "nb-sponsored " : ""}flex cursor-pointer flex-col overflow-hidden [contain-intrinsic-size:auto_470px] [content-visibility:auto] nb-card nb-card-panel`}>
       <Link data-card-main prefetch={false} href={`/nearby/shop/${s.slug}`} data-nav="forward" className="flex items-center gap-3 p-3.5 active:bg-stone-50">
         {s.logoUrl || s.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -113,9 +122,10 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
 
 /** One clear choice for a customer who scrolls without deciding: the shop and product to go for, with a Go now button. */
 export function TodaysPick({ pick }) {
-  const { t } = useNb();
+  const { t, look } = useNb();
   const { shop: s, deal: d, reason } = pick;
   const has = Number.isFinite(s.lat) && Number.isFinite(s.lng);
+  if (look) return <LkPick pick={pick} />;
   return (
     <section aria-label={t.pickTitle} onClick={cardTap} className="nb-card nb-rise cursor-pointer overflow-hidden p-3.5 ring-2 ring-emerald-200" data-testid="todays-pick">
       <p className="text-xs font-extrabold tracking-widest text-emerald-800 uppercase">⭐ {t.pickTitle}</p>
@@ -152,8 +162,9 @@ export function TodaysPick({ pick }) {
  * open the product again or see every offer of that shop in one tap. Uses the fresh list when it has the shop; says so when the offer is gone.
  */
 export function HeadingBack({ entries, shops, proof }) {
-  const { t } = useNb();
+  const { t, look } = useNb();
   if (!entries.length) return null;
+  if (look) return <LkHeading entries={entries} shops={shops} proof={proof} />;
   return (
     <section aria-label={t.recentTitle} className="space-y-2" data-testid="heading-back">
       {entries.map((e) => {

@@ -9,6 +9,10 @@ import ShopFront from "@/components/ShopFront";
 import { getShopDeals } from "@/lib/deals";
 import { getGuideFlags } from "@/lib/nearbyGuide";
 import NearbyShell from "@/components/NearbyShell";
+import LkIcon from "@/components/look/LkIcon";
+import { Face } from "@/components/look/LkParts";
+import { plain } from "@/components/look/words";
+import { getOpts } from "@/lib/nearbyOpts";
 import { fillNb, nbt, pl } from "@/lib/nearbyLang";
 import { langFromRequest } from "@/lib/nearbyLangServer";
 import { rankShops } from "@/lib/nearbyRank";
@@ -34,7 +38,7 @@ export async function generateMetadata({ params }) {
 
 export default async function NearbyShopPage({ params }) {
   const { slug } = await params;
-  const [s, { walk }] = await Promise.all([getShopDeals(slug), getGuideFlags()]);
+  const [s, { walk }, { newLook }] = await Promise.all([getShopDeals(slug), getGuideFlags(), getOpts()]);
   if (!s) {
     const tidy = tidySlug(slug);
     if (tidy && tidy !== slug) redirect(`/nearby/shop/${tidy}`); // a link forwarded with a full stop or bracket stuck to it
@@ -55,6 +59,40 @@ export default async function NearbyShopPage({ params }) {
     ...(s.hours ? { openingHoursSpecification: [{ "@type": "OpeningHoursSpecification", dayOfWeek: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].filter((_, i) => i !== s.hours.x), opens: s.hours.o, closes: s.hours.c }] } : {}),
     ...(Number.isFinite(s.lat) && Number.isFinite(s.lng) ? { geo: { "@type": "GeoCoordinates", latitude: s.lat, longitude: s.lng } } : {}),
   };
+  if (newLook)
+    return (
+      <NearbyShell lang={lang} look>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+        <div className="space-y-5 pb-4">
+          <section className="space-y-3">
+            <Link prefetch={false} href="/nearby" data-nav="back" className="lk-text -mt-2 -ml-2.5 inline-flex items-center gap-1.5 text-[var(--lk-green)] !no-underline"><LkIcon name="back" />{plain(t.allShopsBack)}</Link>
+            <div className="flex items-start gap-3">
+              <Face s={s} className="!h-16 !w-16" />
+              <div className="min-w-0 flex-1">
+                <h1 className="text-2xl leading-tight font-extrabold break-words">{s.name}</h1>
+                <p className="text-[0.9375rem] text-[var(--lk-soft)]">{[s.address, s.area].filter(Boolean).join(", ")}</p>
+                <NearbyHours hours={s.hours} className="mt-0.5 !text-sm" />
+                {(s.popular || s.going > 0) && (
+                  <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm font-bold text-[var(--lk-green)]">
+                    {s.popular && <span data-testid="popular-today">{plain(t.popularToday)}</span>}
+                    {s.going > 0 && <span data-testid="going-today">{plain(fillNb(t.goingToday, { n: s.going }))}</span>}
+                  </p>
+                )}
+              </div>
+            </div>
+            {s.photoUrl && <ShopFront url={s.photoUrl} name={s.name} className="lk-front" />}
+          </section>
+          <NearbyShopActions liveIds={s.aside ? null : deals.map((d) => d.id)} shop={shop} walkOn={walk} best={s.bestPercent} />
+          <section className="space-y-2.5">
+            <h2 className="lk-h2">{plain(deals.length === 1 ? t.productsOnDiscOne : fillNb(t.productsOnDiscMany, { n: deals.length }))}</h2>
+            <div className="lk-grid">
+              {deals.map((d, i) => <DealTile key={d.id} d={d} shop={shop} wide i={i} eager={i < 4} />)}
+            </div>
+            <p className="lk-small text-center">{t.confirmShop}</p>
+          </section>
+        </div>
+      </NearbyShell>
+    );
   return (
     <NearbyShell lang={lang}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />

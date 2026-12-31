@@ -19,13 +19,15 @@ function ShareGlyph({ label }) {
 
 /** The small "Install app" button in the top bar: works at any time, never snoozed. Hidden once the app is installed. */
 export function InstallChip() {
-  const { t } = useNb();
+  const { t, look } = useNb();
   const { kind, install } = useNearbyInstall();
   if (!kind || kind === "installed" || kind === "none") return null;
+  const press = () => (kind === "prompt" ? install() : window.dispatchEvent(new Event(OPEN)));
+  if (look) return <button type="button" onClick={press} className="lk-text !px-1 text-sm text-white">{t.installBtn.replace(/^⬇\s*/, "")}</button>;
   return (
     <button
       type="button"
-      onClick={() => (kind === "prompt" ? install() : window.dispatchEvent(new Event(OPEN)))}
+      onClick={press}
       className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-400 px-3.5 py-1.5 text-sm font-extrabold text-emerald-950 shadow-md ring-1 ring-amber-200 active:scale-95"
     >
       <span aria-hidden="true">⬇</span> {t.installBtn.replace(/^⬇\s*/, "")}

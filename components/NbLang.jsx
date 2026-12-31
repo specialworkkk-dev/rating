@@ -3,23 +3,23 @@
 import { createContext, useContext, useEffect, useMemo } from "react";
 import { NB_COOKIE, NB_LANGS, nbt } from "@/lib/nearbyLang";
 
-const Ctx = createContext({ lang: "en", t: nbt("en") });
+const Ctx = createContext({ lang: "en", t: nbt("en"), look: false });
 
 /** Gives the customer app's screens their language and words. The server picks the language (see NearbyShell). */
-export function NbLangProvider({ lang, children }) {
-  const value = useMemo(() => ({ lang, t: nbt(lang) }), [lang]);
+export function NbLangProvider({ lang, look = false, children }) {
+  const value = useMemo(() => ({ lang, t: nbt(lang), look }), [lang, look]);
   useEffect(() => {
     document.documentElement.lang = lang; // for screen readers and the phone's own translate prompt
   }, [lang]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-/** { lang, t }: the language and the app's words in it. */
+/** { lang, t, look }: the language, the app's words in it, and whether the new look is on (Admin → Deals). */
 export const useNb = () => useContext(Ctx);
 
 /** English / हिन्दी / ગુજરાતી. Remembered on the phone for a year; the page then loads again in that language. */
 export function NbLangSwitch({ compact = false, className = "" }) {
-  const { lang, t } = useNb();
+  const { lang, t, look } = useNb();
   const pick = (id) => {
     if (id === lang) return;
     document.cookie = `${NB_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
@@ -27,6 +27,14 @@ export function NbLangSwitch({ compact = false, className = "" }) {
     if (location.pathname.startsWith("/nearby/l/")) location.assign("/nearby");
     else location.reload();
   };
+  if (look && compact)
+    return (
+      <div className={`lk-langs ${className}`} role="group" aria-label={t.language}>
+        {NB_LANGS.map((l) => (
+          <button key={l.id} type="button" lang={l.id} aria-label={l.label} onClick={() => pick(l.id)} aria-pressed={lang === l.id}>{l.short}</button>
+        ))}
+      </div>
+    );
   return (
     <div className={`inline-flex items-center gap-1 ${className}`} role="group" aria-label={t.language}>
       {NB_LANGS.map((l) => (

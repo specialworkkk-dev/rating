@@ -143,6 +143,7 @@ export default function DeleteShopPanel({ shop, counts, money: initialMoney }) {
             {money.fee && (
               <li>
                 Fixed monthly price {fmtRs(money.fee.amount * 100)}: {money.fee.due ? <>due {fmtDay(money.fee.due)}{money.fee.state === "late" && <b>, {-money.fee.days} day{money.fee.days === -1 ? "" : "s"} late</b>}</> : "no due date set"}.
+                {money.fee.money?.settled ? " Its money is settled." : money.fee.money?.state === "owes" ? ` It owes ${fmtRs(money.fee.money.rupees * 100)} for ${money.fee.money.days} day${money.fee.money.days === 1 ? "" : "s"} it was shown.` : money.fee.money?.state === "left" ? ` Unused days: ${money.fee.money.days}, worth ${fmtRs(money.fee.money.rupees * 100)} if they were paid for.` : ""}
               </li>
             )}
             {money.bills.map((b) => (

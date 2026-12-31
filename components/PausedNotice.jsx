@@ -46,7 +46,10 @@ export default async function PausedNotice({ reason, shopName, endedAt, deals = 
         )}
       </ul>
       {reason === "paused" ? (
-        <p className="mt-6 text-sm text-muted">{t.peContact}</p>
+        <div className="mt-6 w-full space-y-3">
+          <p className="text-sm text-muted">{t.peContact}</p>
+          {deals && phone && <RenewButtons phone={phone} shopName={shopName} t={{ ...t, peCall: t.peBackCall, peWaText: t.peBackWaText }} />}
+        </div>
       ) : (
         <div className="mt-6 w-full space-y-3">
           <p className="text-sm text-muted">{t.peContact}</p>

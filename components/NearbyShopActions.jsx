@@ -10,10 +10,12 @@ import { shareOut } from "@/components/useNearbySaved";
 import { istToday } from "@/lib/dealsCore";
 import { shareShopText } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
+import LkIcon from "@/components/look/LkIcon";
+import { plain } from "@/components/look/words";
 
 /** Counts the visit, and the two big buttons: Directions (the walk preview, then Maps; `walkOn` = the admin has the preview on) and Call. */
 export default function NearbyShopActions({ shop, walkOn = false, best = null, liveIds = null }) {
-  const { t } = useNb();
+  const { t, look } = useNb();
   const { slug, phone, name, area } = shop;
   useEffect(() => {
     tap(slug, "open");
@@ -42,6 +44,16 @@ export default function NearbyShopActions({ shop, walkOn = false, best = null, l
     const url = `${location.origin}/nearby/shop/${slug}`;
     shareOut({ title: `${name} · Nearby Deals`, text: shareShopText(t, { name, area }, best, url), url, copied: t.toastCopied });
   };
+  if (look)
+    return (
+      <div className="lk-bottom-acts" data-testid="shop-actions">
+        <div>
+          <DirectionsButton shop={shop} best={best} walkOn={walkOn} again className="lk-btn lk-go lk-big" testid="shop-go"><LkIcon name="go" />{plain(t.directions)}</DirectionsButton>
+          {tel ? <a href={`tel:${tel}`} onClick={() => tap(slug, "call")} className="lk-btn lk-big"><LkIcon name="phone" />{plain(t.call)}</a> : <span className="lk-btn lk-big" aria-disabled="true">{plain(t.noPhone)}</span>}
+          <button type="button" onClick={share} aria-label={t.shareShopAria} className="lk-btn lk-big !px-4"><LkIcon name="share" /></button>
+        </div>
+      </div>
+    );
   return (
     <div className="space-y-2.5">
       <p className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-4 py-3 text-[15px] leading-snug font-extrabold text-amber-950 shadow-sm">

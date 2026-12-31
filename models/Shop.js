@@ -67,6 +67,10 @@ const ShopSchema = new mongoose.Schema(
     // When set, the owner sees just this amount and date; the per-product, per-day price is not shown or charged.
     dealsFee: { type: Number, min: 1, max: 1_000_000 },
     dealsDue: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
+    // What the admin's Deals → Billing keeps about that price (lib/feeDesk.js).
+    dealsLastPay: { type: new mongoose.Schema({ id: mongoose.Schema.Types.ObjectId, amount: Number, on: String, from: String, to: String, was: String, by: String }, { _id: false }), default: undefined }, // the last payment; the full list is in ShopPayment
+    dealsStop: { type: new mongoose.Schema({ settled: String, amount: Number, payId: mongoose.Schema.Types.ObjectId }, { _id: false }), default: undefined }, // a stopped shop whose money is settled: "returned" (left-over money given back) or "paid" (it paid the used days)
+    dealsPaidBefore: { type: Number, min: 0, max: 120 }, // months it had paid before payments were recorded (typed by the admin)
     dealsVegShop: { type: Boolean, default: false }, // admin switch (off by default): the shop sells vegetables / fruit, so its products without a type count for the morning vegetable notification
     dealsPhotoSlots: { type: Number, min: 1, max: 500 }, // how many product photos this shop may store at once (blank = the shared number); only used while the admin has photo slots switched on
     dealsPhoto: { type: String, maxlength: 400 }, // photo of the shop front (so customers know which shop to enter); set by the owner

@@ -23,9 +23,11 @@ export async function PUT(req, { params }) {
   const due = cleanDueDay(body.due);
   if (due === undefined) return bad("The due date must be a real date");
   await connectDB();
-  if (!(await Shop.exists({ _id: id }))) return bad("Shop not found", 404);
+  const now = await Shop.findById(id).select("dealsDue").lean();
+  if (!now) return bad("Shop not found", 404);
   if (fee != null && !(await DealsAccess.exists({ _id: id, hash: { $exists: true } }))) return bad("This is only for shops that use the products-only link. Set its password first.");
   const update = fee == null ? { $unset: { dealsFee: "", dealsDue: "" } } : { $set: { dealsFee: fee }, ...(due ? { $set: { dealsFee: fee, dealsDue: due } } : { $unset: { dealsDue: "" } }) };
+  if ((due || null) !== (now.dealsDue || null)) update.$unset = { ...update.$unset, dealsStop: "" }; // (a stopped shop: its money was settled for the old date)
   const seen = body.seenFee === undefined ? {} : { dealsFee: body.seenFee === null ? null : Number(body.seenFee), dealsDue: body.seenDue || null };
   const res = await Shop.updateOne({ _id: id, ...seen }, update);
   if (!res.matchedCount) return bad("This shop’s price or due date has just changed. Refresh the page.", 409);

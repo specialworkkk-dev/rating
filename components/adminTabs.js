@@ -10,6 +10,7 @@ export const DEALS_TABS = [
   { group: "Shops", groupIcon: "🏪", href: "/app/admin/deals/building", label: "Same building", icon: "🏢", perm: "deals" },
   { group: "Money", groupIcon: "💰", href: "/app/admin/deals/billing", label: "Billing", icon: "💳", perm: "deals_billing" },
   { group: "Money", groupIcon: "💰", href: "/app/admin/deals/overdue", label: "Overdue", icon: "⏰", perm: "deals_billing" },
+  { group: "Money", groupIcon: "💰", href: "/app/admin/deals/payments", label: "Payments", icon: "🧾", perm: "deals_billing" },
   { group: "Money", groupIcon: "💰", href: "/app/admin/deals/boost", label: "Boost", icon: "🚀", perm: "deals_billing" },
   { group: "Customers", groupIcon: "👥", href: "/app/admin/deals/trending", label: "Trending", icon: "📈", perm: "deals" },
   { group: "Customers", groupIcon: "👥", href: "/app/admin/deals/behaviour", label: "Behaviour", icon: "🧭", perm: "deals" },

@@ -9,6 +9,7 @@ import { mapsUrl, react, tap, telHref, toast } from "@/components/nearbyTap";
 import { categoryById } from "@/lib/dealsCore";
 import { fillNb, fmtDistT, nbLocale } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
+import LkSheet from "@/components/look/LkSheet";
 import { RemindButton } from "@/components/NearbyAlerts";
 import { beginNav } from "@/components/NbNav";
 import { noteOpened, teach } from "@/components/nearbyTaste";
@@ -53,7 +54,7 @@ function Stage({ d }) {
  * the offer is taken at the shop. Mounted once; any product card opens it with openProduct().
  */
 export default function ProductSheet() {
-  const { t, lang } = useNb();
+  const { t, lang, look } = useNb();
   const [open, setOpen] = useState(null); // { deal, shop }
   const [flags, setFlags] = useState({ walk: false }); // the admin's walk preview switch (off until turned on)
   const [walk, setWalk] = useState(false); // the walk preview is showing
@@ -297,6 +298,27 @@ export default function ProductSheet() {
   const canGo = Number.isFinite(s.lat) && Number.isFinite(s.lng);
   const preview = canGo && flags.walk && !skipped; // the walk preview comes before Maps (only while the admin has it on)
 
+  const guide = walk && canGo && (
+    <WalkGuide
+      deal={d}
+      shop={s}
+      onClose={() => setWalk(false)}
+      onSkip={() => {
+        setWalkSkipped(true);
+        setSkipped(true);
+        setWalk(false);
+      }}
+    />
+  );
+  if (look)
+    return (
+      <LkSheet d={d} s={s} till={endFmt(lang).format(new Date(d.endsAt))} tel={tel} canGo={canGo} overlay={overlay} dialog={dialog} closeBtn={closeBtn} onClose={tapClose} onShop={goShop}
+        onPreview={preview ? () => setWalk(true) : null}
+        onPreviewAgain={canGo && flags.walk && skipped ? () => { setWalkSkipped(false); setSkipped(false); setWalk(true); } : null}>
+        {guide}
+      </LkSheet>
+    );
+
   return (
     <div ref={overlay} className="nb-fade fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-[2px]" onClick={(e) => e.target === e.currentTarget && tapClose(e)}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-label={d.name} className="nb-sheet relative max-h-[94dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-stone-50 shadow-2xl">
@@ -386,18 +408,7 @@ export default function ProductSheet() {
           </div>
         </div>
       </div>
-      {walk && canGo && (
-        <WalkGuide
-          deal={d}
-          shop={s}
-          onClose={() => setWalk(false)}
-          onSkip={() => {
-            setWalkSkipped(true);
-            setSkipped(true);
-            setWalk(false);
-          }}
-        />
-      )}
+      {guide}
     </div>
   );
 }
