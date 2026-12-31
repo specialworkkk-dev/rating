@@ -18,7 +18,10 @@ const ServiceSettingSchema = new mongoose.Schema(
     },
     // Last downloaded backup (admin Services page).
     // ("type" must be wrapped: a bare `type:` key would set the field's own type.)
-    lastBackup: { at: Date, type: { type: String }, counts: mongoose.Schema.Types.Mixed },
+    lastBackup: { at: Date, type: { type: String }, counts: mongoose.Schema.Types.Mixed, auto: Boolean },
+    // The automatic backup (lib/backupStore.js): the last one that worked, and what went wrong since (none: nothing).
+    lastAuto: { at: Date, type: { type: String }, size: Number, shops: Number, key: String },
+    autoError: { at: Date, text: String },
   },
   { versionKey: false, timestamps: { createdAt: false, updatedAt: true } }
 );

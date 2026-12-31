@@ -24,8 +24,9 @@ export function sentToday(key) {
 }
 
 /** kind: "open" | "directions" | "call". `shop` (optional): { ad } for a paid card, { from } where the product was
- *  opened. Never blocks or fails the tap. */
-export function tap(slug, kind, shop = null) {
+ *  opened. `deal` (optional): the product they asked for directions from: it is counted for that product too (the admin's Trending page). Never blocks or fails the tap. */
+export function tap(slug, kind, shop = null, deal = null) {
+  if (kind === "directions" && deal) react(deal.id, "directions");
   if (kind !== "open") {
     if (!shop?.ad) teach("go", { slug }); // a paid card teaches the feed nothing
     note(shop?.from === "feed" ? "go_feed" : "go_else");
@@ -42,10 +43,10 @@ export function visit() {
   queueEvent(["v"]);
 }
 
-/** kind: "like" | "unlike" | "share" | "click" on ONE product. Counted once per person (a like) or per person per day (click, share). Never blocks or fails the tap. */
+/** kind: "like" | "unlike" | "share" | "click" | "directions" on ONE product. Counted once per person (a like) or per person per day (the others). Never blocks or fails the tap. */
 export function react(dealId, kind) {
   if (typeof dealId !== "string") return;
-  if (kind === "click" || kind === "share") {
+  if (kind !== "like" && kind !== "unlike") {
     if (sentToday(`r:${kind}:${dealId}`)) return;
     queueEvent(["r", dealId, kind]);
     return;

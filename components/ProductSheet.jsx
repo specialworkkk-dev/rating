@@ -392,7 +392,7 @@ export default function ProductSheet() {
                 {t.directions}
               </button>
             ) : canGo ? (
-              <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions", s); rememberHeading(s, d); }} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]">
+              <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions", s, d); rememberHeading(s, d); }} className="nb-ring rounded-2xl bg-emerald-700 py-3.5 text-center text-base font-extrabold text-white shadow active:scale-[0.98]">
                 {t.directions}
               </a>
             ) : (

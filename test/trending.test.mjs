@@ -63,6 +63,7 @@ test("pickGroups: best, middle, weakest (weakest first), never overlapping", () 
 test("dailySeries: likes + shares for each day, zero where nothing happened", () => {
   const s = dailySeries([{ day: "2026-03-05", likes: 2, shares: 1 }, { day: "2026-03-10", likes: 1 }], keys);
   assert.deepEqual(s, [0, 3, 0, 0, 0, 0, 1]);
+  assert.deepEqual(dailySeries([{ day: keys[0], likes: 2 }, { day: keys[0], likes: 3, shares: 1 }], keys), [6, 0, 0, 0, 0, 0, 0]); // two shops on one day
 });
 
 test("page choices fall back to safe values", () => {
@@ -75,7 +76,15 @@ test("page choices fall back to safe values", () => {
 
 test("daily row id and counters", () => {
   assert.equal(statId("abc", "2026-03-10"), "abc:2026-03-10");
-  assert.deepEqual(STAT_FIELD, { like: "likes", unlike: "unlikes", share: "shares" });
+  assert.deepEqual(STAT_FIELD, { like: "likes", unlike: "unlikes", share: "shares", directions: "directions" });
+});
+
+test("a map tap is worth 3 likes or shares, in the total and on the graph", () => {
+  assert.equal(scoreOf({ likes: 2, unlikes: 1, shares: 1, directions: 4 }, 2).net, 14);
+  assert.equal(scoreOf({ directions: 1 }, 1).directions, 1);
+  assert.deepEqual(dailySeries([{ day: keys[0], likes: 1, unlikes: 1, directions: 2 }], keys)[0], 7);
+  const { ranked } = rankProducts([{ name: "liked", ...scoreOf({ likes: 5 }, 5) }, { name: "gone to", ...scoreOf({ directions: 2 }, 5) }], 3);
+  assert.deepEqual(ranked.map((p) => p.name), ["gone to", "liked"]);
 });
 
 import { smooth } from "../lib/trendingCore.js";

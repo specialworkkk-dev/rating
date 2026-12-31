@@ -114,12 +114,12 @@ export default function WalkGuide({ deal, shop, best = null, onClose, onSkip }) 
   const km = shop.distanceKm ?? (from ? distanceM(from, shop) / 1000 : null);
   const dir = from ? compassPoint(bearingDeg(from, shop)) : null;
   const go = () => {
-    tap(shop.slug, "directions", shop); // a directions tap is counted only now, when the customer really sets off
+    tap(shop.slug, "directions", shop, deal); // a directions tap is counted only now, when the customer really sets off
     rememberHeading(shop, deal);
     setTimeout(onClose, 0);
   };
   const skip = () => {
-    tap(shop.slug, "directions", shop);
+    tap(shop.slug, "directions", shop, deal);
     rememberHeading(shop, deal);
     onSkip();
   };

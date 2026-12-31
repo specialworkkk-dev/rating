@@ -13,6 +13,7 @@ const DealStatSchema = new mongoose.Schema(
     likes: { type: Number, default: 0 }, // likes given that day
     unlikes: { type: Number, default: 0 }, // likes taken back that day (the past days are never changed)
     shares: { type: Number, default: 0 },
+    directions: { type: Number, default: 0 }, // people who opened the map to the shop from this product (counted since 31 December 2026)
     purgeAt: Date,
     batch: String, // the last group of waiting counts added here, so a group saved twice adds up once (lib/countSave.js)
   },

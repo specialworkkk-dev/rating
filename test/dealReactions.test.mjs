@@ -11,7 +11,8 @@ test("a like is one per person until un-liked; a click or share is one per perso
   assert.notEqual(reactionId("D1", "share", "2026-12-23", "w"), reactionId("D1", "click", "2026-12-23", "w"));
   assert.notEqual(reactionId("D1", "click", "2026-12-23", "w"), reactionId("D2", "click", "2026-12-23", "w"));
   assert.equal(reactionId("D1", "hack", "2026-12-23", "w"), null);
-  assert.deepEqual(REACT_KINDS, ["like", "unlike", "share", "click"]);
+  assert.deepEqual(REACT_KINDS, ["like", "unlike", "share", "click", "directions"]);
+  assert.equal(reactionId("D1", "directions", "2026-12-23", "w"), "D1:directions:2026-12-23:w"); // the map, from this product: once a day
 });
 
 test("tally gives every asked-for product its numbers, zeros when nobody did anything", () => {

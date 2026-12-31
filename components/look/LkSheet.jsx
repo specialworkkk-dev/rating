@@ -63,7 +63,7 @@ export default function LkSheet({ d, s, till, tel, canGo, overlay, dialog, close
           {onPreview ? (
             <button type="button" onClick={onPreview} className="lk-btn lk-go lk-big" data-testid="directions-preview"><LkIcon name="go" />{plain(t.directions)}</button>
           ) : canGo ? (
-            <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions", s); rememberHeading(s, d); }} className="lk-btn lk-go lk-big"><LkIcon name="go" />{plain(t.directions)}</a>
+            <a href={mapsUrl(s.lat, s.lng)} target="_blank" rel="noopener noreferrer" onClick={() => { tap(s.slug, "directions", s, d); rememberHeading(s, d); }} className="lk-btn lk-go lk-big"><LkIcon name="go" />{plain(t.directions)}</a>
           ) : (
             <Link prefetch={false} href={href} onClick={toShop} className="lk-btn lk-go lk-big">{t.openShop}</Link>
           )}

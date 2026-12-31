@@ -35,7 +35,7 @@ export default function DirectionsButton({ shop, deal = null, best = null, walkO
 
   const url = mapsUrl(shop.lat, shop.lng);
   const count = () => {
-    tap(shop.slug, "directions", shop);
+    tap(shop.slug, "directions", shop, deal);
     rememberHeading(shop, deal);
   };
   const press = async (e) => {

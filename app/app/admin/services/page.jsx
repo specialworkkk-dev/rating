@@ -1,3 +1,7 @@
+import BackupNow from "@/components/BackupNow";
+import { fileSize, KEEP_DAYS, KEEP_WEEKS } from "@/lib/backup";
+import { backupBucket, backupStoreReady } from "@/lib/backupBucket";
+import { storedBackups } from "@/lib/backupStore";
 import AdminSubTabs from "@/components/AdminSubTabs";
 import { SERVICES_TABS, visibleTabs } from "@/components/adminTabs";
 import RawKeepSelect from "@/components/RawKeepSelect";
@@ -213,9 +217,60 @@ function VercelCard({ v, alertStatus, eco }) {
   );
 }
 
-function Backups({ last }) {
+/** The backups that are made every night, or how to set that up. */
+async function AutoBackups({ last, error }) {
+  const store = backupBucket();
+  if (!store)
+    return (
+      <details className="mt-3 rounded-lg bg-white/70 p-3" data-testid="auto-off">
+        <summary className="cursor-pointer font-semibold">Automatic backup every night: off. How to switch it on</summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-stone-700">
+          <li>In Cloudflare → R2, create a new bucket, for example <b>rating-backups</b>. Do <b>not</b> switch on public access.</li>
+          <li>The R2 key in Vercel must be allowed to write to that bucket. If it is only for the photo bucket, create a new R2 key for the new bucket and add it in Vercel as <b>R2_BACKUP_ACCESS_KEY_ID</b> and <b>R2_BACKUP_SECRET_ACCESS_KEY</b>.</li>
+          <li>In Vercel → Settings → Environment Variables add <b>R2_BACKUP_BUCKET</b> with the bucket’s name, then redeploy.</li>
+          <li>Come back here and press “Back up now”.</li>
+        </ol>
+      </details>
+    );
+  let files = [];
+  let problem = store.problem || "";
+  if (!problem)
+    try {
+      files = await storedBackups();
+    } catch {
+      problem = "The list of stored backups can’t be read. Check the R2 settings in Vercel.";
+    }
+  return (
+    <div className="mt-3 space-y-2 rounded-lg bg-white/70 p-3" data-testid="auto-on">
+      <p className="font-semibold">Automatic backup every night: on</p>
+      <p className="text-stone-700">
+        {last ? <>Last one: <b>{fmtFull(last.at)}</b>, {fileSize(last.size)}{last.type === "essential" ? " (without raw ratings, there are too many)" : ""}. </> : "None yet. "}
+        Kept: one for each of the last {KEEP_DAYS} days and one for each of the {KEEP_WEEKS} weeks before.
+      </p>
+      {(problem || error) && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">{problem || `${fmtFull(error.at)}: ${error.text}`}</p>}
+      {!store.problem && <BackupNow />}
+      {files.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-xs underline">{files.length} stored backup{files.length === 1 ? "" : "s"}, {fileSize(files.reduce((t, f) => t + f.size, 0))} in all</summary>
+          <ul className="mt-1 divide-y divide-stone-100 text-xs">
+            {files.map((f) => (
+              <li key={f.key} className="flex flex-wrap gap-x-3 py-1.5" data-testid="stored-backup">
+                <span>{f.day.split("-").reverse().join("-")}, {f.time.slice(0, 2)}:{f.time.slice(2)}</span>
+                <span className="text-muted">{fileSize(f.size)}</span>
+                <a href={`/api/admin/backup/stored?key=${encodeURIComponent(f.key)}`} className="ml-auto underline" download>Download</a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Backups({ last, lastAuto, autoError }) {
+  const auto = backupStoreReady();
   const days = last ? Math.floor((Date.now() - new Date(last.at)) / 864e5) : null;
-  const overdue = days == null || days >= BACKUP_EVERY_DAYS;
+  const overdue = days == null || days >= (auto ? 2 : BACKUP_EVERY_DAYS) || Boolean(auto && autoError);
   return (
     <div className={`rounded-xl p-4 text-sm ring-1 ${overdue ? "bg-amber-50 ring-amber-200" : "bg-emerald-50 ring-emerald-200"}`}>
       <h3 className="font-semibold">Backups</h3>
@@ -228,11 +283,10 @@ function Backups({ last }) {
         ) : (
           "No backup downloaded yet."
         )}{" "}
-        The free database plan may not keep backups for you, so download one every week and keep it somewhere safe (e.g. Google
-        Drive). The file holds customers’ phone numbers, so don’t share it.
+        {auto ? "You can also download one yourself and keep it somewhere safe." : "The free database plan may not keep backups for you, so download one every week and keep it somewhere safe (e.g. Google Drive)."} The file holds customers’ phone numbers, so don’t share it.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <a href="/api/admin/backup?type=essential" className={btnPrimary} download>
+        <a href="/api/admin/backup?type=essential" className={auto ? btnSecondary : btnPrimary} download>
           ⬇ Download backup
         </a>
         <a href="/api/admin/backup?type=full" className={btnSecondary} download>
@@ -240,9 +294,10 @@ function Backups({ last }) {
         </a>
       </div>
       <p className="mt-2 text-xs text-muted">
-        “Backup” has every shop, login, feedback message and all figures. “Full” also has each individual rating and scan from the
+        “Backup” has every shop, login, payment, boost, feedback message and all figures. “Full” also has each individual rating, scan, tap and like from the
         last {"~"}3 months, so it’s bigger. To restore, see scripts/restore.mjs in the code.
       </p>
+      <AutoBackups last={lastAuto} error={autoError} />
     </div>
   );
 }
@@ -355,7 +410,7 @@ function MongoCard({ m, me }) {
         </p>
       </div>
 
-      {me.role === "admin" && <Backups last={m.lastBackup} />} {/* only the super admin may download them */}
+      {me.role === "admin" && <Backups last={m.lastBackup} lastAuto={m.lastAuto} autoError={m.autoError} />} {/* only the super admin may download them */}
 
       <Footer id="mongodb" setting={m}>
         Exact sizes, read from the database just now. Atlas’s own page can show slightly different numbers.

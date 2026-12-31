@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-// One customer reaction to ONE product in the "Nearby Deals" app: a like (saved), a share or a click (opened it).
-// `_id` makes each person count once: "<dealId>:like:<who>" (until they un-like) or "<dealId>:<click|share>:<day>:<who>"
+// One customer reaction to ONE product in the "Nearby Deals" app: a like (saved), a share, a click (opened it) or directions (opened the map from it).
+// `_id` makes each person count once: "<dealId>:like:<who>" (until they un-like) or "<dealId>:<click|share|directions>:<day>:<who>"
 // (once per person per day). `who` is a keyed hash, never the raw id. The record has no personal data.
 // It is deleted the moment the owner removes the product, and by itself a month after the product ends (purgeAt).
 const DealReactionSchema = new mongoose.Schema(
@@ -9,8 +9,8 @@ const DealReactionSchema = new mongoose.Schema(
     _id: String,
     dealId: { type: mongoose.Schema.Types.ObjectId, required: true },
     shopId: { type: mongoose.Schema.Types.ObjectId, required: true },
-    kind: { type: String, required: true }, // like | share | click
-    day: String, // YYYY-MM-DD (India); only for click and share
+    kind: { type: String, required: true }, // like | share | click | directions
+    day: String, // YYYY-MM-DD (India); not for a like
     createdAt: { type: Date, default: Date.now },
     purgeAt: Date,
   },
