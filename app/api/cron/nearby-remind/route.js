@@ -1,5 +1,6 @@
 import { answerSoon } from "@/lib/cronAnswer";
-import { cronAuthorized } from "@/lib/cronAuth";
+import { tickCounts } from "@/lib/countQueue";
+import { cronAuthorized, ownAddress } from "@/lib/cronAuth";
 import { runDue } from "@/lib/nearbyPush";
 
 export const maxDuration = 300; // with very many phones; lib/nearbyPush.js stops in time
@@ -12,5 +13,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req) {
   if (!cronAuthorized(req)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (new URL(req.url).searchParams.get("dry") === "1") return Response.json(await runDue({ dry: true }));
-  return answerSoon(runDue(), (r) => Response.json(r));
+  const work = async () => {
+    const r = await runDue({ origin: ownAddress(req) });
+    await tickCounts().catch((err) => console.error("[queue] the waiting counts could not be saved:", err?.message)); // in case nobody calls /api/cron/queue
+    return r;
+  };
+  return answerSoon(work(), (r) => Response.json(r));
 }

@@ -1,5 +1,6 @@
 import AppHeader from "@/components/AppHeader";
 import PlanEndingPopup from "@/components/PlanEndingPopup";
+import ErrorWatch from "@/components/ErrorWatch";
 import PwaRegister from "@/components/PwaRegister";
 import { appMetadata, appViewport } from "@/lib/appMeta";
 import { getOwnerContext } from "@/lib/ownerContext";
@@ -26,6 +27,7 @@ export default async function OwnerLayout({ children }) {
 
   return (
     <>
+      <ErrorWatch />
       <PwaRegister />
       <AppHeader user={user} shop={shop} badge={unread} links={live ? ownerLinks(unread, { shopPage: Boolean(shop.shopPageEnabled) }, lang) : []} showBell={Boolean(live)} bottomNav lang={lang} />
       {children}

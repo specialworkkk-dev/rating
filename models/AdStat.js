@@ -8,6 +8,7 @@ const AdStatSchema = new mongoose.Schema(
     day: { type: String, required: true },
     views: { type: Number, default: 0 },
     clicks: { type: Number, default: 0 },
+    batch: String, // the last group of waiting counts added here, so a group saved twice adds up once (lib/countSave.js)
   },
   { versionKey: false }
 );

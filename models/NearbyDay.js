@@ -7,6 +7,7 @@ const NearbyDaySchema = new mongoose.Schema(
     _id: String,
     n: { type: mongoose.Schema.Types.Mixed, default: {} }, // { code: phones that did it that day }
     purgeAt: Date,
+    batch: String, // the last group of waiting counts added here, so a group saved twice adds up once (lib/countSave.js)
   },
   { versionKey: false, minimize: false }
 );

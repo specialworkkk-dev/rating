@@ -14,6 +14,7 @@ const DealStatSchema = new mongoose.Schema(
     unlikes: { type: Number, default: 0 }, // likes taken back that day (the past days are never changed)
     shares: { type: Number, default: 0 },
     purgeAt: Date,
+    batch: String, // the last group of waiting counts added here, so a group saved twice adds up once (lib/countSave.js)
   },
   { versionKey: false }
 );

@@ -1,3 +1,5 @@
+import AdminSubTabs from "@/components/AdminSubTabs";
+import { SERVICES_TABS, visibleTabs } from "@/components/adminTabs";
 import RawKeepSelect from "@/components/RawKeepSelect";
 import { can } from "@/lib/permissions";
 import EconomyControl from "@/components/EconomyControl";
@@ -27,6 +29,7 @@ export default async function ServicesPage() {
 
   return (
     <div className="space-y-5">
+      <AdminSubTabs tabs={visibleTabs(me, SERVICES_TABS)} />
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
         <div>
           <h1 className="text-xl font-bold">Services</h1>

@@ -1,4 +1,5 @@
 import DealsRegister from "@/components/DealsRegister";
+import ErrorWatch from "@/components/ErrorWatch";
 import { validSlug } from "@/lib/dealsAccess";
 
 export async function generateMetadata({ params }) {
@@ -19,6 +20,7 @@ export default async function DealsLinkLayout({ children, params }) {
   const { slug } = await params;
   return (
     <div className="min-h-dvh bg-stone-50">
+      <ErrorWatch />
       <DealsRegister slug={slug} />
       {children}
     </div>

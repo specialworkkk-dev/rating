@@ -1,5 +1,5 @@
 import { answerSoon } from "@/lib/cronAnswer";
-import { cronAuthorized } from "@/lib/cronAuth";
+import { cronAuthorized, ownAddress } from "@/lib/cronAuth";
 import { runSlot } from "@/lib/nearbyPush";
 import { PUSH_SLOTS } from "@/lib/nearbyPushCore";
 
@@ -19,5 +19,5 @@ export async function GET(req) {
   const sp = new URL(req.url).searchParams;
   const slot = sp.get("slot") || "";
   if (sp.get("dry") === "1") return answer(await runSlot(slot, { dry: true }));
-  return answerSoon(runSlot(slot), answer);
+  return answerSoon(runSlot(slot, { origin: ownAddress(req) }), answer);
 }

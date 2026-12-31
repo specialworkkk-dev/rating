@@ -21,6 +21,11 @@ export const RBT_TABS = [
   { href: "/app/admin/token", label: "Token (RBT)", icon: "🪙", perm: "token" },
   { href: "/app/admin/coin", label: "Coin page", icon: "🌐", perm: "coin" },
 ];
+export const SERVICES_TABS = [
+  { href: "/app/admin/services", label: "Plans & usage", icon: "📊", perm: "services" },
+  { href: "/app/admin/errors", label: "Errors", icon: "🐞", perm: "services" },
+  { href: "/app/admin/queues", label: "Queues", icon: "🚦", perm: "services" },
+];
 
 /** The tabs of a group that this user may open (the permission is dropped: the list goes to a client component). */
 export const visibleTabs = (user, tabs) => tabs.filter((t) => can(user, t.perm)).map(({ perm, ...t }) => t); // eslint-disable-line no-unused-vars

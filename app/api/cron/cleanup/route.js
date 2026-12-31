@@ -138,5 +138,8 @@ export async function GET(req) {
     visits.deleteError = String(err?.message || err).slice(0, 200);
   }
   console.log("[visits]", JSON.stringify(visits));
+  // Steps that failed also go to Admin → Services → Errors (a line that starts with "[cleanup]" is kept there).
+  const steps = { tokenBurn, visits, offDays, reactions, holdDiscount, linkStats, photos, dealPhotos, shopPhotos, adPhotos, indexes };
+  for (const [step, r] of Object.entries(steps)) for (const e of [r?.error, r?.deleteError, ...Object.entries(r?.failed && typeof r.failed === "object" ? r.failed : {}).map(([k, v]) => `${k}: ${v}`)]) if (e) console.error(`[cleanup] nightly job, step ${step}:`, e);
   return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, shopPhotos, linkStats, reactions, offDays, indexes, visits });
 }

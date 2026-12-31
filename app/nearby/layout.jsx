@@ -1,4 +1,5 @@
 import { preconnect } from "react-dom";
+import ErrorWatch from "@/components/ErrorWatch";
 import NbNav from "@/components/NbNav";
 
 const DESC = "See which shops near you have products on discount today, with directions and a call button.";
@@ -34,6 +35,7 @@ export default function NearbyLayout({ children }) {
   if (origin) preconnect(origin);
   return (
     <div className="min-h-dvh bg-stone-50">
+      <ErrorWatch />
       <NbNav />
       {children}
     </div>

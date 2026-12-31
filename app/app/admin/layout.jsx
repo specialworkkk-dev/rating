@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import AdminFresh from "@/components/AdminFresh";
 import AppHeader from "@/components/AppHeader";
+import ErrorWatch from "@/components/ErrorWatch";
 import PwaRegister from "@/components/PwaRegister";
 import { appMetadata, appViewport } from "@/lib/appMeta";
 import { ADMIN_SECTIONS, can, canAny } from "@/lib/permissions";
@@ -20,6 +21,7 @@ export default async function AdminLayout({ children }) {
   }));
   return (
     <>
+      <ErrorWatch />
       <PwaRegister />
       <Suspense>
         <AdminFresh />

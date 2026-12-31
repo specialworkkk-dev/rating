@@ -53,6 +53,14 @@ const AppSettingSchema = new mongoose.Schema(
     ecoAt: Date,
     ecoChangedAt: Date,
     ecoChangedBy: String,
+    // _id "queues": the three waiting lines (lib/queues.js), all off until the admin switches them on.
+    qPush: Boolean, // notifications in groups, several workers at once
+    qTaps: Boolean, // taps, likes and banner counts wait in Redis
+    qVisits: Boolean, // the customers of a day are counted in Redis
+    qChangedAt: Date,
+    qChangedBy: String,
+    qTick: Date, // when the every-minute job last came by
+    qSave: { at: Date, saved: Number, ms: Number }, // the last time waiting counts were saved
     // _id "ads": the master switch of the paid banners in the Nearby Deals app (missing = on; with no campaigns nothing shows anyway).
     adsOff: Boolean,
     adsOffs: { type: [{ _id: false, from: String, to: { type: String, default: null } }], default: undefined }, // the days all banners were off (to: null = still): paid shop banners lost them
