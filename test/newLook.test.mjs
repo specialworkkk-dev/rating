@@ -2,13 +2,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { NO_OPTS, OPT_KEYS } from "../lib/nearbyOptsCore.js";
+import { NO_OPTS, OPT_KEYS, readOpts } from "../lib/nearbyOptsCore.js";
 
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
-test("the new look is off by default and has a field to be saved in", () => {
-  assert.equal(NO_OPTS.newLook, false);
-  assert.match(read("models/AppSetting.js"), new RegExp(`\\b${OPT_KEYS.newLook}\\b`));
+test("each look has its own switch, off by default, with a field to be saved in", () => {
+  for (const k of ["lookCustomer", "lookLari"]) {
+    assert.equal(NO_OPTS[k], false);
+    assert.match(read("models/AppSetting.js"), new RegExp(`\\b${OPT_KEYS[k]}\\b`));
+  }
+});
+
+test("the first version's one switch counts only until each look has been set on its own", () => {
+  const looks = (d) => { const o = readOpts(d); return [o.lookCustomer, o.lookLari, o.feed]; };
+  assert.deepEqual(looks(null), [false, false, false]);
+  assert.deepEqual(looks({ optNewLook: true }), [true, true, false]);
+  assert.deepEqual(looks({ optNewLook: true, optLookCustomer: false }), [false, true, false]);
+  assert.deepEqual(looks({ optNewLook: false, optLookLari: true }), [false, true, false]);
 });
 
 test("every style rule of the new look names one of its own classes", () => {

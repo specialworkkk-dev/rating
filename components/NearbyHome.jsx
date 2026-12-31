@@ -52,16 +52,17 @@ async function readAll(lang) {
 export default async function NearbyHome({ lang }) {
   const building = process.env.NEXT_PHASE === "phase-production-build"; // never wait for the database while building
   // The admin's switches come first, and are read fresh: the list is made by them, and an old one would stay in the page for half an hour.
-  const [eco, opts] = building ? [{ on: false }, { lightPage: false, feed: false, newLook: false }] : await Promise.all([getEconomy({ fresh: true }), getOpts({ fresh: true })]);
+  const [eco, opts] = building ? [{ on: false }, { lightPage: false, feed: false, lookCustomer: false, lookAt: 0 }] : await Promise.all([getEconomy({ fresh: true }), getOpts({ fresh: true })]);
   const [found, ads, featured] = building ? [null, [], []] : await readAll(lang);
   const all = found && opts.feed ? trimCards(found) : found; // the products feed sends ten products of a shop, not all of them
   await (all?.length ? builtOnce(lang, true) : keepShort());
+  if (opts.unsure) await keepShort(); // the switches could not be read: the page is made again soon, with the right ones
   // "Lighter first page" (off unless the admin switched it on): the page carries only the first shops, and the app asks for the rest
   // the moment it is idle. The shops come already in the order the app shows them, so the first screen is the same.
   const partial = Boolean(opts.lightPage && all && all.length > LIGHT_FIRST);
   const shops = partial ? all.slice(0, LIGHT_FIRST) : all;
   return (
-    <NearbyShell lang={lang} look={Boolean(opts.newLook)}>
+    <NearbyShell lang={lang} look={Boolean(opts.lookCustomer)} lookAt={opts.lookAt}>
       {shops ? null : <script dangerouslySetInnerHTML={{ __html: EARLY }} />}
       <NearbyApp initialShops={shops} initialAds={ads} initialFeatured={featured} initialEco={Boolean(eco.on)} initialFeed={Boolean(opts.feed)} generatedAt={shops ? Date.now() : 0} partial={partial} />
     </NearbyShell>

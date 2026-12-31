@@ -8,7 +8,7 @@ import { connectDB } from "@/lib/db";
 import { getPosterBrand } from "@/lib/posterBrand";
 import { shopFromAccessCookie, validSlug } from "@/lib/dealsAccess";
 import { nearbyUrl } from "@/lib/nearbyPromoCore";
-import { getOpts } from "@/lib/nearbyOpts";
+import { getLook } from "@/lib/nearbyOpts";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { pauseReason } from "@/lib/shop";
@@ -42,7 +42,7 @@ export default async function DealsPosterPage({ params }) {
       ) : (
         <ShopPoster slug={shop.slug} name={shop.name} area={shop.dealsLocation?.area || ""} url={nearbyUrl(base, shop.slug)} lang={lang} w={w} brand={brand ? { text: brand.text, logo: brand.logo } : null} />
       );
-  if ((await getOpts()).newLook) return <LkFrame slug={slug} name={shop.name} lang={lang} t={t} active="poster" qr={qrTab} poster={t.dlTabPoster} boost={access.boostOn ? t.tabBoost : null}>{screen}</LkFrame>;
+  if ((await getLook()).lookLari) return <LkFrame slug={slug} name={shop.name} lang={lang} t={t} active="poster" qr={qrTab} poster={t.dlTabPoster} boost={access.boostOn ? t.tabBoost : null}>{screen}</LkFrame>;
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
       <div className="flex items-center gap-3">

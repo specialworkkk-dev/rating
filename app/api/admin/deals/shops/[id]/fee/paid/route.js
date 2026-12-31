@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
-import { cleanDueDay } from "@/lib/dealsBillingCore";
+import { cleanDealsFee, cleanDueDay } from "@/lib/dealsBillingCore";
 import { markPaid } from "@/lib/feeDesk";
 import { bad, readJson } from "@/lib/http";
 import { requireApiPerm } from "@/lib/session";
 
 /**
- * The shop has paid: its next due date moves one month on (from today, or from the old date if that is still ahead), so it leaves the overdue
- * list, and the payment is kept for the Payments page. Body: { due, fee? } as the admin saw them, so a double click or a second admin can't move
- * it twice.
+ * The shop has paid: its next due date moves one month on from the old one (from today when the shop was hidden since), and the payment is kept
+ * for the Payments page. Body: { due, fee? } as the admin saw them, so a double click or a second admin can't move it twice. Optional:
+ * { from, to, amount? }, the first and last day this payment is for, chosen by the admin.
  */
 export async function POST(req, { params }) {
   const { user, error } = await requireApiPerm("deals");
@@ -17,6 +17,13 @@ export async function POST(req, { params }) {
   const body = await readJson(req);
   const due = cleanDueDay(body.due);
   if (!due) return bad("Missing the due date");
-  const r = await markPaid(id, { due, fee: body.fee }, user.email);
+  const own = {};
+  if (body.from != null || body.to != null) {
+    own.from = body.from ?? "";
+    own.to = body.to ?? "";
+    own.amount = cleanDealsFee(body.amount);
+    if (own.amount === undefined) return bad("Type the amount paid in rupees, 1 or more.");
+  }
+  const r = await markPaid(id, { due, fee: body.fee }, user.email, own);
   return r.error ? bad(r.error, r.status) : Response.json(r);
 }

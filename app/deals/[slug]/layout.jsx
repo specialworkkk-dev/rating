@@ -2,7 +2,7 @@ import DealsRegister from "@/components/DealsRegister";
 import ErrorWatch from "@/components/ErrorWatch";
 import "@/components/look/look.css";
 import { validSlug } from "@/lib/dealsAccess";
-import { getOpts } from "@/lib/nearbyOpts";
+import { getLook } from "@/lib/nearbyOpts";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }) {
 }
 /** The colour of the phone's own top bar goes with the look that is on. */
 export async function generateViewport() {
-  return { themeColor: (await getOpts()).newLook ? "#064e3b" : "#0369a1" };
+  return { themeColor: (await getLook()).lookLari ? "#064e3b" : "#0369a1" };
 }
 
 /** A shop's own small page: no menu, no links to anything else. */

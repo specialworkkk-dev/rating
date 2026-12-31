@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { copyText } from "@/lib/bannerCaption";
 import { mayNudge, nudgeDelayMs } from "@/lib/nearbyInstall";
 import { installState, useNearbyInstall } from "@/components/useNearbyInstall";
+import LkIcon from "@/components/look/LkIcon";
 import { useNb } from "@/components/NbLang";
 import { useBackLayers } from "@/components/useBackLayers";
 
@@ -23,7 +24,7 @@ export function InstallChip() {
   const { kind, install } = useNearbyInstall();
   if (!kind || kind === "installed" || kind === "none") return null;
   const press = () => (kind === "prompt" ? install() : window.dispatchEvent(new Event(OPEN)));
-  if (look) return <button type="button" onClick={press} className="lk-text !px-1 text-sm text-white">{t.installBtn.replace(/^⬇\s*/, "")}</button>;
+  if (look) return <button type="button" onClick={press} aria-label={t.installBtn.replace(/^⬇\s*/, "")} className="lk-inst"><LkIcon name="install" /><span aria-hidden="true">{t.installBtn.replace(/^⬇\s*/, "")}</span></button>;
   return (
     <button
       type="button"

@@ -14,6 +14,7 @@ const P = {
   sort: <path d="M7 4v16m0 0-3.5-3.5M7 20l3.5-3.5M17 20V4m0 0-3.5 3.5M17 4l3.5 3.5" />,
   clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.3 2" /></>,
   camera: <><path d="M4 8h3.5l1.5-2.5h6L16.5 8H20a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13.5" r="3.5" /></>,
+  install: <path d="M12 3.5v11m-4.5-4.5 4.5 4.5 4.5-4.5M4.5 16v3.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V16" />,
   plus: <path d="M12 5v14M5 12h14" />,
   edit: <path d="M4 20h4L19.5 8.5l-4-4L4 16zM13 7l4 4" />,
   bin: <path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5" />,

@@ -153,7 +153,7 @@ async function List({ q, me }) {
               <span className="min-w-0 flex-1 max-sm:basis-full">
                 {p.shopId ? <Link href={`/app/admin/shops/${p.shopId}?tab=lari`} className="font-medium underline">{p.name}</Link> : <span className="text-muted">{p.name}</span>}
                 <span className="block text-xs text-muted">
-                  {KIND[p.kind] || `${nth(p.month)} month`}
+                  {KIND[p.kind] || (p.months > 1 ? `${nth(p.month - p.months + 1)} to ${nth(p.month)} month` : `${nth(p.month)} month`)}
                   {p.from && p.to && ` · from ${dayText(p.from)}, next due ${dayText(p.to)}`}
                   {p.by && ` · marked by ${p.by}`}
                 </span>

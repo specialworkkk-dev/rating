@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import FeeActions from "@/components/FeeActions";
-import { btnSecondary, card } from "@/components/ui";
+import MarkPaid from "@/components/MarkPaid";
+import { card } from "@/components/ui";
 import { addMonthToKey, fmtRs } from "@/lib/dealsBillingCore";
 import { istToday } from "@/lib/dealsCore";
 
@@ -21,7 +22,7 @@ const monthsMissed = (due, today) => {
 
 /**
  * One page of the shops whose fixed monthly payment is late (`count` shops and `rupees` are over all pages).
- * "Mark paid" moves the due date a month on and the shop leaves the list.
+ * "Mark paid" moves the due date on, and the shop leaves the list unless that day has passed too.
  */
 export default function OverdueList({ rows: fromServer, count, rupees, canMark, canStop }) {
   const router = useRouter();
@@ -29,25 +30,13 @@ export default function OverdueList({ rows: fromServer, count, rupees, canMark, 
   const rows = fromServer.filter((r) => !gone.has(keyOf(r)));
   const paidNow = fromServer.filter((r) => gone.has(keyOf(r)));
   const [ask, setAsk] = useState(null);
-  const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
 
-  async function paid(r) {
-    setBusy(r.shopId);
-    setMsg(null);
-    try {
-      const res = await fetch(`/api/admin/deals/shops/${r.shopId}/fee/paid`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due: r.due, fee: r.fee }) });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Couldn’t save");
-      setGone((x) => new Set(x).add(keyOf(r)));
-      setMsg({ ok: true, text: `${r.name} marked paid. Next payment due ${dayName(json.due)}.` });
-      setAsk(null);
-      router.refresh();
-    } catch (e) {
-      setMsg({ ok: false, text: e.message });
-    } finally {
-      setBusy(null);
-    }
+  function paid(r, json) {
+    setGone((x) => new Set(x).add(keyOf(r)));
+    setMsg({ ok: true, text: `${r.name}: marked paid, ${fmtRs(Math.round(json.amount * 100))}. Next payment due ${dayName(json.due)}.${json.due < istToday() ? " That day has passed too, so it stays on this list." : ""}` });
+    setAsk(null);
+    router.refresh();
   }
 
   const left = count - paidNow.length;
@@ -81,21 +70,14 @@ export default function OverdueList({ rows: fromServer, count, rupees, canMark, 
                     due {dayName(r.due)}{!r.stopped && <> · {r.daysLate} day{r.daysLate === 1 ? "" : "s"} late</>}
                     {!r.stopped && monthsMissed(r.due, istToday()) > 1 && <span className="block text-xs">{monthsMissed(r.due, istToday())} monthly payments missed</span>}
                   </p>
-                  {canMark && !r.stopped &&
-                    (ask === r.shopId ? (
-                      <span className="flex gap-2">
-                        <button type="button" disabled={busy === r.shopId} onClick={() => paid(r)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy === r.shopId ? "…" : "Yes, paid"}</button>
-                        <button type="button" onClick={() => setAsk(null)} className={`${btnSecondary} !px-3 !py-1.5 !text-xs`}>Cancel</button>
-                      </span>
-                    ) : (
-                      <button type="button" onClick={() => setAsk(r.shopId)} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white">Mark paid</button>
-                    ))}
+                  {canMark && !r.stopped && r.desk && ask !== r.shopId && <button type="button" onClick={() => { setMsg(null); setAsk(r.shopId); }} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white">Mark paid</button>}
+                  {canMark && !r.stopped && r.desk && ask === r.shopId && <MarkPaid key={r.due} d={r.desk} onPaid={(json) => paid(r, json)} onCancel={() => setAsk(null)} />}
                   {r.desk && <FeeActions d={r.desk} canStop={canStop} />}
                 </div>
               </li>
             ))}
           </ul>
-          {canMark && <p className="text-xs text-muted">Mark paid moves the next due date one month on from today, and the shop leaves this list. To set a different date, open the shop’s Deals tab.</p>}
+          {canMark && <p className="text-xs text-muted">Mark paid moves the due date one month on from the old due date. If the shop was hidden after that date, the month starts on the day it pays. You can also set the dates yourself.</p>}
         </>
       )}
     </div>

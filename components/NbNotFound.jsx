@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import NearbyShell from "@/components/NearbyShell";
-import { lastLook } from "@/components/look/LkMark";
+import { askLook } from "@/components/look/LkMark";
 import { cleanNbLang, NB_COOKIE, nbt } from "@/lib/nearbyLang";
 
 /** The language of this phone: the one it chose (a cookie), else its own (Hindi or Gujarati), else English. */
@@ -20,14 +20,14 @@ function phoneLang() {
  */
 export default function NbNotFound() {
   const [lang, setLang] = useState("en");
-  const [look, setLook] = useState(null); // the look this phone saw last (this page can't ask)
+  const [look, setLook] = useState({ on: null, at: 0 }); // not known until the answer comes (this page is built once)
   useEffect(() => {
     setLang(phoneLang());
-    setLook(lastLook());
+    askLook().then(setLook);
   }, []);
   const t = nbt(lang);
   return (
-    <NearbyShell lang={lang} look={look}>
+    <NearbyShell lang={lang} look={look.on} lookAt={look.at}>
       <div className="space-y-3 rounded-3xl bg-white px-5 py-10 text-center shadow-sm ring-1 ring-stone-200">
         <p className="text-4xl" aria-hidden="true">🏷️</p>
         <h1 className="text-xl font-bold">{t.nfTitle}</h1>

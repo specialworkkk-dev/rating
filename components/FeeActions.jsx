@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import MarkPaid from "@/components/MarkPaid";
 import { btnSecondary } from "@/components/ui";
-import { addMonthToKey, fmtRs } from "@/lib/dealsBillingCore";
+import { fmtRs } from "@/lib/dealsBillingCore";
 import { dueWhenBack } from "@/lib/feeCore";
 import { dayText, feeMessage } from "@/lib/feeMessage";
 import { VENDOR_LANGS, whatsappDigits, whatsappLink } from "@/lib/vendorMessage";
@@ -22,7 +23,7 @@ function MoneyLine({ m, d }) {
   return (
     <>
       <p>
-        Used {m.used} of {days(m.of)} of this month. {days(m.days)} not used, worth <b data-testid="fee-left">{rs(m.rupees)}</b>.
+        Used {m.used} of {days(m.of)} of this {m.own ? "payment" : "month"}. {days(m.days)} not used, worth <b data-testid="fee-left">{rs(m.rupees)}</b>.
       </p>
       {!m.known && <p className="text-xs text-amber-800">The app has no record of a payment for these days. If they are free days (the first month), no money goes back.</p>}
     </>
@@ -104,7 +105,7 @@ export default function FeeActions({ d, canMark = false, canStop = false }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {canMark && !d.stopped && d.due && <button type="button" onClick={() => setOpen("paid")} className={dark}>Mark paid</button>}
+        {canMark && !d.stopped && d.due && <button type="button" onClick={() => { setMsg(null); setOpen("paid"); }} className={dark}>Mark paid</button>}
         {canStop && (d.stopped ? <button type="button" onClick={() => look("show")} className={dark}>Show again</button> : <button type="button" onClick={() => look("stop")} className={small}>Stop showing</button>)}
         {canStop && d.stopped && !settled && d.money?.rupees > 0 && <button type="button" onClick={() => look("settle")} className={small}>{d.money.state === "owes" ? `They paid ${rs(d.money.rupees)}` : "Money returned"}</button>}
         {canStop && d.stopped && settled && <button type="button" onClick={() => setOpen("unsettle")} className={small}>{settled === "paid" ? "Not paid after all" : "Money not returned"}</button>}
@@ -130,10 +131,7 @@ export default function FeeActions({ d, canMark = false, canStop = false }) {
         </div>
       )}
       {open === "paid" && (
-        <div className={box}>
-          <p>{d.name} paid {rs(d.fee)}? The next payment will be due on <b>{dayText(addMonthToKey(late ? d.today : d.due))}</b>.</p>
-          <Yes tone="bg-emerald-700" onClick={() => call(`/api/admin/deals/shops/${d.shopId}/fee/paid`, {}, (j) => `Marked paid. Next payment due ${dayText(j.due)}.`)}>Yes, paid</Yes>
-        </div>
+        <MarkPaid key={d.due} d={d} onCancel={() => setOpen(null)} onPaid={(j) => { setMsg({ ok: true, text: `Marked paid, ${rs(j.amount)}. Next payment due ${dayText(j.due)}.` }); setOpen(null); router.refresh(); }} />
       )}
       {["stop", "show", "settle"].includes(open) && !now && <p className="text-sm text-muted">Working out the amount…</p>}
       {open === "stop" && now && (

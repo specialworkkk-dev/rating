@@ -21,7 +21,7 @@ export default function LkFrame({ slug, name, lang, t, active = null, qr = null,
   ].filter(Boolean);
   return (
     <NbLangProvider lang={lang} look>
-      <LkMark on />
+      <LkMark on watch={false} />
       <div lang={lang} className="lk lk-lari">
         <header className="lk-head">
           <div className="lk-head-in !max-w-2xl">

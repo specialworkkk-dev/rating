@@ -14,9 +14,10 @@ export function RemovePayment({ id, name, amount, kind }) {
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
   async function remove() {
     setBusy(true);
-    setMsg("");
+    setErr("");
     try {
       const res = await fetch(`/api/admin/deals/payments/${id}`, { method: "DELETE" });
       const json = await res.json().catch(() => ({}));
@@ -24,14 +25,20 @@ export function RemovePayment({ id, name, amount, kind }) {
       setMsg(kind !== "month" ? "Removed." : json.due ? `Removed. The due date is ${dayText(json.due)} again.` : "Removed. The due date was changed since, so it stays as it is.");
       router.refresh();
     } catch (e) {
-      setMsg(e.message);
+      setErr(e.message);
     } finally {
       setBusy(false);
       setAsk(false);
     }
   }
   if (msg) return <span role="status" className="text-xs text-muted">{msg}</span>;
-  if (!ask) return <button type="button" onClick={() => setAsk(true)} className="text-xs text-stone-600 underline">Remove</button>;
+  if (!ask)
+    return (
+      <>
+        <button type="button" onClick={() => setAsk(true)} className="text-xs text-stone-600 underline">Remove</button>
+        {err && <span role="alert" className="w-full text-xs text-red-800">{err}</span>}
+      </>
+    );
   return (
     <span className="flex w-full flex-wrap items-center gap-2 text-xs">
       <span>Remove {fmtRs(Math.round(amount * 100))} of {name}, marked by mistake?</span>

@@ -11,6 +11,8 @@ const ShopPaymentSchema = new mongoose.Schema(
     on: { type: String, required: true }, // the India day it was marked, "YYYY-MM-DD"
     from: String, // the days it is for: from this day...
     to: String, // ...to the next due date (that day is not included)
+    months: Number, // how many months it counts for (none: one)
+    days: Number, // only when the admin chose the days: how many
     was: String, // the due date before it, to put back when the payment is removed
     by: String, // who pressed the button
     shopGone: Boolean, // the shop was deleted: only the money is kept

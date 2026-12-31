@@ -12,7 +12,7 @@ import { dueState, rulesFor } from "@/lib/dealsBillingCore";
 import { categoriesFor, DEAL_DEFAULT_DAYS, istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
 import { getGuideFlags } from "@/lib/nearbyGuide";
-import { getOpts } from "@/lib/nearbyOpts";
+import { getLook } from "@/lib/nearbyOpts";
 import { lariOpts } from "@/lib/nearbyOptsCore";
 import { getSupportPhone } from "@/lib/supportPhone";
 import { imageStore } from "@/lib/imageStore";
@@ -46,13 +46,13 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
     reactionRowsOfShop(shop._id),
     shopNumbers(shop._id).catch(() => null), // a counting hiccup must never stop the products page from opening
     getGuideFlags(), // the admin's walking-help switch: the "Help customers find you" part shows only when it is on
-    getOpts(), // the optional new parts (all off until the admin switches them on)
+    getLook(), // the optional new parts (all off until the admin switches them on)
     slug ? getSupportPhone().catch(() => "") : "", // lari wala only: "Ask us to set it" for a phone that refuses its location
     Boost.find({ shopId: shop._id, status: "paid", endsOn: { $gte: istToday() } }).select("type startsOn endsOn").lean().catch(() => []), // paid boosts still to run: warn if the products end first
   ]);
   // The new lari-screen parts are for lari wala only (the password link), never for a shop owner's own page.
   const lari = slug ? lariOpts(opts, shop.newScreen) : null;
-  const look = Boolean(slug && opts.newLook); // the new look, also for lari wala only
+  const look = Boolean(slug && opts.lookLari); // the new look, also for lari wala only
   const slots = slotsView(await photoSlotsOf(shop, settings)); // product-photo slots (off unless the admin switched them on)
   const counts = tally([...found, ...ended].map((d) => String(d._id)), reactRows); // likes, shares and clicks, per product
   const deals = found.map((d) => ({ ...ownerDeal(d), stats: counts[String(d._id)] }));

@@ -10,7 +10,7 @@ import { card, fmtDateTime } from "@/components/ui";
 import { connectDB } from "@/lib/db";
 import { shopFromAccessCookie, validSlug } from "@/lib/dealsAccess";
 import { ratingStats } from "@/lib/dealsRatingCount";
-import { getOpts } from "@/lib/nearbyOpts";
+import { getLook } from "@/lib/nearbyOpts";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
@@ -129,7 +129,7 @@ export default async function DealsRatingsPage({ params, searchParams }) {
           )}
         </>
       );
-  if ((await getOpts()).newLook) return <LkFrame slug={slug} name={shop.name} lang={lang} t={t} active="qr" qr={tabLabel} poster={access.shopPoster ? t.dlTabPoster : null} boost={access.boostOn ? t.tabBoost : null}>{screen}</LkFrame>;
+  if ((await getLook()).lookLari) return <LkFrame slug={slug} name={shop.name} lang={lang} t={t} active="qr" qr={tabLabel} poster={access.shopPoster ? t.dlTabPoster : null} boost={access.boostOn ? t.tabBoost : null}>{screen}</LkFrame>;
   return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
       <div className="flex items-center gap-3">

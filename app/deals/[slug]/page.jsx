@@ -13,7 +13,7 @@ import { connectDB } from "@/lib/db";
 import { tidySlug } from "@/lib/dealsCore";
 import { shopFromAccessCookie, touchSeen, validSlug } from "@/lib/dealsAccess";
 import { failKey, loginHelpState } from "@/lib/dealsLockout";
-import { getOpts } from "@/lib/nearbyOpts";
+import { getLook } from "@/lib/nearbyOpts";
 import { tr } from "@/lib/ownerLang";
 import { getOwnerLang } from "@/lib/ownerLangServer";
 import { shopNumbers } from "@/lib/dealsNumbers";
@@ -35,7 +35,7 @@ export default async function DealsLinkPage({ params }) {
   await connectDB();
   const lang = await getOwnerLang();
   const t = tr(lang);
-  const { newLook } = await getOpts(); // the new look (Admin → Deals): the same page, drawn differently
+  const { lookLari: newLook } = await getLook(); // the new look (Admin → Deals): the same page, drawn differently
   const words = Object.fromEntries(Object.entries(t).filter(([k]) => k.startsWith("dl")));
 
   const shop = await shopFromAccessCookie(slug);

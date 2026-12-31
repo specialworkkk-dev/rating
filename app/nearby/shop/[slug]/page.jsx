@@ -12,7 +12,7 @@ import NearbyShell from "@/components/NearbyShell";
 import LkIcon from "@/components/look/LkIcon";
 import { Face } from "@/components/look/LkParts";
 import { plain } from "@/components/look/words";
-import { getOpts } from "@/lib/nearbyOpts";
+import { getLook } from "@/lib/nearbyOpts";
 import { fillNb, nbt, pl } from "@/lib/nearbyLang";
 import { langFromRequest } from "@/lib/nearbyLangServer";
 import { rankShops } from "@/lib/nearbyRank";
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }) {
 
 export default async function NearbyShopPage({ params }) {
   const { slug } = await params;
-  const [s, { walk }, { newLook }] = await Promise.all([getShopDeals(slug), getGuideFlags(), getOpts()]);
+  const [s, { walk }, { lookCustomer: newLook, lookAt }] = await Promise.all([getShopDeals(slug), getGuideFlags(), getLook()]);
   if (!s) {
     const tidy = tidySlug(slug);
     if (tidy && tidy !== slug) redirect(`/nearby/shop/${tidy}`); // a link forwarded with a full stop or bracket stuck to it
@@ -61,7 +61,7 @@ export default async function NearbyShopPage({ params }) {
   };
   if (newLook)
     return (
-      <NearbyShell lang={lang} look>
+      <NearbyShell lang={lang} look lookAt={lookAt}>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
         <div className="space-y-5 pb-4">
           <section className="space-y-3">
@@ -70,7 +70,7 @@ export default async function NearbyShopPage({ params }) {
               <Face s={s} className="!h-16 !w-16" />
               <div className="min-w-0 flex-1">
                 <h1 className="text-2xl leading-tight font-extrabold break-words">{s.name}</h1>
-                <p className="text-[0.9375rem] text-[var(--lk-soft)]">{[s.address, s.area].filter(Boolean).join(", ")}</p>
+                <p className="text-[0.9375rem] break-words text-[var(--lk-soft)]">{[s.address, s.area].filter(Boolean).join(", ")}</p>
                 <NearbyHours hours={s.hours} className="mt-0.5 !text-sm" />
                 {(s.popular || s.going > 0) && (
                   <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm font-bold text-[var(--lk-green)]">
@@ -94,7 +94,7 @@ export default async function NearbyShopPage({ params }) {
       </NearbyShell>
     );
   return (
-    <NearbyShell lang={lang}>
+    <NearbyShell lang={lang} lookAt={lookAt}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
     <div className="space-y-4">
       <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-4 pt-4 pb-5 text-white shadow-lg lg:mx-0 lg:mt-3 lg:rounded-[2rem] lg:px-10 lg:py-8">

@@ -105,7 +105,7 @@ export default async function AdminDealsPage({ searchParams }) {
   return (
     <div className="space-y-5">
       <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
-      <AdminNewLook key={String(opts.newLook)} initial={opts.newLook} />
+      <AdminNewLook key={`${opts.lookCustomer}${opts.lookLari}`} initial={{ lookCustomer: opts.lookCustomer, lookLari: opts.lookLari }} />
       <AdminDeals key={`${key}|${guide.walk}`} guide={guide} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price, slotsOn: shared.slotsOn, slots: shared.slots }} view={{ q, sort, range, on: onlyOn, page, pages, total, per: PER, summary }}>
         <AdminNearbyOptions initial={opts} />
       </AdminDeals>

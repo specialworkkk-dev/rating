@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, addMonthToKey, dayDiff } from "../lib/dealsBillingCore.js";
 import { overdueRows, totalFee } from "../lib/dealsOverdueCore.js";
-import { backStatus, backUpdate, dueWhenBack, feeMoney, isLate, moneyOf, repeatSteps, stoppedOn, withNext } from "../lib/feeCore.js";
+import { backStatus, backUpdate, dueWhenBack, feeMoney, isLate, moneyOf, payPeriod, payStart, repeatSteps, stoppedOn, withNext } from "../lib/feeCore.js";
 import { feeMessage, resultLine } from "../lib/feeMessage.js";
 import { paymentEnding } from "../lib/planEnding.js";
 import { tr } from "../lib/ownerLang.js";
@@ -80,6 +80,11 @@ test("who paid again: shops still in their month are not counted as lost", () =>
   assert.equal(repeatSteps(withNext([s(1)], "2027-01-10"))[0].percent, null);
 });
 
+test("a shop whose monthly price was removed counts as “did not pay again” once its last paid month is over", () => {
+  const s = (until) => ({ id: "x", name: "x", paid: 1, fee: 0, due: null, until });
+  assert.deepEqual(withNext([s("2027-01-09"), s("2027-01-10"), s(null)], "2027-01-10").map((x) => x.next), ["no", "waiting", "waiting"]);
+});
+
 test("messages: low numbers are left out, all three languages are filled in", () => {
   assert.equal(resultLine("en", { open: 42, directions: 9 }), "In the last 30 days your shop was opened *42 times* and customers asked for directions *9 times*.");
   assert.equal(resultLine("en", { open: 9, directions: 9 }), "");
@@ -98,4 +103,36 @@ test("payment pop-up: from two days before up to the due day", () => {
   const at = (day) => paymentEnding({ dealsFee: 149, dealsDue: "2027-01-01" }, new Date(`${day}T09:00:00+05:30`))?.daysLeft ?? null;
   assert.deepEqual(["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"].map(at), [null, 2, 1, 0, null]);
   assert.equal(paymentEnding({ dealsDue: "2027-01-01" }, new Date("2027-01-01T09:00:00Z")), null);
+});
+
+test("a late shop pays from its old due date; from today only if it was hidden since", () => {
+  const today = "2027-01-20";
+  const shop = (more) => ({ status: "active", dealsLimit: 10, dealsFee: 149, dealsDue: "2027-01-10", ...more });
+  assert.equal(payStart(shop(), today), "2027-01-10");
+  assert.equal(payStart(shop({ dealsDue: "2027-02-01" }), today), "2027-02-01", "paid early: added after the days it has");
+  assert.equal(payStart(shop({ offDays: [{ from: "2027-01-12", to: "2027-01-15" }] }), today), today);
+  assert.equal(payStart(shop({ offDays: [{ from: "2026-12-12", to: "2027-01-09" }] }), today), "2027-01-10", "hidden before it was due: no difference");
+  assert.equal(payStart(shop({ trialEndsAt: "2027-01-14T00:00:00Z", status: "trial" }), today), today, "its trial is over: hidden now");
+  assert.equal(payStart(shop({ dealsDue: null }), today), null);
+  assert.deepEqual(payPeriod({ fee: 149, due: "2027-01-10", start: "2027-01-10", today }), { from: "2027-01-10", to: "2027-02-10", amount: 149, months: 1 });
+});
+
+test("days chosen by the admin: whole months at the full price, other days in proportion, and nothing that moves the date back", () => {
+  const p = (from, to, fee = 149) => payPeriod({ fee, due: "2027-01-10", start: "2027-01-10", today: "2027-01-20", from, to });
+  assert.deepEqual(p("2027-01-10", "2027-02-09"), { from: "2027-01-10", to: "2027-02-10", amount: 149, months: 1, days: 31 });
+  assert.deepEqual(p("2027-01-10", "2027-04-09", 149.5), { from: "2027-01-10", to: "2027-04-10", amount: 448.5, months: 3, days: 90 });
+  assert.deepEqual(p("2027-01-10", "2027-01-19"), { from: "2027-01-10", to: "2027-01-20", amount: 48, months: 1, days: 10 });
+  assert.ok(p("2027-01-10", "2027-01-10").amount > 0);
+  for (const [a, b] of [["2027-02-10", "2027-02-01"], ["2026-12-10", "2027-01-09"], ["", "2027-02-01"], ["2027-01-10", undefined], ["2027-02-31", "2027-03-05"], ["2027-01-10", "2029-06-01"], ["2030-01-01", "2030-01-31"]]) assert.ok(p(a, b).error, `${a} ${b}`);
+});
+
+test("money left of days the admin chose is worked out from those days, not from a calendar month", () => {
+  const shop = (day, more) => paused(day, { dealsDue: "2027-04-10", dealsLastPay: { from: "2027-01-10", to: "2027-04-10", was: "2027-01-10", amount: 400, days: 90, months: 3 }, ...more });
+  const m = moneyOf(shop("2027-01-19"));
+  assert.deepEqual([m.state, m.used, m.of, m.days, m.rupees, m.known], ["left", 10, 90, 80, 356, true]);
+  assert.equal(moneyOf(shop("2027-04-09")).state, "even");
+  assert.equal(moneyOf(shop("2027-04-12")).state, "owes");
+  assert.deepEqual([moneyOf(shop("2027-01-04")).days, moneyOf(shop("2027-01-04")).rupees], [95, 424], "all of it, and 5 days of the month before");
+  const gap = shop("2027-01-04", { dealsLastPay: { from: "2027-01-10", to: "2027-04-10", was: "2027-01-08", amount: 400, days: 90 } });
+  assert.deepEqual([moneyOf(gap).days, moneyOf(gap).rupees], [93, 414], "two days between the payments were never paid");
 });

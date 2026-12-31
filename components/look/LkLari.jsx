@@ -58,6 +58,7 @@ function AddPage({ v, onClose }) {
     document.body.style.overflow = "hidden";
     box.current?.focus();
     const key = (e) => {
+      if (document.querySelector("[data-plan-popup]")) return; // the payment card is on top of this page: the keys are for it
       if (e.key === "Escape") return onClose();
       if (e.key !== "Tab" || !box.current) return;
       // Keep Tab inside the page: the list behind it is covered.
@@ -211,6 +212,9 @@ export default function LkLari(v) {
     addOpenFor = on ? v.who : null;
     setAdding(on);
   };
+  useEffect(() => {
+    if (!adding) addOpenFor = null; // closed for whatever reason (also: fresh data came in the moment the product was saved): it must not open again by itself
+  }, [adding]);
   useBackLayers(adding ? 1 : 0, () => show(false)); // the phone's Back button closes the page, what was typed stays
   // Added: back to the list, where the new product is on top.
   const wasSaving = useRef(false);
@@ -242,7 +246,7 @@ export default function LkLari(v) {
     <>
       {loc && !v.editingLoc ? (
         <>
-          <p>{[loc.address, loc.area].filter(Boolean).join(", ")}</p>
+          <p className="break-words">{[loc.address, loc.area].filter(Boolean).join(", ")}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => v.setEditingLoc(true)} className="lk-btn flex-1">{w.dlChangeLoc}</button>
             <a href={`https://www.google.com/maps?q=${loc.lat},${loc.lng}`} target="_blank" rel="noopener noreferrer" className="lk-btn flex-1">{plain(w.dlCheckMap)}</a>
