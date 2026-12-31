@@ -104,6 +104,10 @@ const ShopSchema = new mongoose.Schema(
     // When the shop was last paused, for the "delete within 90 days" reminder.
     pausedAt: Date,
     pausedFrom: String, // "trial" or "active": what it was when it was paused
+    // The days this shop was off, India days "YYYY-MM-DD": not charged per product, and lost for a paid boost (lib/offDaysCore.js).
+    offDays: { type: [{ _id: false, from: String, to: String }], default: undefined }, // times that are over
+    shownOn: String, // the last day the admin changed the plan while the shop was on: it can't have been off before the next day
+    dealsOffFrom: String, // Nearby Deals was switched off for this shop (limit 0) from this day
     // The owner's answer to the "delete feedback older than 2 months?" pop-up:
     // asked again 2 months after answering; "later" snoozes it for a week.
     feedbackReminder: { answeredAt: Date, snoozeUntil: Date },

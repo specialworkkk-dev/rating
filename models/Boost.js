@@ -33,6 +33,7 @@ const BoostSchema = new mongoose.Schema(
     approvedBy: String,
     paidAt: Date,
     paidBy: String,
+    shopGone: Boolean, // the shop was deleted: only the kind, the days and the money are kept, for the totals
     endedAt: Date, // when it was rejected or cancelled
   },
   { timestamps: true, versionKey: false }

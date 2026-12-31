@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import { cleanDealsLimit, DEALS_LIMIT_MAX, DEAL_MAX_DAYS } from "@/lib/dealsCore";
 import { cleanDealsDays, cleanDealsPrice, PRICE_MAX } from "@/lib/dealsBillingCore";
 import { bad, readJson } from "@/lib/http";
+import { limitUpdate, OFF_FIELDS } from "@/lib/offDaysCore";
 import { cleanSlots, SLOTS_MAX } from "@/lib/photoSlotsCore";
 import { requireApiPerm } from "@/lib/session";
 import Shop from "@/models/Shop";
@@ -59,6 +60,12 @@ export async function PATCH(req, { params }) {
     out = { price: n };
   }
   await connectDB();
+  if (key === "dealsLimit") {
+    // Switched off (0) or on again: the days in between are not charged.
+    const before = await Shop.findById(id).select(OFF_FIELDS).lean();
+    if (!before) return bad("Shop not found", 404);
+    update = limitUpdate(before, out.dealsLimit);
+  }
   const res = await Shop.updateOne({ _id: id }, update);
   if (!res.matchedCount) return bad("Shop not found", 404);
   clearNearbyCache();

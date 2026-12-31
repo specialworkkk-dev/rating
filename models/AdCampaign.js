@@ -18,6 +18,7 @@ const AdCampaignSchema = new mongoose.Schema(
     endsOn: { type: String, required: true },
     area: { lat: Number, lng: Number, km: Number }, // only for customers whose phone is inside this circle
     paused: { type: Boolean, default: false },
+    pauses: { type: [{ _id: false, from: String, to: { type: String, default: null } }], default: undefined }, // a banner bought through Boost: the days it was paused (to: null = still), given back in the money-back calculator
     order: { type: Number, default: 0 },
     price: Number, // what the advertiser pays (₹), for the admin's own records
     paid: { type: Boolean, default: false },

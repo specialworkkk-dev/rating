@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { clearAdminShops } from "@/lib/adminHome";
 import { connectDB } from "@/lib/db";
 import { addMonthToKey, cleanDueDay } from "@/lib/dealsBillingCore";
 import { istToday } from "@/lib/dealsCore";
@@ -22,5 +23,6 @@ export async function POST(req, { params }) {
   const next = addMonthToKey(seen >= today ? seen : today, 1);
   const res = await Shop.updateOne({ _id: id, dealsFee: { $gt: 0 }, dealsDue: seen }, { $set: { dealsDue: next } });
   if (!res.matchedCount) return bad("This shop’s due date has just changed. Refresh the page.", 409);
+  await clearAdminShops(); // the "unpaid" list on the Shops page
   return Response.json({ ok: true, due: next });
 }

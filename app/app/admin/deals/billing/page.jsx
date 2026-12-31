@@ -125,7 +125,7 @@ export default async function DealsBillingPage({ searchParams }) {
         </ul>
       )}
       {list.pages > 1 && <Pagination page={list.page} pages={list.pages} total={list.total} pageSize={PER} sizes={false} noun="shops" hrefFor={(n) => hrefFor(n, flat.page)} />}
-      <p className="text-xs text-muted">A day is charged for each India calendar day a product is on the app, including the day it was added. A product removed early stops being charged from the next day. Days the product was hidden by you are not charged. Payment is collected outside the app.</p>
+      <p className="text-xs text-muted">A day is charged for each India calendar day a product is on the app, including the day it was added. A product removed early stops being charged from the next day. Days the product was hidden by you, or its shop was off (paused, plan ended, or Nearby Deals switched off for it), are not charged. Payment is collected outside the app.</p>
     </div>
   );
 }

@@ -78,7 +78,7 @@ test("boost refund: the unused days' share of what was paid, today counting as u
   assert.equal(back("2026-12-31"), 120);
   assert.equal(back("2027-01-03"), 0);
   assert.equal(back("2027-02-01"), 0);
-  assert.deepEqual(refundFor({ price: 100, days: 3, startsOn: today }, today), { price: 100, days: 3, used: 1, left: 2, amount: 67 });
+  assert.deepEqual(refundFor({ price: 100, days: 3, startsOn: today }, today), { price: 100, days: 3, used: 1, left: 2, lost: 0, lostAmount: 0, amount: 67 });
   assert.equal(refundFor({ price: 0, days: 5, startsOn: today }, today).amount, 0);
 });
 

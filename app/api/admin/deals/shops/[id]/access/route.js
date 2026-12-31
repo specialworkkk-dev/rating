@@ -4,6 +4,7 @@ import { clearNearbyCache } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
 import { checkPassword } from "@/lib/dealsAccessCore";
 import { bad, readJson } from "@/lib/http";
+import { limitUpdate, OFF_FIELDS } from "@/lib/offDaysCore";
 import { requireApiPerm } from "@/lib/session";
 import DealsAccess from "@/models/DealsAccess";
 import Shop from "@/models/Shop";
@@ -26,7 +27,7 @@ export async function PUT(req, { params }) {
   const { on } = body;
   const password = typeof body.password === "string" ? body.password.trim() : body.password; // the owner's phone may add a space at the end, so spaces at the ends never count
   await connectDB();
-  const shop = await Shop.findById(id).select("dealsLimit").lean();
+  const shop = await Shop.findById(id).select(OFF_FIELDS).lean();
   if (!shop) return bad("Shop not found", 404);
   const current = await DealsAccess.findById(id).lean();
 
@@ -45,7 +46,7 @@ export async function PUT(req, { params }) {
   const doc = await DealsAccess.findOneAndUpdate({ _id: id }, { $set: set, $inc: { ver: 1 } }, { upsert: true, new: true }).lean();
   let limit;
   if (doc.on && doc.hash && !(shop.dealsLimit > 0)) {
-    await Shop.updateOne({ _id: id, $or: [{ dealsLimit: { $lte: 0 } }, { dealsLimit: null }, { dealsLimit: { $exists: false } }] }, { $set: { dealsLimit: STARTING_LIMIT } });
+    await Shop.updateOne({ _id: id, $or: [{ dealsLimit: { $lte: 0 } }, { dealsLimit: null }, { dealsLimit: { $exists: false } }] }, limitUpdate(shop, STARTING_LIMIT)); // (the days it was switched off are not charged)
     clearNearbyCache();
     limit = STARTING_LIMIT;
   }

@@ -15,6 +15,7 @@ const NearbyRemindSchema = new mongoose.Schema(
 
 NearbyRemindSchema.index({ sentAt: 1, notifyAt: 1 });
 NearbyRemindSchema.index({ pushId: 1 });
+NearbyRemindSchema.index({ dealId: 1 }); // a product's last day moved, or its shop was deleted
 NearbyRemindSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.models.NearbyRemind || mongoose.model("NearbyRemind", NearbyRemindSchema);

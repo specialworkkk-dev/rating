@@ -11,7 +11,7 @@ import { cleanKeep, cleanUpdate } from "@/lib/dealsUpdateCore";
 import { bad, readJson } from "@/lib/http";
 import { HOUR, rateLimit, tooMany } from "@/lib/rateLimit";
 import { isShopActive } from "@/lib/shop";
-import { deleteProductReactions } from "@/lib/dealReactions";
+import { deleteProductReactions, followLastDay } from "@/lib/dealReactions";
 import { deleteImage } from "@/lib/imageStore";
 import { photoSlotsOf, slotsView } from "@/lib/photoSlots";
 import { requireShopOwner } from "@/lib/dealsAccess";
@@ -82,6 +82,7 @@ export async function PUT(req, { params }) {
     await undo(); // never show days that aren't on the bill
     throw e;
   }
+  await followLastDay(deal._id, c.data.endsAt, purgeAt); // its likes, shares, clicks and reminders stay as long as it does
   clearNearbyLists();
   return Response.json({ deal: ownerDeal(deal) });
 }

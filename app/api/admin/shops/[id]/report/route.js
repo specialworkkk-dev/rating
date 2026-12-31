@@ -28,7 +28,7 @@ export async function GET(req, { params }) {
   const now = new Date();
   const sheets = reportSheets(data, { now, by: user.name || user.email || "" });
   const body = csv ? reportCsv(sheets) : buildWorkbook(sheets);
-  await Shop.updateOne({ _id: id }, { $set: { closingReportAt: now } }); // the delete button needs a report made in the last hours
+  await Shop.updateOne({ _id: id }, { $set: { closingReportAt: now } }, { timestamps: false }); // the delete button needs a report made in the last hours
 
   const day = new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
   return new Response(body, {

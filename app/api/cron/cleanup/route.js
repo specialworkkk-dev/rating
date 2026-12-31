@@ -4,6 +4,8 @@ import { connectDB } from "@/lib/db";
 import { getRawKeepMonths } from "@/lib/dataSettings";
 import { runDailyBurns } from "@/lib/token";
 import { refreshAllDiscounts } from "@/lib/holdDiscount";
+import { keepReactions } from "@/lib/dealReactions";
+import { keepOffDays } from "@/lib/dealsBilling";
 import { ensureIndexes } from "@/lib/ensureIndexes";
 import { deleteUnusedOfferPhotos } from "@/lib/imageStore";
 import { closeVisitDays, deleteClosedVisits } from "@/lib/visits";
@@ -49,6 +51,22 @@ export async function GET(req) {
   } catch (err) {
     visits = { error: String(err?.message || err).slice(0, 200) };
   }
+  // The day a shop was switched off, for shops from before it was kept.
+  let offDays;
+  try {
+    offDays = await keepOffDays();
+  } catch (err) {
+    offDays = { error: String(err?.message || err).slice(0, 200) };
+  }
+  console.log("[off-days]", JSON.stringify(offDays));
+  // Likes and "Remind me" of products that were kept longer: before the database deletes them by their old date.
+  let reactions;
+  try {
+    reactions = await keepReactions();
+  } catch (err) {
+    reactions = { error: String(err?.message || err).slice(0, 200) };
+  }
+  console.log("[reactions]", JSON.stringify(reactions));
   const result = await cleanupAll({ months: await getRawKeepMonths(), budgetMs: Math.max(0, Math.min(35_000, 48_000 - (Date.now() - started))) });
   console.log("[cleanup]", JSON.stringify(result));
   // Re-check every linked wallet's RBT balance for the owners' hold discount.
@@ -120,5 +138,5 @@ export async function GET(req) {
     visits.deleteError = String(err?.message || err).slice(0, 200);
   }
   console.log("[visits]", JSON.stringify(visits));
-  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, shopPhotos, linkStats, indexes, visits });
+  return Response.json({ ...result, tokenBurn, holdDiscount, photos, dealPhotos, shopPhotos, linkStats, reactions, offDays, indexes, visits });
 }

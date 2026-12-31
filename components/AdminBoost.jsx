@@ -70,7 +70,11 @@ function BoostRow({ b, onChanged, setMsg }) {
   return (
     <article className={`${card} space-y-3 ${waiting ? "ring-2 ring-sky-200" : ""}`} data-testid="admin-boost-row" data-status={b.status} data-state={b.state}>
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/app/admin/shops/${b.shopId}`} className="min-w-0 flex-1 truncate text-base font-bold underline-offset-2 hover:underline">{b.shopName || b.shopSlug}</Link>
+        {b.gone ? (
+          <span className="min-w-0 flex-1 truncate text-base font-bold text-stone-500">{b.shopName}</span>
+        ) : (
+          <Link href={`/app/admin/shops/${b.shopId}`} className="min-w-0 flex-1 truncate text-base font-bold underline-offset-2 hover:underline">{b.shopName || b.shopSlug}</Link>
+        )}
         <span className={`rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${b.notShown ? TONE.requested : TONE[b.state] || TONE.ended}`}>{b.notShown ? (b.notShown === "off" ? "Not shown: banners off" : "Paused") : STATE_WORD[b.state] || b.state}</span>
       </div>
       <p className="text-sm text-stone-700">
@@ -85,14 +89,17 @@ function BoostRow({ b, onChanged, setMsg }) {
       </p>
       <Track state={b.state} />
       {b.notShown && (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-notshown">⏸ {b.notShown === "off" ? "All banners are switched off" : "You paused this banner on the Ads page"}, so customers don’t see it. The paid days keep counting. <Link href="/app/admin/deals/ads" className="underline">Open Ads</Link></p>
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-notshown">⏸ {b.notShown === "off" ? "All banners are switched off" : "You paused this banner on the Ads page"}, so customers don’t see it. The days it is off are added to the money back. <Link href="/app/admin/deals/ads" className="underline">Open Ads</Link></p>
       )}
       {b.noProducts && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-noproducts">⚠ This shop has no product on show right now, so there is nothing to show in the app yet. {b.status === "paid" ? "It will show as soon as the shop adds one." : "Ask the shop to add a product before you take the money."}</p>}
       {!b.noProducts && b.coversTill && b.coversTill < b.endsOn && ["scheduled", "live"].includes(b.state) && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-short">⚠ This shop’s products end on {day(b.coversTill)}, but this boost runs till {day(b.endsOn)}. After that it has nothing to show. Ask the shop to press “Keep them” on their Boost page.</p>
       )}
       {["requested", "approved", "scheduled", "live"].includes(b.state) && (b.shopOff || (b.planEnds && b.planEnds < b.endsOn)) && (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-plan">⚠ {b.shopOff ? "This shop is paused or its plan has ended, so it is not shown." : `This shop’s plan ends on ${day(b.planEnds)}, before this boost ends on ${day(b.endsOn)}. After that it is not shown.`} Renew the plan first.</p>
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-plan">⚠ {b.shopOff ? "This shop is paused or its plan has ended, so it is not shown." : `This shop’s plan ends on ${day(b.planEnds)}, before this boost ends on ${day(b.endsOn)}. After that it is not shown.`} Renew the plan first.{b.shopOff && waiting ? " It can’t be started before that." : ""}</p>
+      )}
+      {b.refund?.lost > 0 && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" data-testid="admin-boost-lost">⚠ Customers could not see it on {b.refund.lost} of its {b.refund.days} paid day{b.refund.days === 1 ? "" : "s"} (shop off or banner paused).{b.refund.price > 0 && ` Those days are worth ${inr(b.refund.lostAmount)}.${b.state === "ended" ? " Give it back yourself if you agree; the app moves no money." : ""}`}</p>
       )}
       {waiting && <p className="text-xs text-stone-600">When it starts, the shop’s products are kept running till {day(b.endsOn)}, and the shop can’t remove its last one.</p>}
       {b.status === "cancelled" && b.refundDue != null && (
@@ -158,7 +165,7 @@ function BoostRow({ b, onChanged, setMsg }) {
         <div className="space-y-1 rounded-xl bg-emerald-50 px-3 py-2 text-emerald-950 ring-1 ring-emerald-200" data-testid="boost-refund">
           {b.refund.price > 0 ? (
             <>
-              <p className="text-sm">Paid {inr(b.refund.price)} for {b.refund.days} day{b.refund.days === 1 ? "" : "s"} · used {b.refund.used} (today counts) · left {b.refund.left}</p>
+              <p className="text-sm">Paid {inr(b.refund.price)} for {b.refund.days} day{b.refund.days === 1 ? "" : "s"} · used {b.refund.used} (today counts) · left {b.refund.left}{b.refund.lost > 0 ? ` (with ${b.refund.lost} not shown)` : ""}</p>
               <p className="text-xl font-extrabold">Give back {inr(b.refund.amount)}</p>
               <p className="text-xs">{inr(b.refund.price)} × {b.refund.left} ÷ {b.refund.days}. The app moves no money: send it to the shop yourself.</p>
             </>

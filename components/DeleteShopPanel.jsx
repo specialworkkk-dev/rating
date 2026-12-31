@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { fmtDay, TYPE_NAMES } from "@/lib/boostCore";
+import { fmtRs } from "@/lib/dealsBillingCore";
 import { fmtNum } from "@/lib/format";
 import { btnSecondary, card } from "./ui";
 
 /** Admin: download a copy of a shop's data, then delete the shop and everything stored for it. */
-export default function DeleteShopPanel({ shop, counts }) {
+export default function DeleteShopPanel({ shop, counts, money: initialMoney }) {
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,7 +18,9 @@ export default function DeleteShopPanel({ shop, counts }) {
   const [making, setMaking] = useState("");
   const [reportError, setReportError] = useState("");
   const [skip, setSkip] = useState(false); // only offered when the report could not be made
-  const ready = Boolean(made) || skip;
+  const [money, setMoney] = useState(initialMoney); // what is still open with this shop (lib/shopMoney.js)
+  const [settled, setSettled] = useState(false); // "I have noted the money back"
+  const ready = (Boolean(made) || skip) && (!(money?.refund > 0) || settled);
 
   // The report is fetched here (not opened as a link), so we know it really was made before the delete button turns on.
   async function makeReport(format) {
@@ -51,11 +55,15 @@ export default function DeleteShopPanel({ shop, counts }) {
     const res = await fetch(`/api/admin/shops/${shop.id}`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirm: typed, ...(skip && !made ? { withoutReport: true } : {}) }),
+      body: JSON.stringify({ confirm: typed, refundSeen: money?.refund || 0, ...(skip && !made ? { withoutReport: true } : {}) }),
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
     if (!res?.ok) {
       setBusy(false);
+      if (json?.money) {
+        setMoney(json.money); // it changed since this page was opened: look again
+        setSettled(false);
+      }
       return setError(json?.error || "Couldn’t delete. Please try again.");
     }
     router.replace(`/app/admin?deleted=${encodeURIComponent(json.name)}`);
@@ -118,8 +126,42 @@ export default function DeleteShopPanel({ shop, counts }) {
         </details>
       </div>
 
+      {money && (money.boosts.length > 0 || money.missed.length > 0 || money.fee || money.bills.length > 0) && (
+        <div className="space-y-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200" data-testid="closing-money">
+          <p className="font-medium">Money to settle with this shop</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {money.boosts.map((b) => (
+              <li key={b.id}>
+                {TYPE_NAMES[b.type]} boost, {fmtDay(b.startsOn)} to {fmtDay(b.endsOn)}: {b.price > 0 ? <>paid {fmtRs(b.price * 100)}, used {b.back.used} of {b.back.days} day{b.back.days === 1 ? "" : "s"}, <b>give back {fmtRs(b.back.amount * 100)}</b></> : "free, nothing to give back"}. It stops when you delete the shop.
+              </li>
+            ))}
+            {money.missed.map((b) => (
+              <li key={b.id}>
+                {TYPE_NAMES[b.type]} boost, {fmtDay(b.startsOn)} to {fmtDay(b.endsOn)}, is over, but customers could not see it on {b.back.lost} of its {b.back.days} days. Those days are worth {fmtRs(b.back.lostAmount * 100)}: give it back if you agree.
+              </li>
+            ))}
+            {money.fee && (
+              <li>
+                Fixed monthly price {fmtRs(money.fee.amount * 100)}: {money.fee.due ? <>due {fmtDay(money.fee.due)}{money.fee.state === "late" && <b>, {-money.fee.days} day{money.fee.days === -1 ? "" : "s"} late</b>}</> : "no due date set"}.
+              </li>
+            )}
+            {money.bills.map((b) => (
+              <li key={b.month}>
+                Products, {b.open ? "this month so far" : b.month}: {fmtRs(b.paise)} (the app doesn’t know if it was paid).
+              </li>
+            ))}
+          </ul>
+          {money.refund > 0 && (
+            <label className="flex items-start gap-2 font-medium">
+              <input type="checkbox" checked={settled} onChange={(e) => setSettled(e.target.checked)} className="mt-1" data-testid="refund-seen" />
+              <span>I have noted that {fmtRs(money.refund * 100)} goes back to the shop. The app moves no money.</span>
+            </label>
+          )}
+        </div>
+      )}
+
       <form onSubmit={remove} className="space-y-3 rounded-xl bg-red-50 p-4 text-sm ring-1 ring-red-200">
-        <p className="font-medium">2. Delete{!ready && <span className="ml-2 text-xs font-normal text-red-700">(download the report first)</span>}</p>
+        <p className="font-medium">2. Delete{!ready && <span className="ml-2 text-xs font-normal text-red-700">({made || skip ? "confirm the money back first" : "download the report first"})</span>}</p>
         <ul className="list-disc space-y-0.5 pl-5 text-stone-700">
           <li>
             the shop <b>{shop.name}</b> and its rating page (QR posters will show “not found”)
@@ -130,6 +172,7 @@ export default function DeleteShopPanel({ shop, counts }) {
             </li>
           ))}
           <li>all its daily, monthly and all-time figures</li>
+          <li>its boosts, banners and product bills; only their days and amounts stay in your totals, without the shop’s name</li>
           <li>{shop.owner ? `the owner’s login (${shop.owner.email})` : "no owner login to remove"}</li>
         </ul>
         <label className="block">

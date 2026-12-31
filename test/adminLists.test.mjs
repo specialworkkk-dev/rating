@@ -109,3 +109,11 @@ test("shop search boxes: name and area are one text; Boost also looks at the lin
   assert.equal(SCREENS.boost.perm, "deals_billing");
   for (const k of ["share", "ads", "building", "pin"]) assert.equal(SCREENS[k].perm, "deals");
 });
+
+test("shops that stopped long ago or have not paid for long: one list, what must go first on top, the late ones counted", () => {
+  const rows = [shop("1", { unpaidSince: "2026-09-01" }), shop("2", { deleteBy: day(9).toISOString() }), shop("3"), shop("4", { deleteBy: day(-3).toISOString() })];
+  const v = view({ status: "closed" }, rows);
+  assert.deepEqual(v.ids, ["4", "2", "1"]);
+  assert.deepEqual([v.lists.delete.count, v.lists.delete.late, v.lists.unpaid.count], [2, 1, 1]);
+  assert.equal(v.counts.all, 4);
+});

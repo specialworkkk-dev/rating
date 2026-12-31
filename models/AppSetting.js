@@ -55,6 +55,7 @@ const AppSettingSchema = new mongoose.Schema(
     ecoChangedBy: String,
     // _id "ads": the master switch of the paid banners in the Nearby Deals app (missing = on; with no campaigns nothing shows anyway).
     adsOff: Boolean,
+    adsOffs: { type: [{ _id: false, from: String, to: { type: String, default: null } }], default: undefined }, // the days all banners were off (to: null = still): paid shop banners lost them
     adsChangedAt: Date,
     adsChangedBy: String,
     // _id "posterbrand": the "Nearby Deals" badge (logo + line) printed above the QR on posters of shops the admin switched it on for.

@@ -11,6 +11,7 @@ import { formatINR } from "@/lib/pricing";
 import { telHref } from "@/lib/phone";
 import { adminShopsPage } from "@/lib/adminHome";
 import { readView } from "@/lib/adminShopsCore";
+import { DELETE_REMINDER_DAYS, DELETE_WITHIN_DAYS } from "@/lib/deleteShop";
 import { getServiceAlerts } from "@/lib/services";
 import { getSupportInfo } from "@/lib/supportPhone";
 
@@ -33,7 +34,8 @@ export default async function AdminHome({ searchParams }) {
     lists.due.count > 0 && { key: "due", text: `${shopsWord(lists.due)} with the trial ended or payment due`, href: "/app/admin?status=due", cta: "Show them", ...some(lists.due, "plan") },
     lists.spike.count > 0 && { key: "spike", text: `Google taps jumped on ${shopsWord(lists.spike)}`, ...some(lists.spike, "overview") },
     lists.burst.count > 0 && { key: "burst", text: `Unusual rating activity on ${shopsWord(lists.burst)}`, ...some(lists.burst, "overview") },
-    lists.delete.count > 0 && { key: "delete", text: `${lists.delete.count} stopped ${lists.delete.count === 1 ? "shop is" : "shops are"} due for data deletion`, ...some(lists.delete, "danger") },
+    lists.delete.count > 0 && { key: "delete", text: `${lists.delete.count} stopped ${lists.delete.count === 1 ? "shop is" : "shops are"} due for data deletion${lists.delete.late ? `, ${lists.delete.late} already past the ${DELETE_WITHIN_DAYS} days we promise` : ""}`, href: "/app/admin?status=closed", cta: "Show all", ...some(lists.delete, "danger") },
+    lists.unpaid.count > 0 && { key: "unpaid", text: `${shopsWord(lists.unpaid)} on a fixed monthly price unpaid for over ${DELETE_REMINDER_DAYS} days. Closed? Pause it, then delete its data`, href: "/app/admin?status=closed", cta: "Show all", ...some(lists.unpaid, "plan") },
   ].filter(Boolean);
 
   const hrefFor = (n) => {
@@ -83,6 +85,12 @@ export default async function AdminHome({ searchParams }) {
       </div>
 
       {counts.all > 0 && <AdminShopFilters counts={counts} />}
+      {status === "closed" && (
+        <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-red-200" data-testid="closed-list">
+          <b>Shops that stopped or have not paid for a long time.</b> We promise to delete a closed shop’s data within {DELETE_WITHIN_DAYS} days. Nothing is deleted by itself: open the shop, then “Danger zone”.{" "}
+          <Link href="/app/admin" className="font-semibold underline">Show all shops</Link>
+        </p>
+      )}
 
       {counts.all === 0 ? (
         <p className={`${card} text-center text-muted`}>No shops yet. Add your first one.</p>
@@ -101,7 +109,8 @@ export default async function AdminHome({ searchParams }) {
               !s.googlePlaceId && ["⚠ no Place ID", "bg-stone-200 text-stone-700"],
               s.spike && ["⚠ Google spike", "bg-amber-500 text-white", `${s.spike.count} Google taps ${s.spike.label} vs about ${s.spike.normal}/day`],
               s.bursts > 0 && ["⚠ unusual activity", "bg-amber-100 text-amber-900"],
-              s.deleteBy && [`🗑 delete by ${fmtDate(s.deleteBy)}`, "bg-red-100 text-red-800", "Stopped long ago. If the shop has left, download a copy if needed and delete it."],
+              s.unpaidSince && [`₹ unpaid since ${fmtDate(s.unpaidSince)}`, "bg-amber-100 text-amber-900", "Its fixed monthly price has not been marked as paid since then. If the shop has closed, pause it and delete its data."],
+              s.deleteBy && [new Date(s.deleteBy) < new Date() ? `🗑 delete now (was due ${fmtDate(s.deleteBy)})` : `🗑 delete by ${fmtDate(s.deleteBy)}`, new Date(s.deleteBy) < new Date() ? "bg-red-600 text-white" : "bg-red-100 text-red-800", "Stopped long ago. If the shop has left, download a copy if needed and delete it."],
               s.activity.unread > 0 && [`${s.activity.unread} unread`, "bg-red-600 text-white"],
             ].filter(Boolean);
             return (

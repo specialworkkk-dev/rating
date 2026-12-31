@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { adDays, isAdImage } from "@/lib/ads";
 import { cleanAd } from "@/lib/adsCore";
+import { pressSwitch } from "@/lib/offDaysCore";
 import { connectDB } from "@/lib/db";
 import { clearNearbyCache } from "@/lib/deals";
 import { bad, readJson } from "@/lib/http";
@@ -53,6 +54,8 @@ export async function PUT(req, { params }) {
       if (!Number.isFinite(n) || Math.abs(n) > 1e6) return bad("Invalid order");
       set.order = Math.round(n);
     }
+    // A banner a shop paid for: the days it is paused are written down, so they can be given back.
+    if (before.boostId && ("paused" in set || before.paused)) set.pauses = pressSwitch(before.pauses, before.paused, before.updatedAt, "paused" in set ? set.paused : before.paused);
     await AdCampaign.updateOne({ _id: id }, { $set: set });
     clearNearbyCache();
     return Response.json({ ok: true });

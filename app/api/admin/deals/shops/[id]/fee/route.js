@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { clearAdminShops } from "@/lib/adminHome";
 import { connectDB } from "@/lib/db";
 import { cleanDealsFee, cleanDueDay } from "@/lib/dealsBillingCore";
 import { bad, readJson } from "@/lib/http";
@@ -28,5 +29,6 @@ export async function PUT(req, { params }) {
   const seen = body.seenFee === undefined ? {} : { dealsFee: body.seenFee === null ? null : Number(body.seenFee), dealsDue: body.seenDue || null };
   const res = await Shop.updateOne({ _id: id, ...seen }, update);
   if (!res.matchedCount) return bad("This shop’s price or due date has just changed. Refresh the page.", 409);
+  await clearAdminShops(); // the "unpaid" list on the Shops page
   return Response.json({ ok: true, fee, due: fee == null ? null : due });
 }

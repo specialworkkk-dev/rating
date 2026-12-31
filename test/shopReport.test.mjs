@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { monthInsights, plainWords, reportCsv, reportSheets } from "../lib/shopReportCore.js";
+import { boostMoney, monthInsights, plainWords, reportCsv, reportSheets } from "../lib/shopReportCore.js";
 import { buildWorkbook } from "../lib/xlsx.js";
 
 const data = (over = {}) => ({
@@ -82,4 +82,17 @@ test("a fixed-fee shop and a shop without Deals", () => {
   const none = reportSheets(data({ products: [], dealMonths: [], deals: null })).find((s) => s.sheetName === "Money and plan");
   assert.ok(!none.rows.some((r) => /Nearby Deals/.test(r[0])));
   assert.ok(none.rows.some((r) => /Payment records/.test(r[0])));
+});
+
+test("boosts are in the closing report: what was paid, what was given back, what goes back now", () => {
+  const b = (x) => ({ type: "featured", area: "My area", startsOn: "2026-05-01", endsOn: "2026-05-05", days: 5, price: 200, status: "paid", open: false, used: 5, lost: 0, refund: null, views: 1, clicks: 0, ...x });
+  const boosts = [b({ lost: 1, lostAmount: 40, used: 4 }), b({ status: "cancelled", used: 2, refund: 120 }), b({ type: "banner", open: true, used: 1, refund: 160 }), b({ status: "rejected", used: null })];
+  assert.deepEqual(boostMoney(boosts), { count: 3, paid: 600, given: 120, due: 160, missed: 40 });
+  const sheets = reportSheets(data({ boosts }));
+  const sheet = sheets.find((s) => s.sheetName === "Boosts and banners");
+  assert.equal(sheet.rows.length, 4);
+  assert.ok(sheet.rows.every((r) => r.length === sheet.columns.length));
+  assert.match(reportCsv(sheets), /Money back if the shop closes today/);
+  assert.ok(!reportSheets(data()).some((s) => s.sheetName === "Boosts and banners"));
+  assert.ok(buildWorkbook(sheets).length > 1000);
 });

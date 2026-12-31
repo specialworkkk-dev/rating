@@ -8,6 +8,7 @@ import BillingPanel from "@/components/BillingPanel";
 import BoostShopPanel from "@/components/BoostShopPanel";
 import CopyButton from "@/components/CopyButton";
 import DeleteShopPanel from "@/components/DeleteShopPanel";
+import { closingMoney } from "@/lib/shopMoney";
 import OwnerForm from "@/components/OwnerForm";
 import PosterBrandPanel from "@/components/PosterBrandPanel";
 import QrPoster from "@/components/QrPoster";
@@ -262,6 +263,6 @@ async function LariTab({ doc, shop }) {
 }
 
 async function DangerTab({ doc, shop }) {
-  const [totals, feedbackCount] = await Promise.all([getTotals(doc._id), Feedback.countDocuments({ shopId: doc._id })]);
-  return <DeleteShopPanel shop={shop} counts={{ ratings: totals.ratings, feedback: feedbackCount, scans: totals.scans + (totals.direct || 0) }} />;
+  const [totals, feedbackCount, money] = await Promise.all([getTotals(doc._id), Feedback.countDocuments({ shopId: doc._id }), closingMoney(doc._id)]);
+  return <DeleteShopPanel shop={shop} money={money} counts={{ ratings: totals.ratings, feedback: feedbackCount, scans: totals.scans + (totals.direct || 0) }} />;
 }
