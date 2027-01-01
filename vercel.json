@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "env -i PATH=\"$PATH\" HOME=\"$HOME\" npm test && npm run build",
   "regions": ["bom1"],
   "crons": [{ "path": "/api/cron/cleanup", "schedule": "30 21 * * *" }, { "path": "/api/cron/backup", "schedule": "0 23 * * *" }]
 }
