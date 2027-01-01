@@ -77,8 +77,8 @@ const nextConfig = {
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self), payment=()" }],
       },
       {
-        source: "/deals/:path*",
-        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
+        source: "/deals/:path*", // (the microphone: a lari owner adds a product by speaking, components/SpeakProduct.jsx)
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self), payment=()" }],
       },
       {
         source: "/app/:path*",

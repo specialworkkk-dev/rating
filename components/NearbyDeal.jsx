@@ -11,6 +11,7 @@ import { openProduct, react } from "@/components/nearbyTap";
 import { note, teach } from "@/components/nearbyTaste";
 import { keepCopy } from "@/components/nearbySavedCopies";
 import { shareOut, useSaved } from "@/components/useNearbySaved";
+import { useSoldToday } from "@/components/NearbyToday";
 import { LkSavedRow, LkTile } from "@/components/look/LkParts";
 
 export const inr = (n) => (n == null ? "" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -132,6 +133,7 @@ export function OffBadge({ percent, className = "" }) {
  * small copy; `full` (the opened product) shows the photo itself.
  */
 export function Photo({ d, className = "", fill = false, pad = "p-2", eager = false, first = false, zoom = false, full = false }) {
+  const sold = useSoldToday(d);
   const cat = d.category ? categoryById(d.category) : null;
   const small = thumbUrl(d.imageUrl);
   const [broken, setBroken] = useState(null); // the small copy that would not load: the photo itself is shown instead
@@ -141,7 +143,7 @@ export function Photo({ d, className = "", fill = false, pad = "p-2", eager = fa
     if (usable && src === usable) setBroken(usable);
   };
   return (
-    <div className={`relative overflow-hidden bg-gradient-to-b ${d.category && CAT_TINT[d.category] ? CAT_TINT[d.category] : "from-stone-100 to-white"} ${className}`}>
+    <div className={`relative overflow-hidden bg-gradient-to-b ${d.category && CAT_TINT[d.category] ? CAT_TINT[d.category] : "from-stone-100 to-white"}${sold ? " opacity-60 grayscale" : ""} ${className}`}>
       {d.imageUrl ? (
         <>
           {/* the blurred copy is the small one: never a second big download */}
@@ -159,7 +161,8 @@ export function Photo({ d, className = "", fill = false, pad = "p-2", eager = fa
 export function TimeChip({ d, className = "" }) {
   const { t } = useNb();
   const e = endsIn(d.endsAt);
-  return <span suppressHydrationWarning className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-extrabold tracking-wide uppercase ${TONE[e.tone]} ${className}`}>{e.tone === "red" ? "⏰ " : ""}{endsLabel(t, e.days)}</span>;
+  const sold = useSoldToday(d);
+  return <span suppressHydrationWarning data-testid={sold ? "sold-today" : undefined} className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-extrabold tracking-wide uppercase ${sold ? "bg-stone-900 text-white" : TONE[e.tone]} ${className}`}>{sold ? t.soldOut : `${e.tone === "red" ? "⏰ " : ""}${endsLabel(t, e.days)}`}</span>;
 }
 
 export function Price({ d, big = false }) {

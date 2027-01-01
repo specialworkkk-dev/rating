@@ -7,6 +7,7 @@ import { plain } from "@/components/look/words";
 import { useNb } from "@/components/NbLang";
 import { RemindButton } from "@/components/NearbyAlerts";
 import { Photo } from "@/components/NearbyDeal";
+import { HereLine, SoldNote } from "@/components/NearbyToday";
 import { rememberHeading } from "@/components/nearbyRecent";
 import { mapsUrl, tap } from "@/components/nearbyTap";
 import ShopFront from "@/components/ShopFront";
@@ -42,6 +43,7 @@ export default function LkSheet({ d, s, till, tel, canGo, overlay, dialog, close
               <b suppressHydrationWarning className={ends.days <= 1 ? "text-[var(--lk-red)]" : ""}>{endsLabel(t, ends.days)}</b>
               <span className="text-[var(--lk-soft)]">{t.validTill} {till}</span>
             </p>
+            <SoldNote d={d} className="lk-note" />
             {cat && <p className="lk-small">{cat.emoji} {cat[lang] || cat.en}</p>}
           </div>
 
@@ -50,6 +52,7 @@ export default function LkSheet({ d, s, till, tel, canGo, overlay, dialog, close
             <span className="min-w-0 flex-1">
               <b className="lk-two">{s.name}</b>
               <span className="lk-small lk-cut block">{s.distanceKm != null ? `${fillNb(t.away, { d: fmtDistT(t, s.distanceKm) })} · ` : ""}{s.area}</span>
+              <HereLine at={s.hereAt} className="!text-[0.8125rem]" />
             </span>
             <span className="shrink-0 text-sm font-bold text-[var(--lk-green)]">{t.allOffers}</span>
           </Link>

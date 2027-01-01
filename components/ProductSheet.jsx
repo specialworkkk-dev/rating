@@ -9,6 +9,8 @@ import { mapsUrl, react, tap, telHref, toast } from "@/components/nearbyTap";
 import { categoryById } from "@/lib/dealsCore";
 import { fillNb, fmtDistT, nbLocale } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
+import { HereLine, SoldNote } from "@/components/NearbyToday";
+import { soldToday } from "@/lib/todayCore";
 import LkSheet from "@/components/look/LkSheet";
 import { RemindButton } from "@/components/NearbyAlerts";
 import { beginNav } from "@/components/NbNav";
@@ -364,18 +366,20 @@ export default function ProductSheet() {
                 📍 {s.area}
                 {s.distanceKm != null ? ` · ${fillNb(t.away, { d: fmtDistT(t, s.distanceKm) })}` : ""}
               </span>
+              <HereLine at={s.hereAt} />
             </span>
             <span className="shrink-0 text-sm font-bold text-emerald-700">{t.allOffers}</span>
           </Link>
 
           {s.photoUrl && <ShopFront url={s.photoUrl} name={s.name} />}
 
-          <p className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-4 py-3 text-[15px] leading-snug font-extrabold text-amber-950">
+          <SoldNote d={d} className="rounded-2xl bg-stone-900 px-4 py-3 text-[15px] text-white" />
+          {!soldToday(d) && <p className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-4 py-3 text-[15px] leading-snug font-extrabold text-amber-950">
             <span className="text-2xl" aria-hidden="true">🎁</span>
             <span>
               {t.thisOfferWant} <span className="whitespace-nowrap rounded-md bg-emerald-700 px-1.5 py-0.5 text-white">{t.directions}</span> {t.shopWant2}
             </span>
-          </p>
+          </p>}
 
           {canGo && flags.walk && skipped && (
             <button type="button" onClick={() => { setWalkSkipped(false); setSkipped(false); setWalk(true); }} className="mx-auto block min-h-9 text-sm font-bold text-emerald-800 underline" data-testid="walk-again">{t.walkAgain}</button>

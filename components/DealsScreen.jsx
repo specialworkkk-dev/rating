@@ -55,7 +55,8 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
   const look = Boolean(slug && opts.lookLari); // the new look, also for lari wala only
   const slots = slotsView(await photoSlotsOf(shop, settings)); // product-photo slots (off unless the admin switched them on)
   const counts = tally([...found, ...ended].map((d) => String(d._id)), reactRows); // likes, shares and clicks, per product
-  const deals = found.map((d) => ({ ...ownerDeal(d), stats: counts[String(d._id)] }));
+  const mine = (d) => (lari?.sold ? ownerDeal(d) : { ...ownerDeal(d), soldOn: undefined }); // "Sold out today" only while the admin has it on
+  const deals = found.map((d) => ({ ...mine(d), stats: counts[String(d._id)] }));
   const endedDeals = ended.map((d) => ({ ...ownerDeal(d), stats: counts[String(d._id)] }));
   const rules = rulesFor(shop, settings); // how long a product may stay, and the price per product per day
   const loc = shop.dealsLocation;
@@ -74,7 +75,7 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
     <DealsManager
       // The app can show a saved copy of this page first and then bring fresh data; a new key makes the screen start from the fresh data.
       look={look}
-      key={`${look}|${istToday(now)}|${JSON.stringify(lari)}|${opts.newChips}|${shop.dealsCat || ""}|${slots.on}|${slots.limit}|${slots.photos.length}|${shop.dealsLimit}|${maxDays}|${holdTill}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area},${loc?.address}|${shop.dealsPhoto || ""}|${shop.dealsLandmark || ""}|${shop.dealsEntrance || ""}|${guide.walk ? 1 : 0}|${shop.publicPhone || ""}|${shop.dealsHours?.open || ""}${shop.dealsHours?.close || ""}${shop.dealsHours?.closedDay ?? ""}|${numbers ? `${numbers.today.open}.${numbers.today.directions}.${numbers.today.call}.${numbers.week.open}` : ""}|${deals.map((d) => `${d.id}${d.hidden}${d.oldPrice}.${d.newPrice}.${d.percent}.${d.category}.${d.endsAt}.${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}|${endedDeals.map((d) => d.id).join()}`}
+      key={`${look}|${istToday(now)}|${JSON.stringify(lari)}|${opts.newChips}|${shop.dealsCat || ""}|${slots.on}|${slots.limit}|${slots.photos.length}|${shop.dealsLimit}|${maxDays}|${holdTill}|${rules.price}|${bill.paise}|${fee?.amount}|${fee?.due}|${loc?.lat},${loc?.lng},${loc?.area},${loc?.address},${lari?.here && loc?.hereAt ? `${new Date(loc.hereAt).getTime()}${loc.areaCheck ? "?" : ""}` : ""}|${shop.dealsPhoto || ""}|${shop.dealsLandmark || ""}|${shop.dealsEntrance || ""}|${guide.walk ? 1 : 0}|${shop.publicPhone || ""}|${shop.dealsHours?.open || ""}${shop.dealsHours?.close || ""}${shop.dealsHours?.closedDay ?? ""}|${numbers ? `${numbers.today.open}.${numbers.today.directions}.${numbers.today.call}.${numbers.week.open}` : ""}|${deals.map((d) => `${d.id}${d.hidden}${d.oldPrice}.${d.newPrice}.${d.percent}.${d.category}.${d.endsAt}.${d.soldOn || ""}.${d.stats.likes}.${d.stats.shares}.${d.stats.clicks}`).join()}|${endedDeals.map((d) => d.id).join()}`}
       slots={slots}
       slug={slug}
       boost={longestBooking(boosts.map((b) => ({ type: b.type, startsOn: b.startsOn, endsOn: b.endsOn })))}
@@ -89,7 +90,7 @@ export default async function DealsScreen({ shop, lang, slug = null }) {
       limit={shop.dealsLimit}
       initialDeals={deals}
       initialEnded={endedDeals}
-      initialLocation={Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null}
+      initialLocation={Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "", ...(loc.hereAt ? { hereAt: new Date(loc.hereAt).toISOString() } : {}), ...(loc.areaCheck ? { areaCheck: true } : {}) } : null}
       initialShopPhoto={shop.dealsPhoto || null}
       guideOn={guide.walk}
       initialLandmark={shop.dealsLandmark || ""}

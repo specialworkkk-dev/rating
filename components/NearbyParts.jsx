@@ -9,6 +9,7 @@ import Link from "next/link";
 import { fillNb, fmtDistT } from "@/lib/nearbyLang";
 import { useNb } from "@/components/NbLang";
 import NearbyHours from "@/components/NearbyHours";
+import { HereLine, SoldTag } from "@/components/NearbyToday";
 import DirectionsButton from "@/components/DirectionsButton";
 import { OffBadge, Photo, inr } from "@/components/NearbyDeal";
 import { openProduct } from "@/components/nearbyTap";
@@ -77,6 +78,7 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
             {s.distanceKm != null ? ` · ${fmtDistT(t, s.distanceKm)}` : ""}
           </p>
           <NearbyHours hours={s.hours} className="mt-0.5" />
+          <HereLine at={s.hereAt} className="mt-0.5" />
           {s.going > 0 && <p className="mt-0.5 text-xs font-bold text-emerald-800" data-testid="going-today">{fillNb(t.goingToday, { n: s.going })}</p>}
           <p className="mt-1 flex flex-wrap gap-1.5">
             {sponsor && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-amber-900 uppercase ring-1 ring-amber-300" data-testid="sponsored-tag">{t.sponsored}</span>}
@@ -94,6 +96,7 @@ export function ShopCard({ s, i = 0, sponsor = null }) {
             <span className="nb-photo relative block overflow-hidden ring-1 ring-stone-200">
               <OffBadge percent={d.percent} />
               <Photo d={d} full={one} fill zoom pad="p-1" className={`nb-photo ${one ? "aspect-[16/10]" : "aspect-[4/5]"}`} />
+              <SoldTag d={d} className="absolute bottom-1.5 left-1.5" />
             </span>
             <span className="mt-1.5 line-clamp-2 block text-sm leading-snug font-semibold">{d.name}</span>
             <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
@@ -142,6 +145,7 @@ export function TodaysPick({ pick }) {
           </p>
           <p className="truncate text-sm text-stone-700">{s.name} · {fmtDistT(t, s.distanceKm)}</p>
           <NearbyHours hours={s.hours} />
+          <HereLine at={s.hereAt} />
           <p className="mt-1 text-xs font-semibold text-emerald-800">{reason === "ending" ? t.pickEnding : t.pickNear}</p>
         </div>
       </div>
@@ -181,6 +185,7 @@ export function HeadingBack({ entries, shops, proof }) {
                 <Photo d={d} className="nb-photo size-16 shrink-0 rounded-lg" pad="p-0.5" />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-sm font-semibold">{d.name}</span>
+                  <SoldTag d={d} className="inline-block" />
                   <span className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
                     {d.newPrice != null && <b className="text-base font-extrabold">{inr(d.newPrice)}</b>}
                     {d.oldPrice != null && <s className="text-xs text-stone-500">{inr(d.oldPrice)}</s>}

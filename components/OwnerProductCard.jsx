@@ -74,6 +74,15 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
   const [editing, setEditing] = useState(false);
   const [quickBusy, setQuickBusy] = useState(false);
   const [quickErr, setQuickErr] = useState(null);
+  const [soldBusy, setSoldBusy] = useState(false);
+  const sold = ended ? null : update?.sold; // lari wala, while the admin has it on: "Sold out today"
+  async function flipSold() {
+    setSoldBusy(true);
+    setQuickErr(null);
+    const out = await sold.set(!sold.on);
+    setSoldBusy(false);
+    if (out) setQuickErr(out);
+  }
   const today = update?.minEnds;
   const endDay = istToday(new Date(d.endsAt));
   const tomorrow = today ? nextDay(today) : null;
@@ -96,7 +105,7 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
   const save = d.oldPrice != null && d.newPrice != null && d.oldPrice > d.newPrice ? d.oldPrice - d.newPrice : null;
   if (look)
     return (
-      <LkProduct {...{ d, w, endLabel, daysLeft, onRemove, removing, removeError, ended, editing, quickBusy, quickErr }} quick={quickEnd ? quick : null} onEdit={update ? () => setEditing(true) : null} onPhoto={() => setOpen(true)}>
+      <LkProduct {...{ d, w, endLabel, daysLeft, onRemove, removing, removeError, ended, editing, quickBusy, quickErr, soldBusy }} sold={sold && { on: sold.on, flip: flipSold, text: endDay <= today ? w.dlSoldLast : w.dlSoldOn }} quick={quickEnd ? quick : null} onEdit={update ? () => setEditing(true) : null} onPhoto={() => setOpen(true)}>
         {update && editing && <ProductUpdate d={d} w={w} lang={update.lang} ended={ended} minEnds={update.minEnds} maxEnds={update.maxEnds} price={update.price} categories={update.categories} onSave={saveUpdate} onClose={() => setEditing(false)} />}
         {open && d.imageUrl && <Viewer d={d} w={w} onClose={() => setOpen(false)} />}
       </LkProduct>
@@ -138,6 +147,12 @@ export default function OwnerProductCard({ d, w, endLabel, daysLeft, onRemove, r
         </p>
         <StatTiles s={d.stats} w={w} />
         {d.hidden && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{w.dlHidden}</p>}
+        {sold?.on && <p role="status" className="rounded-xl bg-stone-900 px-3 py-2 text-xs font-semibold text-white" data-testid="sold-on">{endDay <= today ? w.dlSoldLast : w.dlSoldOn}</p>}
+        {sold && !editing && (
+          <button type="button" onClick={flipSold} disabled={soldBusy} aria-label={`${sold.on ? w.dlSoldBack : w.dlSold}: ${d.name}`} className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm font-semibold hover:bg-stone-50 disabled:opacity-60" data-testid="sold-btn">
+            {soldBusy ? w.dlUpSaving : sold.on ? w.dlSoldBack : w.dlSold}
+          </button>
+        )}
         {update && !editing && (
           <div className="flex flex-wrap gap-2">
             {quickEnd && (

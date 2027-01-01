@@ -8,6 +8,7 @@ import LkIcon from "@/components/look/LkIcon";
 import { plain } from "@/components/look/words";
 import { useNb } from "@/components/NbLang";
 import NearbyHours from "@/components/NearbyHours";
+import { HereLine, SoldTag, useSoldToday } from "@/components/NearbyToday";
 import { inr, Photo } from "@/components/NearbyDeal";
 import { forgetHeading } from "@/components/nearbyRecent";
 import { keepCopy } from "@/components/nearbySavedCopies";
@@ -69,10 +70,12 @@ export function LkShare({ deal, shop, className = "" }) {
   );
 }
 
-/** "Ends today" (red) / "Ends tomorrow" (dark) on the photo; otherwise "New" for a product added today or yesterday. Quiet the rest of the time. */
+/** "Sold out today"; else "Ends today" (red) / "Ends tomorrow" (dark) on the photo; otherwise "New" for a product added today or yesterday. Quiet the rest of the time. */
 function Flag({ d }) {
   const { t } = useNb();
   const e = endsIn(d.endsAt);
+  const sold = useSoldToday(d);
+  if (sold) return <span suppressHydrationWarning className="lk-flag lk-flag-sold" data-testid="sold-today">{t.soldOut}</span>;
   if (e.days <= 1) return <span suppressHydrationWarning className={`lk-flag ${e.days === 0 ? "lk-flag-today" : "lk-flag-soon"}`}>{endsLabel(t, e.days)}</span>;
   return isNew(d.addedAt) ? <span suppressHydrationWarning className="lk-flag">{plain(t.newBadge)}</span> : null;
 }
@@ -112,6 +115,7 @@ export function LkTile({ d, shop: s, wide = false, i = 0, eager = false, from = 
 export function LkSavedRow({ d }) {
   const { t } = useNb();
   const e = endsIn(d.endsAt);
+  const sold = useSoldToday(d);
   return (
     <article onClick={cardTap} className="lk-card flex cursor-pointer gap-3 p-2.5">
       <button data-card-main type="button" onClick={() => openProduct(d, d.shop)} className="lk-photo !w-28 shrink-0 self-start" aria-label={`${d.name}: ${t.seeFull}`}>
@@ -122,7 +126,7 @@ export function LkSavedRow({ d }) {
         <LkPrice d={d} />
         <p className="lk-small lk-cut">{d.shop.distanceKm != null ? `${fmtDistT(t, d.shop.distanceKm)} · ` : ""}{d.shop.name}</p>
         <div className="mt-auto flex items-center gap-2">
-          <span suppressHydrationWarning className={`text-sm font-bold ${e.days <= 1 ? "text-[var(--lk-red)]" : "text-[var(--lk-soft)]"}`}>{endsLabel(t, e.days)}</span>
+          <span suppressHydrationWarning data-testid={sold ? "sold-today" : undefined} className={`text-sm font-bold ${!sold && e.days <= 1 ? "text-[var(--lk-red)]" : "text-[var(--lk-soft)]"}`}>{sold ? t.soldOut : endsLabel(t, e.days)}</span>
           <LkShare deal={d} shop={d.shop} className="ml-auto" />
           <LkHeart deal={d} className="lk-heart !static" />
         </div>
@@ -154,6 +158,7 @@ export function LkShopCard({ s, info, boxRef, sponsor, onTap }) {
           <h2 className="lk-two">{s.name}</h2>
           <span className="lk-small lk-cut block">{facts}</span>
           <NearbyHours hours={s.hours} className="!text-[0.8125rem]" />
+          <HereLine at={s.hereAt} className="!text-[0.8125rem]" />
           {(sponsor || s.popular || s.going > 0) && (
             <span className="lk-small flex flex-wrap gap-x-2 font-bold">
               {sponsor && <span className="text-[#6b5200]" data-testid="sponsored-tag">{t.sponsored}</span>}
@@ -204,6 +209,7 @@ export function LkPick({ pick }) {
           <LkPrice d={d} />
           <p className="lk-small lk-cut">{fmtDistT(t, s.distanceKm)} · {s.name}</p>
           <NearbyHours hours={s.hours} />
+          <HereLine at={s.hereAt} />
           <p className="text-sm font-bold text-[var(--lk-green)]">{plain(reason === "ending" ? t.pickEnding : t.pickNear)}</p>
         </div>
       </div>
@@ -234,6 +240,7 @@ export function LkHeading({ entries, shops, proof }) {
                 <span className="lk-photo !w-20 shrink-0"><Photo d={d} fill className="aspect-square" pad="p-0" /></span>
                 <span className="min-w-0 flex-1 space-y-1">
                   <span className="lk-two font-semibold">{d.name}</span>
+                  <SoldTag d={d} className="inline-block" />
                   <LkPrice d={d} />
                 </span>
               </button>

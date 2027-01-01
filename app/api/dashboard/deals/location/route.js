@@ -16,6 +16,9 @@ export async function PUT(req) {
   const c = cleanLocation(await readJson(req));
   if (c.error) return bad(c.error);
   await connectDB();
+  // Only the area or address corrected, at the same pin: "I am here today" (app/api/dashboard/deals/here) still holds.
+  const was = (await Shop.findById(user.shopId).select("dealsLocation").lean())?.dealsLocation;
+  if (was?.hereAt && was.lat === c.data.lat && was.lng === c.data.lng) c.data.hereAt = was.hereAt;
   const res = await Shop.updateOne({ _id: user.shopId }, { $set: { dealsLocation: c.data } });
   if (!res.matchedCount) return bad("Shop not found", 404);
   clearNearbyLists();

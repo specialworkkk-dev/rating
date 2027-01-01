@@ -8,10 +8,10 @@ const SAY_MS = 10_000; // how long a message stays (in the new look the search b
 const LAST_WORDS_MS = 2000; // after stopping, how long the browser may take for the last words
 
 /**
- * Searching by voice, with the phone's own browser (nothing is sent to us). `on`: the admin's switch; `q`: what is in the search box;
- * `onText(words)`: what was said. Gives { ready, state: "" | "ask" (waiting for the microphone) | "hear", heard, problem (a text key), toggle, cancel }.
+ * Listening to the customer (the search box) or to a lari owner (components/SpeakProduct.jsx), with the phone's own browser (nothing is sent to us). `on`: the admin's switch; `q`: what is in the search box;
+ * `onText(words)`: what was said, at most `max` letters of it. Gives { ready, state: "" | "ask" (waiting for the microphone) | "hear", heard, problem (a text key), toggle, cancel }.
  */
-export function useVoice({ on, lang, q, onText }) {
+export function useVoice({ on, lang, q, onText, max }) {
   const [ready, setReady] = useState(false); // known only on the phone, so the server and the first drawing have no button
   const [state, setState] = useState("");
   const [heard, setHeard] = useState("");
@@ -42,7 +42,7 @@ export function useVoice({ on, lang, q, onText }) {
         rec.abort(); // the microphone is let go, whatever the browser thinks
       } catch {}
       if (!use) return;
-      const words = spokenQuery(text);
+      const words = spokenQuery(text, max);
       if (words) say.current(words);
       else setProblem(why);
     };

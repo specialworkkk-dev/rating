@@ -93,6 +93,7 @@ function AddPage({ v, onClose }) {
       </div>
       <form onSubmit={v.add}>
         <div className="lk-full-in">
+          {v.speak}
           <div className="space-y-2.5">
             {v.canUploadPhoto ? (
               <label className={`lk-pick ${v.slotsFull ? "pointer-events-none opacity-60" : ""}`}>
@@ -304,6 +305,8 @@ export default function LkLari(v) {
           ))}
         </ol>
       )}
+
+      {v.hereCard}
 
       {n && !starting && (
         <section className="lk-card" data-testid="numbers-card" aria-label={w.dlNumTitle}>

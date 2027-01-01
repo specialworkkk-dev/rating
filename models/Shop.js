@@ -79,7 +79,7 @@ const ShopSchema = new mongoose.Schema(
     dealsEntrance: { type: String, maxlength: 400 }, // a second, small photo of the entrance / lane; set by the owner, shown in the walk preview
     dealsGuideHidden: { type: Boolean, default: false }, // admin: hide this shop's landmark line and entrance photo from customers
     dealsHours: { open: String, close: String, closedDay: Number }, // optional opening hours ("HH:MM", India time) shown in the Nearby Deals app; closedDay 0 = Sunday
-    dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 } },
+    dealsLocation: { lat: Number, lng: Number, area: { type: String, maxlength: 60 }, address: { type: String, maxlength: 160 }, hereAt: Date, areaCheck: Boolean }, // hereAt: when a lari owner last tapped "I am here today"; areaCheck: that was at a new place, and the owner has not said yet whether the area and address still fit. Both are part of the place, so a place set in any other way comes without them
     // Admin switch: this shop's rating QR is signed (lib/shopQr.js): only ratings that start from the printed QR count
     // toward the RBT burn. For shops without a Google listing a lower daily burn limit applies. Off unless the admin turns it on.
     qrSigned: { type: Boolean, default: false },

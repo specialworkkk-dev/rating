@@ -5,7 +5,7 @@ import { LkPrice } from "@/components/look/LkParts";
 import { Photo } from "@/components/NearbyDeal";
 
 /** One product in the lari owner's list, new look: a short row with the photo, the price tag, how long it runs, and the two or three things to do. OwnerProductCard keeps the behaviour. */
-export default function LkProduct({ d, w, endLabel, daysLeft, onRemove, removing, removeError, ended, editing, quick, quickBusy, quickErr, onEdit, onPhoto, children }) {
+export default function LkProduct({ d, w, endLabel, daysLeft, onRemove, removing, removeError, ended, editing, quick, quickBusy, quickErr, sold, soldBusy, onEdit, onPhoto, children }) {
   const last = !ended && daysLeft === w.dlLastDay;
   const stats = [[w.dlStatClicks, d.stats?.clicks], [w.dlStatLikes, d.stats?.likes], [w.dlStatShares, d.stats?.shares]];
   const photo = <Photo d={d} fill pad="p-0" className="aspect-square" />;
@@ -27,6 +27,8 @@ export default function LkProduct({ d, w, endLabel, daysLeft, onRemove, removing
         </ul>
       </div>
       {d.hidden && <p className="lk-note lk-all">{w.dlHidden}</p>}
+      {sold?.on && <p role="status" className="lk-note lk-all" data-testid="sold-on">{sold.text}</p>}
+      {sold && !editing && <button type="button" onClick={sold.flip} disabled={soldBusy} aria-label={`${sold.on ? w.dlSoldBack : w.dlSold}: ${d.name}`} className="lk-btn lk-wide lk-all mt-1.5" data-testid="sold-btn">{soldBusy ? w.dlUpSaving : sold.on ? w.dlSoldBack : w.dlSold}</button>}
       {!editing && <div className="lk-all mt-1.5 flex gap-2">
         {quick && <button type="button" onClick={quick} disabled={quickBusy} className="lk-btn lk-go min-w-0 flex-1 !px-2" data-testid={ended ? "put-back-btn" : "keep-tomorrow-btn"}>{quickBusy ? w.dlUpSaving : ended ? w.dlUpPutBack : w.dlUpKeep}</button>}
         {onEdit && (

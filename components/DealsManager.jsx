@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import BoostCover from "@/components/BoostCover";
 import DealsPager, { PageSizes } from "@/components/DealsPager";
+import HereToday from "@/components/HereToday";
 import LkLari from "@/components/look/LkLari";
 import OwnerProductCard from "@/components/OwnerProductCard";
+import SpeakProduct from "@/components/SpeakProduct";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
 import { suggestCategory } from "@/lib/categoryHint";
@@ -14,6 +16,7 @@ import { fmtWeekday } from "@/lib/dealsHours";
 import { findPlace, ROUGH_M } from "@/lib/placeCore";
 import { ownerError } from "@/lib/ownerErrors";
 import { withPhotoImage } from "@/lib/readPhoto";
+import { soldToday } from "@/lib/todayCore";
 import { THUMB_PX } from "@/lib/thumbCore";
 import { whatsappDigits, whatsappLink } from "@/lib/vendorMessage";
 
@@ -608,6 +611,26 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     }
   }
 
+  // For the small one-tap changes: { json } when it worked, else { error } in the owner's words.
+  async function put(url, body) {
+    try {
+      const res = await api(url, { method: "PUT", headers: jsonH, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) return { json };
+      if (res.status === 404 || res.status === 403) freshSoon.current?.(); // removed on another phone, or switched off by the admin
+      return { error: httpMsg(res, json, w.dlUpFail) };
+    } catch (err) {
+      if (isNetworkError(err)) freshSoon.current?.(); // it may have been saved although the answer was lost
+      return { error: failText(err) };
+    }
+  }
+  // "I am here today": also in the place form, if it is open, so saving that form can't put the old pin back.
+  const placed = (p) => {
+    setLoc(p);
+    setLocDraft((d) => (editingLoc ? { ...d, lat: p.lat, lng: p.lng } : p));
+  };
+  const hereCard = lari?.here && loc ? <HereToday w={w} lang={lang} loc={loc} landmark={savedLandmark} look={look} put={put} onPlace={placed} /> : null;
+
   // New prices and/or a new last day for a product (or an ended one put back). Resolves to an error text, or null when it worked.
   async function updateDeal(d, body) {
     setUpMsg(null);
@@ -618,7 +641,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         if (res.status === 404 || res.status === 409) freshSoon.current?.(); // removed or changed on another phone
         return httpMsg(res, json, w.dlUpFail);
       }
-      const next = { ...json.deal, stats: d.stats };
+      const next = { ...json.deal, stats: d.stats, ...(lari?.sold ? {} : { soldOn: undefined }) };
       if (ended.some((x) => x.id === d.id)) toNewest(); // put back: it moves to the top of the running ones
       setEnded((all) => all.filter((x) => x.id !== d.id));
       setDeals((all) => (all.some((x) => x.id === d.id) ? all.map((x) => (x.id === d.id ? next : x)) : [next, ...all]));
@@ -629,7 +652,15 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
       return failText(err);
     }
   }
-  const upProps = (d) => ({ lang, minEnds, maxEnds, price, categories, onSave: (body) => updateDeal(d, body) });
+  // Lari wala, when the admin has it on: one tap marks a product sold out for today, and one takes it back. Resolves like updateDeal.
+  async function setSold(d, sold) {
+    setUpMsg(null);
+    const { json, error } = await put(`/api/dashboard/deals/${d.id}/sold`, { sold });
+    if (error) return error;
+    setDeals((all) => all.map((x) => (x.id === d.id ? { ...x, soldOn: json.deal.soldOn } : x)));
+    return null;
+  }
+  const upProps = (d) => ({ lang, minEnds, maxEnds, price, categories, onSave: (body) => updateDeal(d, body), sold: lari?.sold ? { on: soldToday(d), set: (on) => setSold(d, on) } : null });
 
   // Lari wala, when the admin has it on: every product that ends today carries on tomorrow with the same prices, in one tap.
   const tomorrowKey = istToday(new Date(new Date(`${minEnds}T00:00:00Z`).getTime() + 86400e3));
@@ -661,6 +692,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     return done;
   }
 
+  const speak = lari?.voice ? <SpeakProduct w={w} lang={lang} look={look} f={f} busy={saving} fill={(boxes) => setF((v) => ({ ...v, ...boxes }))} /> : null;
   const set = (k) => (e) => setF((v) => typedPriceBox(v, k, e.target.value));
 
   // Lari wala, when the admin has it on: the products come first and the one-time setup cards fold below. The cards that block adding a
@@ -863,6 +895,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
           <p className="text-sm text-amber-800">{fill(w.dlFull, { n: limit })}</p>
         ) : (
           <form onSubmit={add} className="space-y-3">
+            {speak}
             <div className="flex items-center gap-3">
               {photo?.url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -1056,7 +1089,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
         {...{ deals, ended, liveView, endedView, sizesShown, pageSize, pickSize, turnPage, liveTop, endedTop, shownCount, full, keepable, keeping, keepAll, removing, removeErr, remove, upProps, daysLeft, upMsg, seenByCustomers, keepForBoost }}
         {...{ f, set, setF, photo, setPhoto, discardPhoto, uploading, saving, msg, setMsg, photoMsg, pickPhoto, add, setShowBank, suggested, calcOk, calcBad, workedOut, planOk, planDays, catName }}
         {...{ loc, editingLoc, setEditingLoc, locDraft, setLocDraft, locMsg, setLocMsg, locating, rough, locDenied, savingLoc, useMyLocation, saveLocation }}
-        {...{ needFront, front, frontBusy, frontMsg, pickFront, guideOn, landmark, setLandmark, savedLandmark, savingLm, lmMsg, saveLandmark, entrance, entBusy, entMsg, pickEntrance, removeEntrance }}
+        {...{ speak, hereCard, needFront, front, frontBusy, frontMsg, pickFront, guideOn, landmark, setLandmark, savedLandmark, savingLm, lmMsg, saveLandmark, entrance, entBusy, entMsg, pickEntrance, removeEntrance }}
         {...{ phone, setPhone, savedPhone, savingPhone, phoneMsg, savePhone, hours, setHours, savedHours, savingHours, hoursMsg, saveHours }}
       />
     );
@@ -1064,6 +1097,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     <div className="space-y-5">
       {holdTill && <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm font-medium text-sky-950 ring-1 ring-sky-200" data-testid="boost-hold">🔒 {fill(w.bstCovHold, { d: END_FMT[lang].format(new Date(`${holdTill}T12:00:00+05:30`)) })}</p>}
       {boost && <BoostCover w={w} lang={lang} boost={boost} products={seenByCustomers} today={minEnds} maxDays={maxDays} price={price} onKeep={keepForBoost} />}
+      {hereCard}
       {(!productsFirst || !lari) && numbers && <NumbersCard n={numbers} w={w} />}
       {fee && (
         <section className={`space-y-1 rounded-2xl p-4 ring-1 ${FEE_TONE[fee.state] || FEE_TONE.ok}`} data-testid="fee-card" aria-label={w.dlFeeTitle}>

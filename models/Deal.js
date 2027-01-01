@@ -11,6 +11,7 @@ const DealSchema = new mongoose.Schema(
     percent: Number,
     category: { type: String, maxlength: 20 }, // optional: food, fashion... (lib/dealsCore.js DEAL_CATEGORIES)
     endsAt: { type: Date, required: true }, // last moment of the last day (India)
+    soldOn: { type: String, maxlength: 10 }, // the day ("YYYY-MM-DD", India) the owner marked it sold out: it counts for that day only (lib/todayCore.js)
     hidden: { type: Boolean, default: false }, // the admin can hide a product
     createdAt: { type: Date, default: Date.now },
     purgeAt: Date, // deleted automatically a month after it ends

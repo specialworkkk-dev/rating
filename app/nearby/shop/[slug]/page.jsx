@@ -5,6 +5,7 @@ import { tidySlug } from "@/lib/dealsCore";
 import NearbyShopActions from "@/components/NearbyShopActions";
 import { DealTile } from "@/components/NearbyDeal";
 import NearbyHours from "@/components/NearbyHours";
+import { HereLine } from "@/components/NearbyToday";
 import ShopFront from "@/components/ShopFront";
 import { getShopDeals } from "@/lib/deals";
 import { getGuideFlags } from "@/lib/nearbyGuide";
@@ -72,6 +73,7 @@ export default async function NearbyShopPage({ params }) {
                 <h1 className="text-2xl leading-tight font-extrabold break-words">{s.name}</h1>
                 <p className="text-[0.9375rem] break-words text-[var(--lk-soft)]">{[s.address, s.area].filter(Boolean).join(", ")}</p>
                 <NearbyHours hours={s.hours} className="mt-0.5 !text-sm" />
+                <HereLine at={s.hereAt} className="mt-0.5 !text-sm" />
                 {(s.popular || s.going > 0) && (
                   <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm font-bold text-[var(--lk-green)]">
                     {s.popular && <span data-testid="popular-today">{plain(t.popularToday)}</span>}
@@ -112,6 +114,7 @@ export default async function NearbyShopPage({ params }) {
             <h1 className="text-2xl leading-tight font-black tracking-tight lg:text-4xl">{s.name}</h1>
             <p className="text-sm font-medium text-emerald-100 lg:text-base">📍 {s.area}</p>
             <NearbyHours hours={s.hours} tone="dark" className="mt-1" />
+            <HereLine at={s.hereAt} tone="dark" className="mt-1" />
           </div>
         </div>
         {s.address && <p className="relative mt-2 text-sm text-emerald-50/90">{s.address}</p>}
