@@ -11,7 +11,7 @@ export const metadata = { title: "Privacy · Nearby Deals" };
 export default async function NearbyPrivacy() {
   const lang = await langFromRequest();
   const t = nbt(lang);
-  const { feed, voice, lookCustomer, lookAt } = await getLook(); // the two lines below describe the products feed, so they show while it is on
+  const { feed, voice, report, lookCustomer, lookAt } = await getLook(); // the two lines below describe the products feed, so they show while it is on
   return (
     <NearbyShell lang={lang} look={lookCustomer} lookAt={lookAt}>
       <article className="space-y-4 leading-relaxed text-stone-700">
@@ -37,6 +37,7 @@ export default async function NearbyPrivacy() {
           <li>{t.pv7}</li>
           <li>{t.pv9}</li>
           {voice && <li>{t.pvVoice}</li>}
+          {report && <li>{t.pvReport}</li>}
         </ul>
         <p>
           {t.pvQ} {LEGAL.contactEmail ? <a className="font-medium text-sky-700 underline" href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a> : t.pvNoMail}. {t.pvSee}{" "}

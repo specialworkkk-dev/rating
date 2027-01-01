@@ -1,10 +1,10 @@
-// The walking help in the Nearby Deals app (browser side): whether the admin switched the walk preview on, and the phone's remembered place.
+// The walking help in the Nearby Deals app (browser side): whether the admin switched the walk preview and "Something is wrong" on, and the phone's remembered place.
 
 import { fresh, setEco } from "@/components/nearbyEco";
 
 let cached = null; // { flags, at }
 const KEY = "nb_flags"; // also kept on the phone, so the next visit within ten minutes (an hour in economy mode) asks nothing
-const OFF = { walk: false };
+const OFF = { walk: false, report: false };
 
 function stored() {
   try {
@@ -15,7 +15,7 @@ function stored() {
   }
 }
 
-/** { walk }. Asked once (then kept ten minutes); any failure means "off", so nothing new ever shows by accident. */
+/** { walk, report }. Asked once (then kept ten minutes); any failure means "off", so nothing new ever shows by accident. */
 export async function loadGuideFlags() {
   const known = cached || stored();
   if (known && Date.now() - known.at >= 0 && Date.now() - known.at < fresh("flags")) return known.flags;
@@ -24,7 +24,7 @@ export async function loadGuideFlags() {
     if (!res.ok) return OFF;
     const j = await res.json();
     if (typeof j.eco === "boolean") setEco(j.eco);
-    cached = { flags: { walk: j.walk === true }, at: Date.now() };
+    cached = { flags: { walk: j.walk === true, report: j.report === true }, at: Date.now() };
     try {
       localStorage.setItem(KEY, JSON.stringify(cached));
     } catch {}
@@ -32,6 +32,14 @@ export async function loadGuideFlags() {
   } catch {
     return OFF;
   }
+}
+
+/** One of the switches turned out to be different from what the phone remembers: ask again next time. */
+export function forgetGuideFlags() {
+  cached = null;
+  try {
+    localStorage.removeItem(KEY);
+  } catch {}
 }
 
 /** The place the app last found (to about 10 m, already kept on the phone for "shops near me"), or null. */

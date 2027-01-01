@@ -9,6 +9,7 @@ import { plain } from "@/components/look/words";
 import { useNb } from "@/components/NbLang";
 import NearbyAds from "@/components/NearbyAds";
 import NearbyAlerts from "@/components/NearbyAlerts";
+import OpenNote from "@/components/OpenNote";
 import { DealTile, SavedRow } from "@/components/NearbyDeal";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { scrollBehavior } from "@/components/nearbyTap";
@@ -16,6 +17,7 @@ import { shareOut } from "@/components/useNearbySaved";
 import { categoryById } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { shopTier } from "@/lib/nearbyRank";
+import { tellsHours } from "@/lib/nearbyUi";
 
 /** A sideways row of products with a heading and "See all". */
 function Strip({ title, sub, onMore, deals, eager = false }) {
@@ -242,6 +244,7 @@ export default function LkHome(v) {
                     {v.sortChips.map(([k]) => <option key={k} value={k}>{t[`sort_${k}`]}</option>)}
                   </select>
                 </span>
+                {v.openChip && <button type="button" aria-pressed={v.openNow} onClick={() => v.setOpenNow(!v.openNow)} className="lk-chip" data-testid="open-now">{t.openChip}</button>}
                 {v.walkable && <button type="button" aria-pressed={v.walk} onClick={v.toggleWalk} className="lk-chip" data-testid="walk-chip">{plain(t.walkChip)}</button>}
                 {loc && <button type="button" aria-pressed={v.within} onClick={v.toggleWithin} className="lk-chip">{plain(t.withinChip)}</button>}
                 <button type="button" aria-pressed={v.under === 500} onClick={flip(500)} className="lk-chip">{t.under500}</button>
@@ -251,13 +254,16 @@ export default function LkHome(v) {
               {!v.failed && (v.searchFailed || v.areaFailed) && <Problem text={v.searchFailed ? t.searchFail : t.loadFail} onRetry={v.retry} testid="fetch-failed" />}
               {v.fixed && <p role="status" className="font-semibold text-[var(--lk-soft)]" data-testid="search-fixed">{fillNb(t.searchFixed, { q: v.fixed })}</p>}
               {v.capped > 0 && <p className="lk-small" data-testid="search-capped">{fillNb(t.searchCap, { n: v.capped })}</p>}
+              {v.onlyOpen && !(v.searching && !result.length) && <OpenNote hidden={v.closedHidden} unknown={result.some((s) => !tellsHours(s))} onShow={result.length ? () => v.setOpenNow(false) : null} />}
               {result.length === 0 && v.searching ? null : result.length === 0 ? (
-                <Empty icon="search" title={filtering ? t.noMatch : v.limited ? t.noneWithin : t.noneListed}>
+                <Empty icon="search" title={v.onlyOpen && v.closedHidden > 0 ? (v.capped ? fillNb(t.openNoneCap, { n: v.capped }) : t.openNone) : filtering ? t.noMatch : v.limited ? t.noneWithin : t.noneListed}>
+                  {v.onlyOpen && v.closedHidden > 0 && <button type="button" onClick={() => v.setOpenNow(false)} className="lk-btn lk-go" data-testid="open-off">{t.openOff}</button>}
                   {filtering && <button type="button" onClick={v.clearAll} className="lk-btn lk-go">{t.showEverything}</button>}
                   {v.limited && <button type="button" onClick={v.toggleWithin} className="lk-btn lk-go">{t.withinOff}</button>}
+                  {v.onlyOpen && (v.moreShops || v.canLocateMore) && <div className="w-full">{under}</div>}
                 </Empty>
               ) : feed ? (
-                <FeedList shops={result} sort={v.sort} viewKey={v.viewKey} filtering={filtering} match={v.words} builtAt={v.generatedAt}>{under}</FeedList>
+                <FeedList shops={result} sort={v.sort} viewKey={v.viewKey} filtering={filtering} match={v.words} builtAt={v.generatedAt} openOnly={v.onlyOpen}>{under}</FeedList>
               ) : (
                 <>
                   <div className="lk-shops grid grid-cols-[minmax(0,1fr)] gap-3">{rows}</div>

@@ -13,6 +13,7 @@ import { adminShopsPage } from "@/lib/adminHome";
 import { readView } from "@/lib/adminShopsCore";
 import { openErrors } from "@/lib/errorLog";
 import { DELETE_REMINDER_DAYS, DELETE_WITHIN_DAYS } from "@/lib/deleteShop";
+import { openReports } from "@/lib/reports";
 import { getServiceAlerts } from "@/lib/services";
 import { getSupportInfo } from "@/lib/supportPhone";
 
@@ -24,7 +25,7 @@ export default async function AdminHome({ searchParams }) {
   // Search, status, sort and page work over every shop; only the shops on the open page are read in full (lib/adminHome.js).
   const view = readView(sp);
   const { q, status, sort, pageSize } = view;
-  const [list, serviceAlerts, support, errors] = await Promise.all([adminShopsPage(view), getServiceAlerts(), getSupportInfo(), can(me, "services") ? openErrors() : 0]);
+  const [list, serviceAlerts, support, errors, reports] = await Promise.all([adminShopsPage(view), getServiceAlerts(), getSupportInfo(), can(me, "services") ? openErrors() : 0, can(me, "deals") ? openReports() : 0]);
   const { counts, revenue, lists, shops, total, page, pages } = list;
 
   // Everything that needs the admin to do something, in one box at the top.
@@ -33,6 +34,7 @@ export default async function AdminHome({ searchParams }) {
   const attention = [
     ...(can(me, "services") ? serviceAlerts : []).map((a) => ({ key: `svc-${a}`, text: a, href: "/app/admin/services", cta: "See Services" })),
     errors > 0 && { key: "errors", text: `${errors} ${errors === 1 ? "error" : "errors"} in the app not solved yet`, href: "/app/admin/errors", cta: "See Errors" },
+    reports > 0 && { key: "reports", text: `${reports} ${reports === 1 ? "thing" : "things"} customers say ${reports === 1 ? "is" : "are"} wrong in the Nearby Deals app`, href: "/app/admin/deals/reports", cta: "See reports" },
     lists.due.count > 0 && { key: "due", text: `${shopsWord(lists.due)} with the trial ended or payment due`, href: "/app/admin?status=due", cta: "Show them", ...some(lists.due, "plan") },
     lists.spike.count > 0 && { key: "spike", text: `Google taps jumped on ${shopsWord(lists.spike)}`, ...some(lists.spike, "overview") },
     lists.burst.count > 0 && { key: "burst", text: `Unusual rating activity on ${shopsWord(lists.burst)}`, ...some(lists.burst, "overview") },

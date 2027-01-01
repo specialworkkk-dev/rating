@@ -6,7 +6,7 @@ import { useNb } from "@/components/NbLang";
 import { clearCount, freshProfile, note, readProfile, see } from "@/components/nearbyTaste";
 import { FEED_PAGE, istDayNum, PER_SHOP, rankFeed } from "@/lib/feedCore";
 import { fillNb } from "@/lib/nearbyLang";
-import { sheetShop } from "@/lib/nearbyUi";
+import { closedNow, sheetShop } from "@/lib/nearbyUi";
 
 // The products two by two, scrolling down. The order is worked out once a visit and then holds still: what has been on screen
 // never moves, and going back (from a shop page) shows the same list at the same length.
@@ -57,9 +57,10 @@ function ended(card, shops) {
  * `shops`: what to show (already searched and filtered). `viewKey`: changes when the customer asks for something else (the list
  * then starts again from the top). `builtAt`: when the page was made, so the first draw is the same as the server's.
  * `match`: the words searched for (the better match first).
+ * `openOnly`: only open shops are shown. A card already on screen whose shop closes meanwhile keeps its place, marked as closed.
  * `children`: shown under the last card.
  */
-export default function FeedList({ shops, sort, viewKey, filtering, match = "", builtAt, children }) {
+export default function FeedList({ shops, sort, viewKey, filtering, match = "", builtAt, openOnly = false, children }) {
   const { t } = useNb();
   const [v, setV] = useState(() => (typeof window !== "undefined" && visit ? openVisit() : null));
   const [shown, setShown] = useState(() => v?.shown || FEED_PAGE);
@@ -161,6 +162,7 @@ export default function FeedList({ shops, sort, viewKey, filtering, match = "", 
           // (the padding leaves room for the card's shadow, which content-visibility would otherwise cut off)
           <div key={d.id} data-i={i} data-id={d.id} className={`relative -m-1 flex min-w-0 p-1 [&>article]:min-w-0 ${i >= 8 ? "[contain-intrinsic-size:auto_340px] [content-visibility:auto]" : ""} ${d.gone ? "opacity-60 [&>article]:pointer-events-none" : ""}`}>
             <DealTile d={d} wide from="feed" i={i} />
+            {openOnly && !d.gone && closedNow(d.shop) && <span className="pointer-events-none absolute inset-x-3 top-1/3 rounded-lg bg-stone-900/85 px-2 py-1.5 text-center text-xs font-bold text-white" data-testid="closed-meanwhile">{t.hrClosed}</span>}
             {d.gone && <span className="absolute inset-x-3 top-1/3 rounded-lg bg-stone-900/85 px-2 py-1.5 text-center text-xs font-bold text-white">{t.feedEnded}</span>}
           </div>
         ))}

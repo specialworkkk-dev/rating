@@ -13,6 +13,7 @@ import { HereLine, SoldNote } from "@/components/NearbyToday";
 import { soldToday } from "@/lib/todayCore";
 import LkSheet from "@/components/look/LkSheet";
 import { RemindButton } from "@/components/NearbyAlerts";
+import ReportProblem from "@/components/ReportProblem";
 import { beginNav } from "@/components/NbNav";
 import { noteOpened, teach } from "@/components/nearbyTaste";
 import WalkGuide from "@/components/WalkGuide";
@@ -58,7 +59,7 @@ function Stage({ d }) {
 export default function ProductSheet() {
   const { t, lang, look } = useNb();
   const [open, setOpen] = useState(null); // { deal, shop }
-  const [flags, setFlags] = useState({ walk: false }); // the admin's walk preview switch (off until turned on)
+  const [flags, setFlags] = useState({ walk: false, report: false }); // the admin's switches for the walk preview and "Something is wrong" (off until turned on)
   const [walk, setWalk] = useState(false); // the walk preview is showing
   const [skipped, setSkipped] = useState(false); // this phone chose "Skip preview"
   const walkOn = useRef(false);
@@ -314,7 +315,7 @@ export default function ProductSheet() {
   );
   if (look)
     return (
-      <LkSheet d={d} s={s} till={endFmt(lang).format(new Date(d.endsAt))} tel={tel} canGo={canGo} overlay={overlay} dialog={dialog} closeBtn={closeBtn} onClose={tapClose} onShop={goShop}
+      <LkSheet d={d} s={s} till={endFmt(lang).format(new Date(d.endsAt))} tel={tel} canGo={canGo} overlay={overlay} dialog={dialog} closeBtn={closeBtn} onClose={tapClose} onShop={goShop} report={flags.report}
         onPreview={preview ? () => setWalk(true) : null}
         onPreviewAgain={canGo && flags.walk && skipped ? () => { setWalkSkipped(false); setSkipped(false); setWalk(true); } : null}>
         {guide}
@@ -386,6 +387,7 @@ export default function ProductSheet() {
           )}
           <RemindButton deal={d} />
           <p className="pb-1 text-center text-xs text-stone-500">{t.confirmShop}</p>
+          {flags.report && <ReportProblem key={d.id} slug={s.slug} deal={d} />}
         </div>
 
         {/* Directions and Call ride at the bottom of the sheet, so they are in reach however long the page above is. */}

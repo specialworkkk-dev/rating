@@ -10,13 +10,14 @@ import { Photo } from "@/components/NearbyDeal";
 import { HereLine, SoldNote } from "@/components/NearbyToday";
 import { rememberHeading } from "@/components/nearbyRecent";
 import { mapsUrl, tap } from "@/components/nearbyTap";
+import ReportProblem from "@/components/ReportProblem";
 import ShopFront from "@/components/ShopFront";
 import { categoryById } from "@/lib/dealsCore";
 import { endsLabel, fillNb, fmtDistT } from "@/lib/nearbyLang";
 import { endsIn } from "@/lib/nearbyUi";
 
 /** One product, open, in the new look. ProductSheet keeps all the behaviour (back button, swipe, focus, counting); this only draws it. */
-export default function LkSheet({ d, s, till, tel, canGo, overlay, dialog, closeBtn, onClose, onShop, onPreview, onPreviewAgain, children }) {
+export default function LkSheet({ d, s, till, tel, canGo, overlay, dialog, closeBtn, onClose, onShop, onPreview, onPreviewAgain, report = false, children }) {
   const { t, lang } = useNb();
   const cat = d.category ? categoryById(d.category) : null;
   const ends = endsIn(d.endsAt);
@@ -60,6 +61,7 @@ export default function LkSheet({ d, s, till, tel, canGo, overlay, dialog, close
           {onPreviewAgain && <button type="button" onClick={onPreviewAgain} className="lk-text mx-auto block text-[var(--lk-green)]" data-testid="walk-again">{t.walkAgain}</button>}
           <RemindButton deal={d} />
           <p className="lk-small text-center">{t.confirmShop}</p>
+          {report && <ReportProblem key={d.id} slug={s.slug} deal={d} />}
         </div>
 
         <div data-sheet-actions className="lk-sheet-acts">

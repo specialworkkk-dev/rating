@@ -14,6 +14,7 @@ export const DEALS_TABS = [
   { group: "Money", groupIcon: "💰", href: "/app/admin/deals/boost", label: "Boost", icon: "🚀", perm: "deals_billing" },
   { group: "Customers", groupIcon: "👥", href: "/app/admin/deals/trending", label: "Trending", icon: "📈", perm: "deals" },
   { group: "Customers", groupIcon: "👥", href: "/app/admin/deals/behaviour", label: "Behaviour", icon: "🧭", perm: "deals" },
+  { group: "Customers", groupIcon: "👥", href: "/app/admin/deals/reports", label: "Customer reports", icon: "🙋", perm: "deals" },
   { group: "Customers", groupIcon: "👥", href: "/app/admin/deals/promote", label: "Share the app", icon: "📣", perm: "deals" },
   { group: "Customers", groupIcon: "👥", href: "/app/admin/deals/ads", label: "Ads", icon: "📢", perm: "deals" },
   { group: "Customers", groupIcon: "👥", href: "/app/admin/deals/branding", label: "Poster badge", icon: "🏷️", perm: "deals" },

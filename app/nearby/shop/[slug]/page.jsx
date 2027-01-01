@@ -6,6 +6,7 @@ import NearbyShopActions from "@/components/NearbyShopActions";
 import { DealTile } from "@/components/NearbyDeal";
 import NearbyHours from "@/components/NearbyHours";
 import { HereLine } from "@/components/NearbyToday";
+import ReportProblem from "@/components/ReportProblem";
 import ShopFront from "@/components/ShopFront";
 import { getShopDeals } from "@/lib/deals";
 import { getGuideFlags } from "@/lib/nearbyGuide";
@@ -39,7 +40,7 @@ export async function generateMetadata({ params }) {
 
 export default async function NearbyShopPage({ params }) {
   const { slug } = await params;
-  const [s, { walk }, { lookCustomer: newLook, lookAt }] = await Promise.all([getShopDeals(slug), getGuideFlags(), getLook()]);
+  const [s, { walk }, { lookCustomer: newLook, lookAt, report }] = await Promise.all([getShopDeals(slug), getGuideFlags(), getLook()]);
   if (!s) {
     const tidy = tidySlug(slug);
     if (tidy && tidy !== slug) redirect(`/nearby/shop/${tidy}`); // a link forwarded with a full stop or bracket stuck to it
@@ -91,6 +92,7 @@ export default async function NearbyShopPage({ params }) {
               {deals.map((d, i) => <DealTile key={d.id} d={d} shop={shop} wide i={i} eager={i < 4} />)}
             </div>
             <p className="lk-small text-center">{t.confirmShop}</p>
+            {report && <ReportProblem slug={s.slug} />}
           </section>
         </div>
       </NearbyShell>
@@ -134,6 +136,7 @@ export default async function NearbyShopPage({ params }) {
         ))}
       </div>
       <p className="text-center text-xs text-stone-500">{t.confirmShop}</p>
+      {report && <ReportProblem slug={s.slug} />}
     </div>
     </NearbyShell>
   );
