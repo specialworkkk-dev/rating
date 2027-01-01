@@ -56,9 +56,10 @@ function ended(card, shops) {
 /**
  * `shops`: what to show (already searched and filtered). `viewKey`: changes when the customer asks for something else (the list
  * then starts again from the top). `builtAt`: when the page was made, so the first draw is the same as the server's.
+ * `match`: the words searched for (the better match first).
  * `children`: shown under the last card.
  */
-export default function FeedList({ shops, sort, viewKey, filtering, builtAt, children }) {
+export default function FeedList({ shops, sort, viewKey, filtering, match = "", builtAt, children }) {
   const { t } = useNb();
   const [v, setV] = useState(() => (typeof window !== "undefined" && visit ? openVisit() : null));
   const [shown, setShown] = useState(() => v?.shown || FEED_PAGE);
@@ -74,7 +75,7 @@ export default function FeedList({ shops, sort, viewKey, filtering, builtAt, chi
   }, []);
 
   const items = useMemo(() => {
-    const opts = { sort, cap: filtering ? Infinity : PER_SHOP, mixCategories: !filtering }; // a search shows every match
+    const opts = { sort, cap: filtering ? Infinity : PER_SHOP, mixCategories: !filtering, match }; // a search shows every match
     if (!v) return rankFeed(shops, freshProfile(), { ...opts, now: builtAt || Date.now() });
     const now = new Map();
     for (const s of shops) {
@@ -97,7 +98,7 @@ export default function FeedList({ shops, sort, viewKey, filtering, builtAt, chi
     v.ids = list.map((d) => d.id);
     v.cards = new Map(list.map((d) => [d.id, d]));
     return list;
-  }, [v, shops, sort, viewKey, filtering]);
+  }, [v, shops, sort, viewKey, filtering, match]);
 
   // Something else was asked for: start at the first cards again.
   useEffect(() => {

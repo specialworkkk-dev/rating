@@ -48,7 +48,7 @@ export async function GET(req) {
   }
   if (cat && !DEAL_CATEGORY_IDS.includes(cat)) return bad("Unknown product type");
 
-  const [{ on: eco }, { feed, voice }] = await Promise.all([getEconomy(), getOpts()]); // voice: the microphone in the search box; the products feed: a shop with many products sends ten with the shared lists (lib/feedCore.js)
+  const [{ on: eco }, { feed, voice, suggest }] = await Promise.all([getEconomy(), getOpts()]); // voice, suggest: the microphone and the suggestions of the search box; the products feed: a shop with many products sends ten with the shared lists (lib/feedCore.js)
   const forList = (shops) => (feed ? trimCards(shops) : shops);
   const searching = (q && searchable(q)) || cat || under != null;
   // Guarded in memory (no database write per app open); a search asks the database, so it is guarded tighter, per phone: its own random id
@@ -72,15 +72,15 @@ export async function GET(req) {
   if (cell) {
     const n = Number(sp.get("n"));
     const size = AREA_SIZES.includes(n) ? n : AREA_SIZES[0];
-    const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}${feed ? "f" : ""}${voice ? "v" : ""}`, bodyMemoMs(eco), async () => {
+    const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}${feed ? "f" : ""}${voice ? "v" : ""}${suggest ? "s" : ""}`, bodyMemoMs(eco), async () => {
       const [shops, ads, featured] = await Promise.all([getNearbyArea({ ...cell, n: size }), getAds(), getFeatured()]);
-      return { shops: forList(shops), ads, featured: featuredForCell(featured, cell), mode: "area", eco, feed, voice, v: BUILD }; // only the featured shops this square could be shown
+      return { shops: forList(shops), ads, featured: featuredForCell(featured, cell), mode: "area", eco, feed, voice, suggest, v: BUILD }; // only the featured shops this square could be shown
     });
     return jsonText(text, cacheFor(eco));
   }
-  const text = await memoBody(`g:${eco ? "e" : ""}${feed ? "f" : ""}${voice ? "v" : ""}`, bodyMemoMs(eco), async () => {
+  const text = await memoBody(`g:${eco ? "e" : ""}${feed ? "f" : ""}${voice ? "v" : ""}${suggest ? "s" : ""}`, bodyMemoMs(eco), async () => {
     const [shops, ads, featured] = await Promise.all([getNearbyGlobal(), getAds(), getFeatured()]);
-    return { shops: forList(shops), ads, featured: featuredEverywhere(featured), mode: "global", eco, feed, voice, v: BUILD }; // before a position is shared, only the whole-city ones can show
+    return { shops: forList(shops), ads, featured: featuredEverywhere(featured), mode: "global", eco, feed, voice, suggest, v: BUILD }; // before a position is shared, only the whole-city ones can show
   });
   return jsonText(text, cacheFor(eco));
 }

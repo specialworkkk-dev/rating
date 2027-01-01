@@ -6,6 +6,8 @@ import { CAT_TINT, DealTile, SavedRow } from "@/components/NearbyDeal";
 import CountText from "@/components/CountText";
 import FeedList, { restartFeed } from "@/components/FeedList";
 import { HomeSkeleton, SavedSkeleton } from "@/components/NbSkeleton";
+import SuggestList from "@/components/SuggestList";
+import { useSuggest } from "@/components/useSuggest";
 import { useVoice } from "@/components/useVoice";
 import NearbyAds from "@/components/NearbyAds";
 import NearbyAlerts from "@/components/NearbyAlerts";
@@ -111,7 +113,7 @@ const withShops = (x, shops) => (shops === x.shops ? x : { ...x, shops });
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
  * filters and saved products all happen here, on the phone, so a customer's position and favourites never leave it.
  */
-export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false, initialFeed = false, initialVoice = false, partial = false }) {
+export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false, initialFeed = false, initialVoice = false, initialSuggest = false, partial = false }) {
   const { t, lang, look } = useNb();
   // The list that came with the page, judged at the moment the page was built (not "now"), so the phone draws exactly what the server drew.
   // A page that is older than 2 minutes (15 in economy mode) then asks for a fresh list (below), which drops any offer that has ended since.
@@ -143,6 +145,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   // The products feed (only while the admin has it on): products two by two, scrolling down, in an order that learns on the phone.
   const [feed, setFeed] = useState(was?.feed ?? initialFeed);
   const [voiceOn, setVoiceOn] = useState(was?.voiceOn ?? initialVoice); // the microphone in the search box (only while the admin has it on)
+  const [suggestOn, setSuggestOn] = useState(was?.suggestOn ?? initialSuggest); // suggestions while typing (only while the admin has them on)
   const feedRef = useRef(feed); // for the code that runs from the first effect
   const moreRef = useRef(null);
   // A search or an area that could not be fetched is said, with a button to try again, never passed off as "nothing there".
@@ -166,6 +169,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   // The list's answer says whether the feed and the microphone are on (the page may be an older copy).
   const takeFeed = (json) => {
     if (typeof json.voice === "boolean") setVoiceOn(json.voice);
+    if (typeof json.suggest === "boolean") setSuggestOn(json.suggest);
     if (typeof json.feed !== "boolean") return;
     feedRef.current = json.feed;
     setFeed(json.feed);
@@ -395,7 +399,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const todayPick = useMemo(() => (withKm && loc && !filtering ? todaysPick(withKm) : null), [withKm, loc, filtering]);
   // "rec" = daily essentials first, then nearer, then the bigger discount (in the feed: its own order, see lib/feedCore.js).
   const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec";
-  const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q: words, category, under }), sort) : null), [withDistance, words, category, under, sort]);
+  const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q: words, category, under }), sort, words) : null), [withDistance, words, category, under, sort]);
   const strips = useMemo(() => (withDistance ? pickStrips(withDistance) : null), [withDistance]);
   // Saved products and the category tiles come from the whole list around the customer: a filter or a search must not make a saved
   // product "disappear", or remove the other categories the moment one is chosen.
@@ -438,8 +442,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     lastAsked.current = asked;
   }, [asked]);
   useEffect(() => {
-    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, ads, featured, turnAt, listAt: listAt.current, whole: whole.current, full: full.current };
-  }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, ads, featured, turnAt]);
+    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, suggestOn, ads, featured, turnAt, listAt: listAt.current, whole: whole.current, full: full.current };
+  }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, suggestOn, ads, featured, turnAt]);
   const total = result ? result.length : 0;
   useEffect(() => {
     const el = moreRef.current;
@@ -582,16 +586,18 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   }
 
   const toList = () => setTimeout(() => listRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }), 50);
+  const searchFor = (text) => {
+    setQ(text);
+    setTab("home");
+    toList();
+  };
   const voice = useVoice({
     on: voiceOn,
     lang,
     q,
-    onText: (said) => {
-      setQ(said);
-      setTab("home");
-      toList();
-    },
+    onText: (said) => searchFor(said),
   });
+  const sug = useSuggest({ on: suggestOn && !voice.state, q, lists: [base, found?.shops], category, under, onPick: (text) => searchFor(text) });
   const pick = (key) => () => {
     setSortKey(key);
     toList();
@@ -608,7 +614,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
 
   const sortChips = Object.entries(SORTS).filter(([k, v]) => !v.needsLocation || loc);
 
-  const viewKey = `${sort}|${q.trim().toLowerCase()}|${category}|${under ?? ""}`;
+  // (when the answer from every shop arrives, a search starts from its top: the phone's own list, shown until then, may not hold the best match)
+  const viewKey = `${sort}|${q.trim().toLowerCase()}|${category}|${under ?? ""}${searchable(q) && found?.key === searchKey ? "|all" : ""}`;
   const moreShops = areaNow && !searchKey && !fartherHidden && areaNow.full && areaNow.n < LAST_SIZE;
   const moreShopsButton = moreShops && (
     <div className="flex justify-center py-3">
@@ -703,7 +710,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       <LkHome
         {...{ was, tab, q, category, under, walk, within, sort, sortChips, loc, status, feed, shown, failed, source, result, strips, cats, allDeals, savedDeals, saved, sponsored, featuredIds, recent, withKm, proof, todayPick, ads, generatedAt, viewKey }}
         {...{ filtering, searching, limited, searchFailed, capped, fixed, fartherHidden, moreShops, moreBusy, grouped, bigShops, productCount, restTotal, shopCount: withDistance ? withDistance.length : 0, areaFailed: Boolean(areaFail && areaFail === ck && !areaNow), canLocateMore, walkable: Boolean(loc && !filtering && walkShops.length >= MIN_NEAR) }}
-        {...{ voice, searchRef, listRef, moreRef, setQ, setTab, setCategory, setUnder, setSortKey, locate, forget, toggleWalk, toggleWithin, showFarther, clearAll, go, toList, pick, reloadAll }}
+        {...{ words, voice, sug, searchRef, listRef, moreRef, setQ, setTab, setCategory, setUnder, setSortKey, locate, forget, toggleWalk, toggleWithin, showFarther, clearAll, go, toList, pick, reloadAll }}
         showMore={() => setShown((n) => n + PAGE)}
         retry={() => (searchFailed ? setSearchTry((n) => n + 1) : loadArea(ck, AREA_SIZES[0]))}
         loadMoreShops={() => loadArea(ck, LAST_SIZE)}
@@ -757,13 +764,16 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
             onChange={(e) => {
               setQ(e.target.value);
               setTab("home");
+              sug.typed();
             }}
+            {...sug.input}
             maxLength={60}
             enterKeyHint="search"
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
             onKeyDown={(e) => {
+              if (sug.key(e)) return;
               if (e.key === "Enter") {
                 e.currentTarget.blur(); // close the phone's keyboard and show what was found
                 toList();
@@ -779,6 +789,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
             </button>
           )}
         </div>
+        <SuggestList s={sug} label={t.sugAria} className="relative" />
         {voice.state && (
           <div className="relative flex items-center gap-3 rounded-xl bg-white/90 py-1 pr-1 pl-3 text-sm text-stone-900" data-testid="voice-on">
             <p role="status" className="min-w-0 flex-1 font-semibold break-words">{voice.heard || (voice.state === "hear" ? t.vcHear : t.vcAsk)}</p>
@@ -943,7 +954,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
                 {limited && <button type="button" onClick={toggleWithin} className="mt-4 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">{t.withinOff}</button>}
               </div>
             ) : feed ? (
-              <FeedList shops={result} sort={sort} viewKey={viewKey} filtering={filtering} builtAt={generatedAt}>
+              <FeedList shops={result} sort={sort} viewKey={viewKey} filtering={filtering} match={words} builtAt={generatedAt}>
                 {moreInShops}
                 {fartherButton}
                 {moreShopsButton}

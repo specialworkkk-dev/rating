@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inOrder, searchRow, searchRows } from "../lib/searchCore.js";
+import { searchIndex, searchRows } from "../lib/searchCore.js";
+import { matchesQuery } from "../lib/dealsCore.js";
 import { filterShops } from "../lib/nearbyUi.js";
 import { fixQuery, slips, vocabulary } from "../lib/searchFix.js";
 
@@ -31,7 +32,7 @@ test("English words said in Hindi or Gujarati, as the phone writes them", () => 
 
 test("a shop that typed the plural is found by the single word", () => {
   const W = vocabulary(["Fresh tomatoes 1 kg", "Red onions", "Glass boxes", "Fresh berries"]);
-  for (const [said, want] of [["tometo", "tomato"], ["ટોમેટો", "tomato"], ["onoin", "onion"], ["tometoes", "tomatoes"]]) {
+  for (const [said, want] of [["tometo", "tomato"], ["ટોમેટો", "tomato"], ["onoin", "onion"], ["tometoes", "tomato"]]) {
     assert.equal(fixQuery(said, W)[0], want, said);
     assert.ok(W.all.includes(want), "and a search for it finds the product");
   }
@@ -39,8 +40,22 @@ test("a shop that typed the plural is found by the single word", () => {
 
 test("numbers, sizes and words with a sign in them do not stop the correction", () => {
   const W = vocabulary(["Onion 1 kg", "T-shirt cotton", "Men's kurti", "Tomato 500g"]);
-  for (const [said, want] of [["onoin 1 kg", "onion 1 kg"], ["onoin 1kg", "onion 1 kg"], ["t-shirt coton", "t-shirt cotton"], ["tshirt", "t-shirt"], ["men's kurit", "men's kurti"], ["tometo 500g", "tomato 500 g"]]) assert.equal(fixQuery(said, W)[0], want, said);
+  for (const [said, want] of [["onoin 1 kg", "onion 1 kg"], ["onoin 1kg", "onion 1 kg"], ["t-shirt coton", "t shirt cotton"], ["tshirt", "t-shirt"], ["men's kurit", "men's kurti"], ["tometo 500g", "tomato 500 g"]]) assert.equal(fixQuery(said, W)[0], want, said);
   for (const fine of ["t-shirt", "men's kurti", "onion 1 kg"]) assert.deepEqual(fixQuery(fine, W), [], fine);
+});
+
+test("a brand of two words, however the phone or the shop writes it", () => {
+  for (const name of ["Coca cola", "Coca-Cola 500ml", "Cocacola", "Coco cola", "Cold drink COCA  COLA 1 L"]) {
+    const W = vocabulary([name, "Apple", "Dress", "Makens", "Red onion"]);
+    for (const said of ["coca cola", "Coca-Cola", "Coca‑Cola", "cocacola", "Coca-Cola.", "कोका कोला", "कोका-कोला", "કોકા કોલા", "કોકાકોલા"]) {
+      const ok = matchesQuery(said, name) || fixQuery(said, W).some((f) => matchesQuery(f, name));
+      assert.ok(ok, `${said} finds ${name}`);
+    }
+  }
+  const W = vocabulary(["Toothpaste", "T-shirt", "7-Up 1 L", "Dairy Milk"]);
+  assert.ok(matchesQuery("tooth paste", "Toothpaste") && matchesQuery("t shirt", "T-shirt") && matchesQuery("7 up", "7-Up 1 L"));
+  assert.equal(fixQuery("dairymilk", W)[0], "dairy milk");
+  for (const q of ["pepsi cola", "orange juice", "coca cola"]) assert.deepEqual(fixQuery(q, W), [], q);
 });
 
 test("slips counts missing, extra, wrong and swapped letters", () => {
@@ -52,7 +67,10 @@ test("slips counts missing, extra, wrong and swapped letters", () => {
 
 test("the search in memory: all the words, the type and the price on one product, nearest first", () => {
   const card = (n, lat, deals) => ({ _id: `id${n}`, name: `Shop ${n}`, area: "Bopal", address: "", lat, lng: 72.5, deals: deals.map(([name, category, newPrice]) => ({ name, category, newPrice, percent: 10 })) });
-  const rows = inOrder([card(1, 23.05, [["Tomato", "vegetables", 40], ["Kurti", "fashion", 900]]), card(2, 23.01, [["Tomato", "vegetables", 60]]), card(3, 23.02, [["Kurti", "fashion", 300]])].map(searchRow));
+  const index = searchIndex();
+  const cards = [card(1, 23.05, [["Tomato", "vegetables", 40], ["Kurti", "fashion", 900]]), card(2, 23.01, [["Tomato", "vegetables", 60]]), card(3, 23.02, [["Kurti", "fashion", 300]])];
+  cards.forEach(index.add);
+  const rows = index.done();
   const ask = (x) => searchRows(rows, { cell: { cx: 1450, cy: 460 }, ...x }).map((c) => c.name).sort();
   const names = (x) => searchRows(rows, x).map((c) => c.name).sort();
   assert.deepEqual(names({ q: "tomato" }), ["Shop 1", "Shop 2"]);
@@ -60,7 +78,7 @@ test("the search in memory: all the words, the type and the price on one product
   assert.deepEqual(names({ category: "fashion", under: 500 }), ["Shop 3"]);
   assert.deepEqual(names({ q: "zzz" }), []);
   assert.equal(names({ q: "bopal", n: 2 }).length, 2);
-  const all = rows.map((r) => r.card);
+  const all = cards;
   for (const q of ["", "tomato", "kurti", "tomato kurti", "shop tomato", "1 kurti bopal", "zz"]) for (const category of ["", "fashion", "vegetables"]) for (const under of [null, 50, 500]) assert.deepEqual(names({ q, category, under }), filterShops(all, { q, category, under }).map((c) => c.name).sort(), `as the phone: ${q}|${category}|${under}`);
   assert.deepEqual(ask({ q: "tomato" }), ["Shop 1", "Shop 2"], "words look everywhere");
 });

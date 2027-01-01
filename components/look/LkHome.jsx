@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import FeedList from "@/components/FeedList";
+import SuggestList from "@/components/SuggestList";
 import LkIcon from "@/components/look/LkIcon";
 import { LkHomeSkeleton, LkSavedSkeleton } from "@/components/look/LkSkeleton";
 import { plain } from "@/components/look/words";
@@ -124,14 +125,16 @@ export default function LkHome(v) {
               onChange={(e) => {
                 v.setQ(e.target.value);
                 v.setTab("home");
+                v.sug.typed();
               }}
+              {...v.sug.input}
               maxLength={60}
               enterKeyHint="search"
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
               onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
+                if (v.sug.key(e) || e.key !== "Enter") return;
                 e.currentTarget.blur(); // close the phone's keyboard and show what was found
                 v.toList();
               }}
@@ -142,6 +145,7 @@ export default function LkHome(v) {
           </label>
           {v.voice.ready && <button type="button" onClick={v.voice.toggle} aria-label={t.vcBtn} aria-pressed={Boolean(v.voice.state)} className="lk-mic" data-testid="voice"><LkIcon name="mic" /></button>}
         </div>
+        <SuggestList s={v.sug} label={t.sugAria} className="absolute z-10 mt-1 w-[calc(100%-2rem)]" />
         {v.voice.state && (
           <div className="lk-note mt-2 flex items-center gap-3" data-testid="voice-on">
             <p role="status" className="min-w-0 flex-1 font-semibold break-words">{v.voice.heard || (v.voice.state === "hear" ? t.vcHear : t.vcAsk)}</p>
@@ -252,7 +256,7 @@ export default function LkHome(v) {
                   {v.limited && <button type="button" onClick={v.toggleWithin} className="lk-btn lk-go">{t.withinOff}</button>}
                 </Empty>
               ) : feed ? (
-                <FeedList shops={result} sort={v.sort} viewKey={v.viewKey} filtering={filtering} builtAt={v.generatedAt}>{under}</FeedList>
+                <FeedList shops={result} sort={v.sort} viewKey={v.viewKey} filtering={filtering} match={v.words} builtAt={v.generatedAt}>{under}</FeedList>
               ) : (
                 <>
                   <div className="lk-shops grid grid-cols-[minmax(0,1fr)] gap-3">{rows}</div>

@@ -37,7 +37,8 @@ const AppSettingSchema = new mongoose.Schema(
     optNewChips: Boolean,
     optLightPage: Boolean,
     optFeed: Boolean,
-    optVoice: Boolean, // customer app: searching by voice
+    optVoice: Boolean,
+    optSuggest: Boolean, // customer app: searching by voice
     optChangedAt: Date,
     optChangedBy: String,
     // _id "support": the phone shops call or WhatsApp to renew (Admin → Shops). Shown in the "plan ends soon" pop-up.
