@@ -32,8 +32,8 @@ const nextConfig = {
   // serverless functions on Vercel.
   // The owner/admin app moved under /app (so an installed app only claims
   // /app/... links, never customers' /r/... rating links). Old addresses forward.
-  // The Nearby Deals home page is prebuilt once per language. A visitor who chose Hindi or Gujarati (a cookie), or whose phone asks for
-  // one of them and who has not chosen, is served that copy at the same address. Done before any page runs, so it costs no waiting.
+  // The Nearby Deals home page is saved once per language (app/nearby/l/[lang]). A visitor who chose Hindi or Gujarati (a cookie), or whose phone asks for
+  // one of them and who has not chosen, is served that copy at the same address; everyone else the English one. Done before any page runs, so it costs no waiting.
   async rewrites() {
     const cookie = (v) => [{ type: "cookie", key: "rb_lang", value: `^${v}$` }];
     const phone = (v) => [{ type: "header", key: "accept-language", value: `^${v}.*` }];
@@ -44,11 +44,15 @@ const nextConfig = {
         { source: "/nearby", has: cookie("gu"), destination: "/nearby/l/gu" },
         { source: "/nearby", missing: unchosen, has: phone("hi"), destination: "/nearby/l/hi" },
         { source: "/nearby", missing: unchosen, has: phone("gu"), destination: "/nearby/l/gu" },
+        { source: "/nearby", destination: "/nearby/l/en" },
+        { source: "/api/nearby/look", destination: "/api/nearby/look/now" },
       ],
     };
   },
   async redirects() {
     return [
+      { source: "/nearby/l/:lang((?!(?:en|hi|gu)$)[^/]+)", destination: "/nearby", permanent: false }, // no other language: made-up ones must not be saved as pages
+      { source: "/api/nearby/look/:any", destination: "/api/nearby/look", permanent: false },
       { source: "/login", destination: "/app/login", permanent: false },
       { source: "/dashboard/:path*", destination: "/app/dashboard/:path*", permanent: false },
       { source: "/admin/:path*", destination: "/app/admin/:path*", permanent: false },

@@ -10,7 +10,7 @@ const routes = (dir) => fs.readdirSync(new URL(`../${dir}`, import.meta.url), { 
 
 test("the home page is kept for half an hour in every language, and a phone asks for the fresh list long before that", () => {
   assert.equal(PAGE_SECONDS, 1800);
-  for (const page of ["app/nearby/page.jsx", "app/nearby/l/[lang]/page.jsx"]) assert.match(read(page), new RegExp(`^export const revalidate = ${PAGE_SECONDS};`, "m"), page);
+  assert.match(read("app/nearby/l/[lang]/page.jsx"), new RegExp(`^export const revalidate = ${PAGE_SECONDS};`, "m"));
   assert.ok(freshMs("page", false) < PAGE_SECONDS * 1000);
   assert.ok(freshMs("page", true) < PAGE_SECONDS * 1000, "also in economy mode");
 });
@@ -42,6 +42,19 @@ test("the admin's change rebuilds the home page of every language", () => {
   const home = read("components/NearbyHome.jsx"); // both of the copies that can give the page its tag carry it
   assert.equal(home.match(/unstable_cache\(/g).length, 2);
   assert.equal(home.match(/tags: \[NEARBY_TAG\]/g).length, 2);
+});
+
+test("no language's home page is made while the site is being built: it can't know the admin's switches, so it would open in the old look", async () => {
+  const page = read("app/nearby/l/[lang]/page.jsx");
+  assert.match(page, /generateStaticParams\(\) \{\s*return \[\];/);
+  assert.equal(fs.existsSync(new URL("../app/nearby/page.jsx", import.meta.url)), false, "a page here would be prebuilt again");
+  assert.doesNotMatch(read("components/NearbyHome.jsx"), /NEXT_PHASE/);
+  const { default: config } = await import("../next.config.mjs");
+  const { beforeFiles } = await config.rewrites();
+  const home = beforeFiles.filter((r) => r.source === "/nearby");
+  assert.deepEqual(home.at(-1), { source: "/nearby", destination: "/nearby/l/en" }); // whoever is left gets English
+  assert.match(read("app/api/nearby/look/[now]/route.js"), /generateStaticParams = \(\) => \[\]/); // the same for the answer "which look is it"
+  assert.deepEqual([...new Set(home.map((r) => r.destination))].sort(), ["/nearby/l/en", "/nearby/l/gu", "/nearby/l/hi"]);
 });
 
 test("a customer's visit saves nothing on the server: the hosting plan counts every saved copy", () => {

@@ -221,7 +221,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     const mine = ++reqId.current;
     setFailed(false);
     try {
-      // The page already started this request while the app was still downloading (see app/nearby/page.jsx).
+      // The page already started this request while the app was still downloading (see components/NearbyHome.jsx).
       const early = window.__nbEarly;
       window.__nbEarly = null;
       const json = (early && (await early)) || (await fetch("/api/nearby").then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad")))));

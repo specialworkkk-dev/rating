@@ -21,12 +21,19 @@ function phoneLang() {
 export default function NbNotFound() {
   const [lang, setLang] = useState("en");
   const [look, setLook] = useState({ on: null, at: 0 }); // not known until the answer comes (this page is built once)
+  const [ready, setReady] = useState(false); // until then nothing is drawn, or it would open in one look and jump to the other
   useEffect(() => {
     setLang(phoneLang());
-    askLook().then(setLook);
+    const slow = setTimeout(() => setReady(true), 4000);
+    askLook().then((l) => {
+      setLook(l);
+      setReady(true);
+    });
+    return () => clearTimeout(slow);
   }, []);
   const t = nbt(lang);
   return (
+    <div className={ready ? "" : "invisible"}>
     <NearbyShell lang={lang} look={look.on} lookAt={look.at}>
       <div className="space-y-3 rounded-3xl bg-white px-5 py-10 text-center shadow-sm ring-1 ring-stone-200">
         <p className="text-4xl" aria-hidden="true">🏷️</p>
@@ -35,5 +42,6 @@ export default function NbNotFound() {
         <Link prefetch={false} href="/nearby" className="inline-block rounded-2xl bg-emerald-700 px-5 py-3 font-bold text-white">{t.nfBtn}</Link>
       </div>
     </NearbyShell>
+    </div>
   );
 }

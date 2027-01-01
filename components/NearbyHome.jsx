@@ -46,14 +46,16 @@ async function readAll(lang) {
 /**
  * The home page in one language. It is built with the shop list already inside it, so a customer sees shops the moment the page arrives,
  * and is kept for half an hour (PAGE_SECONDS in lib/economyCore.js) or until the admin changes something. A phone that gets a copy older
- * than 2 minutes asks /api/nearby for the fresh list by itself. If the list can't be read (or while the site is being built), the page
+ * than 2 minutes asks /api/nearby for the fresh list by itself. If the list can't be read, the page
  * opens empty, the app asks /api/nearby, and the page is built again half a minute later.
+ * It is never made while the site is being built (app/nearby/l/[lang]/page.jsx): the switches decide how it looks.
  */
 export default async function NearbyHome({ lang }) {
-  const building = process.env.NEXT_PHASE === "phase-production-build"; // never wait for the database while building
   // The admin's switches come first, and are read fresh: the list is made by them, and an old one would stay in the page for half an hour.
-  const [eco, opts] = building ? [{ on: false }, { lightPage: false, feed: false, voice: false, suggest: false, openNow: false, lookCustomer: false, lookAt: 0 }] : await Promise.all([getEconomy({ fresh: true }), getOpts({ fresh: true })]);
-  const [found, ads, featured] = building ? [null, [], []] : await readAll(lang);
+  const [eco, opts] = await Promise.all([getEconomy({ fresh: true }), getOpts({ fresh: true })]);
+  // The database doesn't answer and this server has never read the switches: the last good page stays up, rather than one in the wrong look.
+  if (opts.blind && (await builtOnce(lang).catch(() => false))) throw new Error("the switches could not be read");
+  const [found, ads, featured] = await readAll(lang);
   const all = found && opts.feed ? trimCards(found) : found; // the products feed sends ten products of a shop, not all of them
   await (all?.length ? builtOnce(lang, true) : keepShort());
   if (opts.unsure) await keepShort(); // the switches could not be read: the page is made again soon, with the right ones
