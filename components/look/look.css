@@ -90,6 +90,9 @@
 .lk-search label:focus-within { box-shadow: 0 0 0 3px var(--lk-tag); }
 .lk-search input { flex: 1; min-width: 0; height: 3.25rem; background: none; border: 0; outline: 0 !important; font-size: 1.0625rem; color: var(--lk-ink); text-overflow: ellipsis; }
 .lk-search input::placeholder { color: var(--lk-soft); opacity: 1; }
+.lk-sbox { position: relative; }
+.lk-mic { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; color: var(--lk-green); border-radius: var(--lk-r); }
+.lk-mic[aria-pressed="true"] { background: #b3261e; color: #fff; }
 .lk-place { padding-bottom: 0.875rem; }
 .lk-place-on { display: flex; align-items: center; min-height: 3rem; font-weight: 700; font-size: 0.9375rem; }
 .lk-place-on .lk-text { color: #fff; }
@@ -150,7 +153,7 @@
   .lk-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
   .lk-hello h1 { font-size: 2rem; }
   .lk-hello p { font-size: 1rem; }
-  .lk-search label, .lk-place > * { max-width: 40rem; }
+  .lk-search > *, .lk-place > * { max-width: 40rem; }
   .lk-tile { width: 12rem; }
   .lk-tile-wide { width: 100%; }
   .lk-shops { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }

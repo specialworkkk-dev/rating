@@ -114,30 +114,41 @@ export default function LkHome(v) {
         <p>{t.heroSub}</p>
       </div>
       <div className="lk-band lk-search">
-        <label>
-          <LkIcon name="search" />
-          <input
-            ref={v.searchRef}
-            type="search"
-            value={v.q}
-            onChange={(e) => {
-              v.setQ(e.target.value);
-              v.setTab("home");
-            }}
-            maxLength={60}
-            enterKeyHint="search"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.currentTarget.blur(); // close the phone's keyboard and show what was found
-              v.toList();
-            }}
-            placeholder={t.searchPh}
-            aria-label={t.searchAria}
-          />
-        </label>
+        <div className="lk-sbox">
+          <label>
+            <LkIcon name="search" />
+            <input
+              ref={v.searchRef}
+              type="search"
+              value={v.q}
+              onChange={(e) => {
+                v.setQ(e.target.value);
+                v.setTab("home");
+              }}
+              maxLength={60}
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.currentTarget.blur(); // close the phone's keyboard and show what was found
+                v.toList();
+              }}
+              placeholder={t.searchPh}
+              aria-label={t.searchAria}
+            />
+            {v.voice.ready && <span className="w-9 shrink-0" />}
+          </label>
+          {v.voice.ready && <button type="button" onClick={v.voice.toggle} aria-label={t.vcBtn} aria-pressed={Boolean(v.voice.state)} className="lk-mic" data-testid="voice"><LkIcon name="mic" /></button>}
+        </div>
+        {v.voice.state && (
+          <div className="lk-note mt-2 flex items-center gap-3" data-testid="voice-on">
+            <p role="status" className="min-w-0 flex-1 font-semibold break-words">{v.voice.heard || (v.voice.state === "hear" ? t.vcHear : t.vcAsk)}</p>
+            <button type="button" onClick={v.voice.cancel} className="lk-text shrink-0">{t.vcStop}</button>
+          </div>
+        )}
+        {v.voice.problem && <p role="alert" className="lk-note mt-2" data-testid="voice-problem">{t[v.voice.problem]}</p>}
       </div>
       <div className="lk-band lk-place">
         {loc ? (
@@ -233,6 +244,7 @@ export default function LkHome(v) {
               </div>
               {filtering && v.searching && <p role="status" className="font-semibold text-[var(--lk-soft)]" data-testid="searching">{t.searching}</p>}
               {!v.failed && (v.searchFailed || v.areaFailed) && <Problem text={v.searchFailed ? t.searchFail : t.loadFail} onRetry={v.retry} testid="fetch-failed" />}
+              {v.fixed && <p role="status" className="font-semibold text-[var(--lk-soft)]" data-testid="search-fixed">{fillNb(t.searchFixed, { q: v.fixed })}</p>}
               {v.capped > 0 && <p className="lk-small" data-testid="search-capped">{fillNb(t.searchCap, { n: v.capped })}</p>}
               {result.length === 0 && v.searching ? null : result.length === 0 ? (
                 <Empty icon="search" title={filtering ? t.noMatch : v.limited ? t.noneWithin : t.noneListed}>

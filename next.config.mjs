@@ -73,8 +73,8 @@ const nextConfig = {
       // location may use it: finding nearby shops, and a shop setting its own location (a permission belongs to the page the visit
       // started on, so the whole owner app and the whole Nearby app allow it, not just the one screen). Rating pages never do.
       {
-        source: "/nearby/:path*",
-        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" }],
+        source: "/nearby/:path*", // (the microphone: searching by voice, components/useVoice.js)
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self), payment=()" }],
       },
       {
         source: "/deals/:path*",

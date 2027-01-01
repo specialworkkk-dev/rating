@@ -18,6 +18,7 @@ const GROUPS = [
     items: [
       ["newChips", "New category chips: Footwear, Bags, Jewellery", "Owners can pick them, and customers get a chip for each one that has products. “Fashion” stays. Products already in Fashion stay there until the owner changes them."],
       ["feed", "Products feed that learns what each customer likes", "The home screen shows products two by two and scrolls down, mixing all shops fairly, with a Products / Shops switch. The order learns from what a customer looks at, on their own phone only. It also turns on the anonymous counts behind Customers → Behaviour. Turn it off and the app is exactly as before."],
+      ["voice", "Search by voice (microphone in the search box)", "Customers tap the microphone and say what they look for, in the language they chose. Their phone’s own browser turns it into words: it costs nothing, and we never get the sound. The button shows only on phones that can do it (best in Chrome on Android). Turn it on and try it on an Android phone and an iPhone."],
       ["lightPage", "Lighter first page (first shops now, the rest right after)", "The page carries only the first shops and the rest arrive a moment later, so the first shop shows sooner on a slow network. Turn it on, look at the app on your phone, and turn it off if anything looks different."],
     ],
   },

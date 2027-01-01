@@ -6,6 +6,7 @@ import { CAT_TINT, DealTile, SavedRow } from "@/components/NearbyDeal";
 import CountText from "@/components/CountText";
 import FeedList, { restartFeed } from "@/components/FeedList";
 import { HomeSkeleton, SavedSkeleton } from "@/components/NbSkeleton";
+import { useVoice } from "@/components/useVoice";
 import NearbyAds from "@/components/NearbyAds";
 import NearbyAlerts from "@/components/NearbyAlerts";
 import NearbyHero3D from "@/components/NearbyHero3D";
@@ -110,7 +111,7 @@ const withShops = (x, shops) => (shops === x.shops ? x : { ...x, shops });
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
  * filters and saved products all happen here, on the phone, so a customer's position and favourites never leave it.
  */
-export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false, initialFeed = false, partial = false }) {
+export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false, initialFeed = false, initialVoice = false, partial = false }) {
   const { t, lang, look } = useNb();
   // The list that came with the page, judged at the moment the page was built (not "now"), so the phone draws exactly what the server drew.
   // A page that is older than 2 minutes (15 in economy mode) then asks for a fresh list (below), which drops any offer that has ended since.
@@ -121,7 +122,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const [was] = useState(() => (kept && Date.now() - wentBackAt < 10_000 && Date.now() - kept.at < 30 * 60_000 ? kept : null));
   const [shops, setShops] = useState(was?.shops ?? seed); // null until the answer arrives (already filled when the page came with the list)
   const [area, setArea] = useState(was?.area ?? null); // the shops around the customer's square: { key, n, shops, full } (full: it was cut at n shops; replaces the city-wide list once known)
-  const [found, setFound] = useState(was?.found ?? null); // a search over every shop, from the server: { key, shops }
+  const [found, setFound] = useState(was?.found ?? null); // a search over every shop, from the server: { key, shops, fixed } (fixed: the words it looked for instead, when those typed looked like a mistake)
   const [moreBusy, setMoreBusy] = useState(false);
   const [ads, setAds] = useState(was?.ads ?? (initialAds || [])); // paid banners (none unless the admin runs a campaign)
   const [featured, setFeatured] = useState(was?.featured ?? (initialFeatured || [])); // shops that paid to be shown first (none unless a shop bought a "Featured shop" boost)
@@ -141,6 +142,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const [shown, setShown] = useState(was?.shown ?? PAGE); // how many shop cards are drawn; more are added as the customer scrolls
   // The products feed (only while the admin has it on): products two by two, scrolling down, in an order that learns on the phone.
   const [feed, setFeed] = useState(was?.feed ?? initialFeed);
+  const [voiceOn, setVoiceOn] = useState(was?.voiceOn ?? initialVoice); // the microphone in the search box (only while the admin has it on)
   const feedRef = useRef(feed); // for the code that runs from the first effect
   const moreRef = useRef(null);
   // A search or an area that could not be fetched is said, with a button to try again, never passed off as "nothing there".
@@ -161,8 +163,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const whole = useRef(was?.whole ?? (Boolean(seed) && !partial)); // the list is the server's own and whole (not the copy kept on the phone, which may be cut short)
   const full = useRef(was?.full ?? (initialShops?.length || 0) >= GLOBAL_SIZE); // as it arrived, the city-wide list was cut at its limit: there are more shops (offers that end later make it shorter, not whole)
 
-  // The list's answer says whether the feed is on (the page may be an older copy).
+  // The list's answer says whether the feed and the microphone are on (the page may be an older copy).
   const takeFeed = (json) => {
+    if (typeof json.voice === "boolean") setVoiceOn(json.voice);
     if (typeof json.feed !== "boolean") return;
     feedRef.current = json.feed;
     setFeed(json.feed);
@@ -315,6 +318,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const areaNow = area && area.key === ck ? area : null;
   const base = areaNow ? areaNow.shops : shops;
   const source = searchKey && found && found.key === searchKey ? found.shops : base;
+  const fixed = searchKey && found?.key === searchKey ? found.fixed || "" : "";
+  const words = fixed || q; // what the list is narrowed to
   const areaRef = useRef({ ck: "", n: AREA_SIZES[0] });
   areaRef.current = { ck, n: areaNow ? areaNow.n : AREA_SIZES[0] };
 
@@ -364,7 +369,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         const id = who();
         const json = await fetch(`/api/nearby?${qs}`, { signal: ctl.signal, headers: id ? { "x-nb-id": id } : {} }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
         if (!Array.isArray(json.shops)) throw new Error("bad");
-        setFound({ key: searchKey, shops: json.shops });
+        setFound({ key: searchKey, shops: json.shops, fixed: typeof json.fixed === "string" ? json.fixed : "" });
         if (!json.shops.length && searchable(q)) note("search_none"); // the words themselves are not counted anywhere
       } catch {
         if (!ctl.signal.aborted) setSearchFail(searchKey); // the phone's own list still answers (below)
@@ -390,7 +395,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const todayPick = useMemo(() => (withKm && loc && !filtering ? todaysPick(withKm) : null), [withKm, loc, filtering]);
   // "rec" = daily essentials first, then nearer, then the bigger discount (in the feed: its own order, see lib/feedCore.js).
   const sort = sortKey && (sortKey !== "near" || loc) ? sortKey : "rec";
-  const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q, category, under }), sort) : null), [withDistance, q, category, under, sort]);
+  const result = useMemo(() => (withDistance ? sortShops(filterShops(withDistance, { q: words, category, under }), sort) : null), [withDistance, words, category, under, sort]);
   const strips = useMemo(() => (withDistance ? pickStrips(withDistance) : null), [withDistance]);
   // Saved products and the category tiles come from the whole list around the customer: a filter or a search must not make a saved
   // product "disappear", or remove the other categories the moment one is chosen.
@@ -433,8 +438,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     lastAsked.current = asked;
   }, [asked]);
   useEffect(() => {
-    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, ads, featured, turnAt, listAt: listAt.current, whole: whole.current, full: full.current };
-  }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, ads, featured, turnAt]);
+    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, ads, featured, turnAt, listAt: listAt.current, whole: whole.current, full: full.current };
+  }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, ads, featured, turnAt]);
   const total = result ? result.length : 0;
   useEffect(() => {
     const el = moreRef.current;
@@ -577,6 +582,16 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   }
 
   const toList = () => setTimeout(() => listRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }), 50);
+  const voice = useVoice({
+    on: voiceOn,
+    lang,
+    q,
+    onText: (said) => {
+      setQ(said);
+      setTab("home");
+      toList();
+    },
+  });
   const pick = (key) => () => {
     setSortKey(key);
     toList();
@@ -623,6 +638,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
           <button type="button" onClick={() => (searchFailed ? setSearchTry((n) => n + 1) : loadArea(ck, AREA_SIZES[0]))} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white">{t.tryAgain}</button>
         </div>
       )}
+      {fixed && <p role="status" className="text-sm font-semibold text-stone-700" data-testid="search-fixed">{fillNb(t.searchFixed, { q: fixed })}</p>}
       {capped > 0 && <p className="text-xs font-semibold text-stone-600" data-testid="search-capped">{fillNb(t.searchCap, { n: capped })}</p>}
     </>
   );
@@ -686,8 +702,8 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     return (
       <LkHome
         {...{ was, tab, q, category, under, walk, within, sort, sortChips, loc, status, feed, shown, failed, source, result, strips, cats, allDeals, savedDeals, saved, sponsored, featuredIds, recent, withKm, proof, todayPick, ads, generatedAt, viewKey }}
-        {...{ filtering, searching, limited, searchFailed, capped, fartherHidden, moreShops, moreBusy, grouped, bigShops, productCount, restTotal, shopCount: withDistance ? withDistance.length : 0, areaFailed: Boolean(areaFail && areaFail === ck && !areaNow), canLocateMore, walkable: Boolean(loc && !filtering && walkShops.length >= MIN_NEAR) }}
-        {...{ searchRef, listRef, moreRef, setQ, setTab, setCategory, setUnder, setSortKey, locate, forget, toggleWalk, toggleWithin, showFarther, clearAll, go, toList, pick, reloadAll }}
+        {...{ filtering, searching, limited, searchFailed, capped, fixed, fartherHidden, moreShops, moreBusy, grouped, bigShops, productCount, restTotal, shopCount: withDistance ? withDistance.length : 0, areaFailed: Boolean(areaFail && areaFail === ck && !areaNow), canLocateMore, walkable: Boolean(loc && !filtering && walkShops.length >= MIN_NEAR) }}
+        {...{ voice, searchRef, listRef, moreRef, setQ, setTab, setCategory, setUnder, setSortKey, locate, forget, toggleWalk, toggleWithin, showFarther, clearAll, go, toList, pick, reloadAll }}
         showMore={() => setShown((n) => n + PAGE)}
         retry={() => (searchFailed ? setSearchTry((n) => n + 1) : loadArea(ck, AREA_SIZES[0]))}
         loadMoreShops={() => loadArea(ck, LAST_SIZE)}
@@ -755,9 +771,21 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
             }}
             placeholder={t.searchPh}
             aria-label={t.searchAria}
-            className="w-full rounded-2xl border-0 bg-white py-3.5 pr-4 pl-11 text-base text-ink shadow-lg shadow-black/20 outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-amber-300 lg:py-4 lg:text-lg"
+            className={`w-full rounded-2xl border-0 bg-white py-3.5 ${voice.ready ? "pr-14" : "pr-4"} pl-11 text-base text-ink shadow-lg shadow-black/20 outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-amber-300 lg:py-4 lg:text-lg`}
           />
+          {voice.ready && (
+            <button type="button" onClick={voice.toggle} aria-label={t.vcBtn} aria-pressed={Boolean(voice.state)} className={`absolute top-1/2 right-1 grid size-11 -translate-y-1/2 place-items-center rounded-xl ${voice.state ? "bg-red-600 text-white motion-safe:animate-pulse" : "text-emerald-800 hover:bg-stone-100"}`} data-testid="voice">
+              <svg viewBox="0 0 24 24" className="size-6 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>
+            </button>
+          )}
         </div>
+        {voice.state && (
+          <div className="relative flex items-center gap-3 rounded-xl bg-white/90 py-1 pr-1 pl-3 text-sm text-stone-900" data-testid="voice-on">
+            <p role="status" className="min-w-0 flex-1 font-semibold break-words">{voice.heard || (voice.state === "hear" ? t.vcHear : t.vcAsk)}</p>
+            <button type="button" onClick={voice.cancel} className="min-h-11 shrink-0 rounded-lg px-3 font-bold text-stone-700">{t.vcStop}</button>
+          </div>
+        )}
+        {voice.problem && <p role="alert" className="relative rounded-xl bg-white/90 px-3 py-2 text-sm text-stone-900" data-testid="voice-problem">{t[voice.problem]}</p>}
         <ul className="relative flex flex-wrap gap-2 text-xs font-bold text-emerald-50" aria-label={t.whyAria}>
               {[t.trust1, t.trust2, t.trust3].map((w) => (
                 <li key={w} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/15"><span className="text-amber-300" aria-hidden="true">✓</span>{w}</li>

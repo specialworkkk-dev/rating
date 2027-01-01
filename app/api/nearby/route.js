@@ -1,5 +1,6 @@
 import { getAds, getFeatured } from "@/lib/ads";
-import { getNearbyArea, getNearbyGlobal, getNearbySearch } from "@/lib/deals";
+import { getNearbyArea, getNearbyGlobal } from "@/lib/deals";
+import { searchAnswer } from "@/lib/nearbySearch";
 import { AREA_SIZES, cellOf, featuredEverywhere, featuredForCell, parseCell, SEARCH_SIZE, searchable } from "@/lib/dealsArea";
 import { DEAL_CATEGORY_IDS } from "@/lib/dealsCore";
 import { getEconomy } from "@/lib/economy";
@@ -26,6 +27,7 @@ const cacheFor = (eco) => {
  *  - no parameters: the city-wide best list (one shared copy for everyone);
  *  - ?c=<square>[&n=150|400]: the shops around one ~5 km square, nearest first (one shared copy per square);
  *  - ?q=words and/or ?cat=<type> and/or ?u=500|1000 [&c=<square>]: a search over every shop (about 100 results, nearest first with a square);
+ *    When the words find nothing and look like a typing mistake, `fixed` says what was searched for instead (lib/searchFix.js).
  * (?lat=&lng= is still accepted and is turned into its square straight away, so an exact position is never used or kept.)
  */
 export async function GET(req) {
@@ -46,8 +48,7 @@ export async function GET(req) {
   }
   if (cat && !DEAL_CATEGORY_IDS.includes(cat)) return bad("Unknown product type");
 
-  const eco = (await getEconomy()).on;
-  const { feed } = await getOpts(); // the products feed: a shop with many products sends ten with the shared lists (lib/feedCore.js)
+  const [{ on: eco }, { feed, voice }] = await Promise.all([getEconomy(), getOpts()]); // voice: the microphone in the search box; the products feed: a shop with many products sends ten with the shared lists (lib/feedCore.js)
   const forList = (shops) => (feed ? trimCards(shops) : shops);
   const searching = (q && searchable(q)) || cat || under != null;
   // Guarded in memory (no database write per app open); a search asks the database, so it is guarded tighter, per phone: its own random id
@@ -56,27 +57,30 @@ export async function GET(req) {
   if (!rl.ok) return tooMany(rl.retryAfter);
 
   if (searching) {
-    const [shops, ads] = await Promise.all([getNearbySearch({ q: searchable(q) ? q : "", category: cat, under, cell }), getAds()]);
+    // (the banners are not drawn beside a search: it does not wait long for them)
+    const ask = { q: searchable(q) ? q : "", category: cat, under, cell };
+    const { text, count } = await searchAnswer(ask, async ({ shops, fixed }) => ({ shops, ads: await Promise.race([getAds(), new Promise((r) => setTimeout(r, 1000, []))]), mode: "search", eco, feed, ...(fixed ? { fixed } : {}) }), `${eco ? "e" : ""}${feed ? "f" : ""}`);
     // A full list is what many people look for ("milk", "tomato") and the most work to make: the network keeps it for everyone for a minute (it holds
     // nothing of the customer's: the words, and at most a 5 km square, are in the address). A shorter one is made afresh for each phone: an owner
-    // who looks for the product just added, changed or taken away must find it right the next moment.
+    // who looks for the product just added, changed or taken away must find it right the next moment (while very many people search, the server
+    // itself answers from its memory and that takes up to about a minute: lib/nearbySearch.js).
     const c = searchCacheSeconds(eco);
-    const many = shops.length >= SEARCH_SIZE;
-    return Response.json({ shops, ads, mode: "search", eco, feed }, { headers: { "Cache-Control": many ? `public, max-age=${c.max}, s-maxage=${c.shared}, stale-while-revalidate=${c.swr}` : `private, max-age=${c.max}` } });
+    const many = count >= SEARCH_SIZE;
+    return jsonText(text, { "Cache-Control": many ? `public, max-age=${c.max}, s-maxage=${c.shared}, stale-while-revalidate=${c.swr}` : `private, max-age=${c.max}` });
   }
   if (q) return Response.json({ shops: [], ads: await getAds(), mode: "search", eco, feed }); // one letter is too short to search
   if (cell) {
     const n = Number(sp.get("n"));
     const size = AREA_SIZES.includes(n) ? n : AREA_SIZES[0];
-    const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}${feed ? "f" : ""}`, bodyMemoMs(eco), async () => {
+    const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}${feed ? "f" : ""}${voice ? "v" : ""}`, bodyMemoMs(eco), async () => {
       const [shops, ads, featured] = await Promise.all([getNearbyArea({ ...cell, n: size }), getAds(), getFeatured()]);
-      return { shops: forList(shops), ads, featured: featuredForCell(featured, cell), mode: "area", eco, feed, v: BUILD }; // only the featured shops this square could be shown
+      return { shops: forList(shops), ads, featured: featuredForCell(featured, cell), mode: "area", eco, feed, voice, v: BUILD }; // only the featured shops this square could be shown
     });
     return jsonText(text, cacheFor(eco));
   }
-  const text = await memoBody(`g:${eco ? "e" : ""}${feed ? "f" : ""}`, bodyMemoMs(eco), async () => {
+  const text = await memoBody(`g:${eco ? "e" : ""}${feed ? "f" : ""}${voice ? "v" : ""}`, bodyMemoMs(eco), async () => {
     const [shops, ads, featured] = await Promise.all([getNearbyGlobal(), getAds(), getFeatured()]);
-    return { shops: forList(shops), ads, featured: featuredEverywhere(featured), mode: "global", eco, feed, v: BUILD }; // before a position is shared, only the whole-city ones can show
+    return { shops: forList(shops), ads, featured: featuredEverywhere(featured), mode: "global", eco, feed, voice, v: BUILD }; // before a position is shared, only the whole-city ones can show
   });
   return jsonText(text, cacheFor(eco));
 }
