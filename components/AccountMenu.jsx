@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { logout } from "@/app/app/login/actions";
-import { LANG_COOKIE, LANGS, tr } from "@/lib/ownerLang";
+import { forgetPages, setPhoneLang, useLangWatch } from "@/components/phoneLang";
+import { LANGS, tr } from "@/lib/ownerLang";
 
 function initials(name, email) {
   const src = (name || "").trim() || (email || "").split("@")[0];
@@ -16,8 +17,9 @@ export default function AccountMenu({ name, email, role, lang = null }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const t = tr(lang || "en"); // owners read the menu in their own language; the admin always in English
+  useLangWatch(lang);
   const pickLang = (id) => {
-    document.cookie = `${LANG_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
+    setPhoneLang(id);
     router.refresh();
   };
   const ref = useRef(null);
@@ -111,13 +113,7 @@ export default function AccountMenu({ name, email, role, lang = null }) {
           </div>
           <form
             action={logout}
-            onSubmit={() => {
-              // Forget saved app pages on this phone (public/sw.js).
-              try {
-                caches?.delete("rb-pages-v1");
-                navigator.serviceWorker?.controller?.postMessage({ type: "rb-clear" });
-              } catch {}
-            }}
+            onSubmit={forgetPages}
             className="border-t border-stone-100 p-1.5"
           >
             <button

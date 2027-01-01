@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { logoutAfterPasswordChange } from "@/app/app/login/actions";
+import { forgetPages } from "@/components/phoneLang";
 import { btnPrimary, card, inputClass as input } from "./ui";
 
 /** Change your own password. Afterwards every device is logged out, this one too. */
@@ -29,10 +30,7 @@ export default function PasswordForm({ minLength = 8 }) {
       return setError(json?.error || "Couldn’t change the password. Please try again.");
     }
     // Forget the saved app pages on this phone first (public/sw.js), as logging out does.
-    try {
-      caches?.delete("rb-pages-v1");
-      navigator.serviceWorker?.controller?.postMessage({ type: "rb-clear" });
-    } catch {}
+    forgetPages();
     await logoutAfterPasswordChange();
   }
 

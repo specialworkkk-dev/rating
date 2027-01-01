@@ -22,7 +22,8 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    // (the language and the look are written on <html> by the pages themselves, sometimes before React starts)
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-dvh font-sans antialiased">
         <script dangerouslySetInnerHTML={{ __html: SW_RELOAD }} />
         {children}

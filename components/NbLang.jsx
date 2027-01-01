@@ -1,13 +1,15 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo } from "react";
-import { NB_COOKIE, NB_LANGS, nbt } from "@/lib/nearbyLang";
+import { setPhoneLang, useLangWatch } from "@/components/phoneLang";
+import { NB_LANGS, nbt } from "@/lib/nearbyLang";
 
 const Ctx = createContext({ lang: "en", t: nbt("en"), look: false });
 
 /** Gives the customer app's screens their language and words. The server picks the language (see NearbyShell). */
 export function NbLangProvider({ lang, look = false, children }) {
   const value = useMemo(() => ({ lang, t: nbt(lang), look }), [lang, look]);
+  useLangWatch(lang);
   useEffect(() => {
     document.documentElement.lang = lang; // for screen readers and the phone's own translate prompt
   }, [lang]);
@@ -22,7 +24,7 @@ export function NbLangSwitch({ compact = false, className = "" }) {
   const { lang, t, look } = useNb();
   const pick = (id) => {
     if (id === lang) return;
-    document.cookie = `${NB_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
+    setPhoneLang(id);
     // The home page in a language lives at /nearby/l/<language> behind the scenes: go back to the plain address so the right one is picked.
     if (location.pathname.startsWith("/nearby/l/")) location.assign("/nearby");
     else location.reload();

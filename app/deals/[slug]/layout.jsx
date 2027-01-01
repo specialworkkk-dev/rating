@@ -1,5 +1,6 @@
 import DealsRegister from "@/components/DealsRegister";
 import ErrorWatch from "@/components/ErrorWatch";
+import LkEarly from "@/components/look/LkEarly";
 import "@/components/look/look.css";
 import { validSlug } from "@/lib/dealsAccess";
 import { getLook } from "@/lib/nearbyOpts";
@@ -23,8 +24,10 @@ export async function generateViewport() {
 /** A shop's own small page: no menu, no links to anything else. */
 export default async function DealsLinkLayout({ children, params }) {
   const { slug } = await params;
+  const { lookLari, blind } = await getLook();
   return (
     <div className="min-h-dvh bg-stone-50">
+      <LkEarly on={blind ? null : lookLari} />
       <ErrorWatch />
       <DealsRegister slug={slug} />
       {children}

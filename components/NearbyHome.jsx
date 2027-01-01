@@ -5,11 +5,12 @@ import { featuredEverywhere } from "@/lib/dealsArea";
 import NearbyShell from "@/components/NearbyShell";
 import { getNearbyGlobal, NEARBY_TAG, plain } from "@/lib/deals";
 import { getOpts } from "@/lib/nearbyOpts";
+import { optsParam } from "@/lib/nearbyOptsCore";
 import { getEconomy } from "@/lib/economy";
 import { trimCards } from "@/lib/feedCore";
 
 // Starts that request while the app's code is still downloading, only needed when the page has no list inside it.
-const EARLY = `window.__nbEarly=fetch("/api/nearby").then(function(r){return r.ok?r.json():null}).catch(function(){return null})`;
+const early = (at) => `window.__nbEarly=fetch("/api/nearby${optsParam(at)}").then(function(r){return r.ok?r.json():null}).catch(function(){return null})`;
 
 const LIGHT_FIRST = 36; // shops carried by the "lighter first page"
 
@@ -64,9 +65,9 @@ export default async function NearbyHome({ lang }) {
   const partial = Boolean(opts.lightPage && all && all.length > LIGHT_FIRST);
   const shops = partial ? all.slice(0, LIGHT_FIRST) : all;
   return (
-    <NearbyShell lang={lang} look={Boolean(opts.lookCustomer)} lookAt={opts.lookAt}>
-      {shops ? null : <script dangerouslySetInnerHTML={{ __html: EARLY }} />}
-      <NearbyApp initialShops={shops} initialAds={ads} initialFeatured={featured} initialEco={Boolean(eco.on)} initialFeed={Boolean(opts.feed)} initialVoice={Boolean(opts.voice)} initialSuggest={Boolean(opts.suggest)} initialOpenNow={Boolean(opts.openNow)} generatedAt={shops ? Date.now() : 0} partial={partial} />
+    <NearbyShell lang={lang} look={Boolean(opts.lookCustomer)} lookAt={opts.lookAt} optsAt={opts.at}>
+      {shops ? null : <script dangerouslySetInnerHTML={{ __html: early(opts.at) }} />}
+      <NearbyApp initialShops={shops} initialAds={ads} initialFeatured={featured} initialEco={Boolean(eco.on)} initialFeed={Boolean(opts.feed)} initialVoice={Boolean(opts.voice)} initialSuggest={Boolean(opts.suggest)} initialOpenNow={Boolean(opts.openNow)} optsSince={opts.at} generatedAt={shops ? Date.now() : 0} partial={partial} />
     </NearbyShell>
   );
 }

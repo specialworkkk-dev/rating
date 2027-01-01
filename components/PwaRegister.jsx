@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useBackRefresh } from "@/components/useBackRefresh";
 
 /**
  * Registers the service worker for the app pages only (/app/...). Phones that
@@ -10,6 +11,7 @@ import { useEffect } from "react";
  */
 export default function PwaRegister() {
   const router = useRouter();
+  useBackRefresh();
 
   // The page was shown from the saved copy: fetch fresh figures now.
   useEffect(() => {

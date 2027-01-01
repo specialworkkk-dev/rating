@@ -13,11 +13,11 @@ import { nbt } from "@/lib/nearbyLang";
  * The frame of every customer-app page: top bar with the language buttons, the product pop-up, the install prompt and the footer.
  * `look`: the new look is on (Admin → Deals). It only changes how things are drawn. `lookAt`: when that was last changed (LkMark keeps an open app up to date).
  */
-export default function NearbyShell({ lang, look = false, lookAt = 0, children }) {
+export default function NearbyShell({ lang, look = false, lookAt = 0, optsAt = 0, children }) {
   const t = nbt(lang);
   return (
     <NbLangProvider lang={lang} look={look}>
-      <LkMark on={look} at={lookAt} />
+      <LkMark on={look} at={lookAt} optsAt={optsAt} />
       <div lang={lang} className={look ? "nb-i18n lk" : "nb-i18n"}>
       <a href="#nb-main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[90] focus:rounded-xl focus:bg-amber-300 focus:px-4 focus:py-2.5 focus:font-bold focus:text-emerald-950 focus:shadow-xl">{t.skipToContent}</a>
       <noscript><p className="bg-amber-100 px-4 py-3 text-center text-sm font-bold text-amber-950">{t.noscriptMsg}</p></noscript>

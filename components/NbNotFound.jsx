@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import NearbyShell from "@/components/NearbyShell";
 import { askLook } from "@/components/look/LkMark";
-import { cleanNbLang, NB_COOKIE, nbt } from "@/lib/nearbyLang";
+import { chosenLang } from "@/components/phoneLang";
+import { cleanNbLang, nbt } from "@/lib/nearbyLang";
 
 /** The language of this phone: the one it chose (a cookie), else its own (Hindi or Gujarati), else English. */
 function phoneLang() {
-  const chosen = document.cookie.split("; ").find((c) => c.startsWith(`${NB_COOKIE}=`))?.split("=")[1];
+  const chosen = chosenLang();
   if (chosen) return cleanNbLang(chosen);
   const asked = (navigator.language || "").toLowerCase();
   return asked.startsWith("hi") ? "hi" : asked.startsWith("gu") ? "gu" : "en";

@@ -10,6 +10,7 @@ import { bad } from "@/lib/http";
 import { mayAsk, networkOf } from "@/lib/crowdLimit";
 import { trimCards } from "@/lib/feedCore";
 import { getOpts } from "@/lib/nearbyOpts";
+import { optsAsked } from "@/lib/nearbyOptsCore";
 import { tooMany } from "@/lib/rateLimit";
 
 const BUILD = process.env.NEXT_PUBLIC_BUILD_ID || ""; // which version of the app answers: a phone still running an older one opens the new one (components/NearbyApp.jsx)
@@ -28,6 +29,8 @@ const cacheFor = (eco) => {
  *  - ?c=<square>[&n=150|400]: the shops around one ~5 km square, nearest first (one shared copy per square);
  *  - ?q=words and/or ?cat=<type> and/or ?u=500|1000 [&c=<square>]: a search over every shop (about 100 results, nearest first with a square);
  *    When the words find nothing and look like a typing mistake, `fixed` says what was searched for instead (lib/searchFix.js).
+ *  Any of them may carry &o=<time>: the latest change of the admin's switches the phone knows of. It gives every change addresses of its own, so the
+ *  network can't answer with the switches from before it (lib/nearbyOptsCore.js, optsParam).
  * (?lat=&lng= is still accepted and is turned into its square straight away, so an exact position is never used or kept.)
  */
 export async function GET(req) {
@@ -48,7 +51,7 @@ export async function GET(req) {
   }
   if (cat && !DEAL_CATEGORY_IDS.includes(cat)) return bad("Unknown product type");
 
-  const [{ on: eco }, { feed, voice, suggest, openNow }] = await Promise.all([getEconomy(), getOpts()]); // voice, suggest, openNow: the microphone, the suggestions of the search box and the "Open now" button; the products feed: a shop with many products sends ten with the shared lists (lib/feedCore.js)
+  const [{ on: eco }, { feed, voice, suggest, openNow, at }] = await Promise.all([getEconomy(), getOpts({ atLeast: optsAsked(sp) })]); // voice, suggest, openNow: the microphone, the suggestions of the search box and the "Open now" button; the products feed: a shop with many products sends ten with the shared lists (lib/feedCore.js)
   const forList = (shops) => (feed ? trimCards(shops) : shops);
   const searching = (q && searchable(q)) || cat || under != null;
   // Guarded in memory (no database write per app open); a search asks the database, so it is guarded tighter, per phone: its own random id
@@ -72,15 +75,15 @@ export async function GET(req) {
   if (cell) {
     const n = Number(sp.get("n"));
     const size = AREA_SIZES.includes(n) ? n : AREA_SIZES[0];
-    const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}${feed ? "f" : ""}${voice ? "v" : ""}${suggest ? "s" : ""}${openNow ? "o" : ""}`, bodyMemoMs(eco), async () => {
+    const text = await memoBody(`a:${cell.cx}_${cell.cy}:${size}:${eco ? "e" : ""}${at}`, bodyMemoMs(eco), async () => {
       const [shops, ads, featured] = await Promise.all([getNearbyArea({ ...cell, n: size }), getAds(), getFeatured()]);
-      return { shops: forList(shops), ads, featured: featuredForCell(featured, cell), mode: "area", eco, feed, voice, suggest, openNow, v: BUILD }; // only the featured shops this square could be shown
+      return { shops: forList(shops), ads, featured: featuredForCell(featured, cell), mode: "area", eco, feed, voice, suggest, openNow, at, v: BUILD }; // only the featured shops this square could be shown
     });
     return jsonText(text, cacheFor(eco));
   }
-  const text = await memoBody(`g:${eco ? "e" : ""}${feed ? "f" : ""}${voice ? "v" : ""}${suggest ? "s" : ""}${openNow ? "o" : ""}`, bodyMemoMs(eco), async () => {
+  const text = await memoBody(`g:${eco ? "e" : ""}${at}`, bodyMemoMs(eco), async () => {
     const [shops, ads, featured] = await Promise.all([getNearbyGlobal(), getAds(), getFeatured()]);
-    return { shops: forList(shops), ads, featured: featuredEverywhere(featured), mode: "global", eco, feed, voice, suggest, openNow, v: BUILD }; // before a position is shared, only the whole-city ones can show
+    return { shops: forList(shops), ads, featured: featuredEverywhere(featured), mode: "global", eco, feed, voice, suggest, openNow, at, v: BUILD }; // before a position is shared, only the whole-city ones can show
   });
   return jsonText(text, cacheFor(eco));
 }

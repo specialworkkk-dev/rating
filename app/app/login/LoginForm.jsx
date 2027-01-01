@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { forgetPages } from "@/components/phoneLang";
 import { login } from "./actions";
 
 const field =
@@ -12,11 +13,7 @@ export default function LoginForm() {
 
   // Forget any app pages saved on this phone (public/sw.js), so the next
   // account never sees the previous one's screens.
-  useEffect(() => {
-    try {
-      caches?.delete("rb-pages-v1");
-    } catch {}
-  }, []);
+  useEffect(() => forgetPages(), []);
 
   return (
     <form action={action} className="space-y-5">

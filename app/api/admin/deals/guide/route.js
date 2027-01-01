@@ -1,6 +1,6 @@
 import { clearNearbyCache } from "@/lib/deals";
 import { bad, readJson } from "@/lib/http";
-import { getGuideFlags, setWalkOn } from "@/lib/nearbyGuide";
+import { getOpts, setWalkOn } from "@/lib/nearbyOpts";
 import { requireApiPerm } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -13,5 +13,5 @@ export async function PUT(req) {
   if (typeof body.walk !== "boolean") return bad("Say on or off");
   await setWalkOn(body.walk, user.email);
   clearNearbyCache();
-  return Response.json({ ok: true, ...(await getGuideFlags()) });
+  return Response.json({ ok: true, walk: (await getOpts({ fresh: true })).walk });
 }

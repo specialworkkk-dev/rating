@@ -11,9 +11,9 @@ export const metadata = { title: "Privacy · Nearby Deals" };
 export default async function NearbyPrivacy() {
   const lang = await langFromRequest();
   const t = nbt(lang);
-  const { feed, voice, report, lookCustomer, lookAt } = await getLook(); // the two lines below describe the products feed, so they show while it is on
+  const { feed, voice, report, lookCustomer, lookAt, at } = await getLook(); // the two lines below describe the products feed, so they show while it is on
   return (
-    <NearbyShell lang={lang} look={lookCustomer} lookAt={lookAt}>
+    <NearbyShell lang={lang} look={lookCustomer} lookAt={lookAt} optsAt={at}>
       <article className="space-y-4 leading-relaxed text-stone-700">
         <Link prefetch={false} href="/nearby" className="inline-block rounded-full bg-stone-200/70 px-3 py-1.5 text-sm font-medium">{t.pvBack}</Link>
         <h1 className="text-2xl font-extrabold text-ink">{t.pvTitle}</h1>

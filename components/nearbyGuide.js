@@ -1,8 +1,10 @@
 // The walking help in the Nearby Deals app (browser side): whether the admin switched the walk preview and "Something is wrong" on, and the phone's remembered place.
 
 import { fresh, setEco } from "@/components/nearbyEco";
+import { noteOpts, optsAt } from "@/components/nearbyOptsAt";
+import { notOlder, optsParam } from "@/lib/nearbyOptsCore";
 
-let cached = null; // { flags, at }
+let cached = null; // { flags, at: when asked, o: the admin's latest change it knew of }
 const KEY = "nb_flags"; // also kept on the phone, so the next visit within ten minutes (an hour in economy mode) asks nothing
 const OFF = { walk: false, report: false };
 
@@ -15,16 +17,17 @@ function stored() {
   }
 }
 
-/** { walk, report }. Asked once (then kept ten minutes); any failure means "off", so nothing new ever shows by accident. */
+/** { walk, report }. Asked once (then kept ten minutes, or until the app hears that the admin changed a switch); any failure means "off", so nothing new ever shows by accident. */
 export async function loadGuideFlags() {
   const known = cached || stored();
-  if (known && Date.now() - known.at >= 0 && Date.now() - known.at < fresh("flags")) return known.flags;
+  if (known && Date.now() - known.at >= 0 && Date.now() - known.at < fresh("flags") && notOlder(known.o ?? 0, optsAt())) return known.flags;
   try {
-    const res = await fetch("/api/nearby/guide");
+    const res = await fetch(`/api/nearby/guide${optsParam(optsAt())}`);
     if (!res.ok) return OFF;
     const j = await res.json();
     if (typeof j.eco === "boolean") setEco(j.eco);
-    cached = { flags: { walk: j.walk === true, report: j.report === true }, at: Date.now() };
+    cached = { flags: { walk: j.walk === true, report: j.report === true }, at: Date.now(), o: Number(j.at) || 0 };
+    noteOpts(j.at);
     try {
       localStorage.setItem(KEY, JSON.stringify(cached));
     } catch {}

@@ -9,7 +9,6 @@ import { HereLine } from "@/components/NearbyToday";
 import ReportProblem from "@/components/ReportProblem";
 import ShopFront from "@/components/ShopFront";
 import { getShopDeals } from "@/lib/deals";
-import { getGuideFlags } from "@/lib/nearbyGuide";
 import NearbyShell from "@/components/NearbyShell";
 import LkIcon from "@/components/look/LkIcon";
 import { Face } from "@/components/look/LkParts";
@@ -40,7 +39,7 @@ export async function generateMetadata({ params }) {
 
 export default async function NearbyShopPage({ params }) {
   const { slug } = await params;
-  const [s, { walk }, { lookCustomer: newLook, lookAt, report }] = await Promise.all([getShopDeals(slug), getGuideFlags(), getLook()]);
+  const [s, { lookCustomer: newLook, lookAt, at, walk, report }] = await Promise.all([getShopDeals(slug), getLook()]);
   if (!s) {
     const tidy = tidySlug(slug);
     if (tidy && tidy !== slug) redirect(`/nearby/shop/${tidy}`); // a link forwarded with a full stop or bracket stuck to it
@@ -63,7 +62,7 @@ export default async function NearbyShopPage({ params }) {
   };
   if (newLook)
     return (
-      <NearbyShell lang={lang} look lookAt={lookAt}>
+      <NearbyShell lang={lang} look lookAt={lookAt} optsAt={at}>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
         <div className="space-y-5 pb-4">
           <section className="space-y-3">
@@ -98,7 +97,7 @@ export default async function NearbyShopPage({ params }) {
       </NearbyShell>
     );
   return (
-    <NearbyShell lang={lang} lookAt={lookAt}>
+    <NearbyShell lang={lang} lookAt={lookAt} optsAt={at}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
     <div className="space-y-4">
       <section className="relative -mx-4 -mt-4 overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-700 px-4 pt-4 pb-5 text-white shadow-lg lg:mx-0 lg:mt-3 lg:rounded-[2rem] lg:px-10 lg:py-8">

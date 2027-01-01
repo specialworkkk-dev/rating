@@ -6,7 +6,6 @@ import { DEALS_TABS, visibleTabs } from "@/components/adminTabs";
 import { connectDB } from "@/lib/db";
 import { istToday } from "@/lib/dealsCore";
 import { getDealsSettings } from "@/lib/dealsSettings";
-import { getGuideFlags } from "@/lib/nearbyGuide";
 import { getOpts } from "@/lib/nearbyOpts";
 import { shopReactionTotals } from "@/lib/dealReactions";
 import { ownerDeal, tapTotals } from "@/lib/deals";
@@ -39,7 +38,7 @@ export default async function AdminDealsPage({ searchParams }) {
   const rx = q ? new RegExp(escapeRx(q), "i") : null;
   const filter = { ...(onlyOn ? { dealsLimit: { $gt: 0 } } : {}), ...(rx ? { $or: [{ name: rx }, { slug: rx }, { "dealsLocation.area": rx }] } : {}) };
 
-  const [index, t7, t30, tAll, shared, reacts, liveCounts, guide, opts] = await Promise.all([
+  const [index, t7, t30, tAll, shared, reacts, liveCounts, opts] = await Promise.all([
     Shop.find(filter).select("name").lean(),
     tapTotals(istToday(new Date(now.getTime() - 6 * 86400e3))),
     tapTotals(istToday(new Date(now.getTime() - 29 * 86400e3))),
@@ -47,7 +46,6 @@ export default async function AdminDealsPage({ searchParams }) {
     getDealsSettings(),
     shopReactionTotals(),
     sort === "products" ? Deal.aggregate([{ $match: { endsAt: { $gte: now } } }, { $group: { _id: "$shopId", n: { $sum: 1 } } }]) : [],
-    getGuideFlags(),
     getOpts({ fresh: true }),
   ]);
   const tapMap = range === "7" ? t7 : range === "30" ? t30 : tAll;
@@ -106,7 +104,7 @@ export default async function AdminDealsPage({ searchParams }) {
     <div className="space-y-5">
       <AdminSubTabs tabs={visibleTabs(me, DEALS_TABS)} />
       <AdminNewLook key={`${opts.lookCustomer}${opts.lookLari}`} initial={{ lookCustomer: opts.lookCustomer, lookLari: opts.lookLari }} />
-      <AdminDeals key={`${key}|${guide.walk}`} guide={guide} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price, slotsOn: shared.slotsOn, slots: shared.slots }} view={{ q, sort, range, on: onlyOn, page, pages, total, per: PER, summary }}>
+      <AdminDeals key={`${key}|${opts.walk}`} guide={{ walk: opts.walk }} rows={rows} shared={{ maxDays: shared.maxDays, price: shared.price, slotsOn: shared.slotsOn, slots: shared.slots }} view={{ q, sort, range, on: onlyOn, page, pages, total, per: PER, summary }}>
         <AdminNearbyOptions initial={opts} />
       </AdminDeals>
     </div>

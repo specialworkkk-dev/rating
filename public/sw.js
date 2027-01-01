@@ -1,15 +1,15 @@
 // Review Booster service worker for the owner/admin app (/app/...).
 //
-// Opens instantly: an app page is shown from the copy saved last time, and
-// at the same moment a fresh copy is fetched. When it arrives the page is
-// told to update its figures (or to reload, after a new site version or a
-// logout). Login/logout wipe the saved copies. Without internet, the saved
-// copy (or a friendly offline page) is shown. The admin area (/app/admin) is the exception: always fresh, saved copy only offline.
-// So are the owner pages where something is typed or edited (menu, products, messages): a form started from an old copy could
-// save the old values back over the newer ones. And after anything is saved, every saved copy is thrown away.
+// A page is always asked for now, so it opens as the shop is now: its language, the add-ons the admin switched on, the current
+// version of the app. Every page is also saved on the phone. Only when the internet takes longer than PATIENCE is the saved copy
+// shown first; the page is then told to update itself (or to reload, after a new version or a logout) when the fresh one
+// arrives. Without internet the saved copy (or a friendly offline page) is shown. Never the saved copy first on a slow line for the
+// admin area and the owner pages where something is typed or edited (menu, products, messages): a form started from an old copy
+// could save the old values back over the newer ones. Login, logout, a change of language and anything saved throw the saved copies away.
 const CACHE = "rb-shell-v5";
-const PAGES = "rb-pages-v1";
+const PAGES = "rb-pages-v2";
 const OFFLINE_URL = "/offline.html";
+const PATIENCE = 1200; // milliseconds
 // Always loaded fresh (the saved copy only without internet): the admin area, and the owner's editing pages.
 const FRESH_FIRST = ["/app/admin", "/app/dashboard/shop", "/app/dashboard/deals", "/app/dashboard/feedback"];
 
@@ -100,25 +100,28 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       const cache = await caches.open(PAGES);
       const key = pageKey(req.url);
-      const saved = await cache.match(key);
-      const fresh = fetch(req).then(async (res) => {
+      const fresh = fetch(req).then((res) => {
         const html = (res.headers.get("content-type") || "").includes("text/html");
-        if (res.ok && !res.redirected && res.type === "basic" && html) await cache.put(key, res.clone());
-        else if (res.redirected || res.status === 401 || res.status === 403) await cache.delete(key);
+        if (res.ok && !res.redirected && res.type === "basic" && html) event.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+        else if (res.redirected || res.status === 401 || res.status === 403) event.waitUntil(cache.delete(key));
         return res;
       });
+      const quick = await Promise.race([fresh.catch(() => null), new Promise((r) => setTimeout(r, PATIENCE, null))]);
+      if (quick && quick.status < 500) return quick;
+      const saved = await cache.match(key);
+      if (!saved) return fresh.catch(() => caches.match(OFFLINE_URL));
+      if (quick) return saved; // the server is in trouble: the saved copy, and no message to load the trouble
 
-      if (!saved) return fresh.catch(async () => (await cache.match(key)) || caches.match(OFFLINE_URL));
-
-      // Show the saved copy now; update the page when the fresh one arrives.
+      // A slow line: show the saved copy now; update the page when the fresh one arrives.
       // (Keep a copy to compare: the browser reads the one we hand it.)
       const savedCopy = saved.clone();
       const clientId = event.resultingClientId;
       event.waitUntil(
         fresh
           .then(async (res) => {
+            if (res.status >= 500) return;
             if (!res.ok || res.redirected) return deliver(clientId, { type: "rb-reload" }); // e.g. logged out
-            const [a, b] = await Promise.all([savedCopy.text(), res.clone().text()]);
+            const [a, b] = await Promise.all([savedCopy.text(), res.text()]);
             deliver(clientId, { type: buildOf(a) !== buildOf(b) ? "rb-reload" : "rb-refresh" });
           })
           .catch(() => {})

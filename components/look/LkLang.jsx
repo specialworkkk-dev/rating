@@ -1,14 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { LANG_COOKIE, LANGS } from "@/lib/ownerLang";
+import { setPhoneLang } from "@/components/phoneLang";
+import { LANGS } from "@/lib/ownerLang";
 import { NB_LANGS } from "@/lib/nearbyLang";
 
 /** EN · हिं · ગુ in the lari owner's top bar. The same choice, kept the same way, as components/LangSwitch.jsx. */
 export default function LkLang({ lang, label }) {
   const router = useRouter();
   const pick = (id) => {
-    document.cookie = `${LANG_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
+    setPhoneLang(id);
     router.refresh();
   };
   return (

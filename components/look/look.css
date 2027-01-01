@@ -1,5 +1,5 @@
 /* The new look of the customer app and the lari owner app (Admin → Deals → "New look"). Loaded only by /nearby and /deals, and every rule
-   needs .lk (or html[data-lk]), which is on the page only while the switch is on: the old look never meets it.
+   needs .lk (or html[data-lk="1"]), which is on the page only while the switch is on: the old look never meets it.
    Not in a CSS layer on purpose, so a rule here wins over a utility class in the shared parts (banners, boost, posters).
    One idea carries both apps: the price is a marigold price tag, like the card a vendor sticks on the lari. */
 @font-face { font-family: "Price"; src: url("/fonts/price-digits.woff2") format("woff2"); font-weight: 800; font-display: swap; unicode-range: U+20-39; }
@@ -174,9 +174,10 @@
 .lk-lari [data-testid="update-panel"] > :last-child button { min-height: 3rem; font-size: 1rem; }
 
 /* a page still loading: the right shapes for the look that is on */
-.lk-only { display: none; }
-html[data-lk] .lk-only { display: block; }
-html[data-lk] .lk-never { display: none; }
+.lk-only, .lk-never { display: none; }
+html[data-lk="1"] .lk-only { display: block; }
+html[data-lk="0"] .lk-never { display: block; }
+html[data-lk] .lk-unsure { display: none; }
 @media (prefers-reduced-motion: reduce) { .lk-btn { transition: none; } .lk-btn:active { transform: none; } }
 
 /* lari owner */

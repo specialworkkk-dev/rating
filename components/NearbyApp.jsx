@@ -16,6 +16,8 @@ import OpenNote from "@/components/OpenNote";
 import { useNb } from "@/components/NbLang";
 import LkHome from "@/components/look/LkHome";
 import { fresh, isEco, setEco } from "@/components/nearbyEco";
+import { noteOpts, optsAt } from "@/components/nearbyOptsAt";
+import { notOlder, optsParam } from "@/lib/nearbyOptsCore";
 import { scrollBehavior, visit, who } from "@/components/nearbyTap";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { useRecent } from "@/components/nearbyRecent";
@@ -116,7 +118,7 @@ const withShops = (x, shops) => (shops === x.shops ? x : { ...x, shops });
  * The customer app. The list is the same for everyone (so it is shared and fast); sorting by distance, searching,
  * filters and saved products all happen here, on the phone, so a customer's position and favourites never leave it.
  */
-export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false, initialFeed = false, initialVoice = false, initialSuggest = false, initialOpenNow = false, partial = false }) {
+export default function NearbyApp({ initialShops = null, initialAds = null, initialFeatured = null, generatedAt = 0, initialEco = false, initialFeed = false, initialVoice = false, initialSuggest = false, initialOpenNow = false, optsSince = 0, partial = false }) {
   const { t, lang, look } = useNb();
   // The list that came with the page, judged at the moment the page was built (not "now"), so the phone draws exactly what the server drew.
   // A page that is older than 2 minutes (15 in economy mode) then asks for a fresh list (below), which drops any offer that has ended since.
@@ -146,11 +148,14 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const [tab, setTab] = useState(was?.tab ?? "home"); // home | saved
   const [shown, setShown] = useState(was?.shown ?? PAGE); // how many shop cards are drawn; more are added as the customer scrolls
   // The products feed (only while the admin has it on): products two by two, scrolling down, in an order that learns on the phone.
-  const [feed, setFeed] = useState(was?.feed ?? initialFeed);
-  const [voiceOn, setVoiceOn] = useState(was?.voiceOn ?? initialVoice); // the microphone in the search box (only while the admin has it on)
-  const [suggestOn, setSuggestOn] = useState(was?.suggestOn ?? initialSuggest); // suggestions while typing (only while the admin has them on)
-  const [openOn, setOpenOn] = useState(was?.openOn ?? initialOpenNow); // the "Open now" button (only while the admin has it on)
-  const [openNow, setOpenNow] = useState(was?.openNow ?? false); // pressed: only shops open at this moment (kept for this visit only)
+  // The switches as they were last time count only when the page itself does not know of a later change.
+  const on = was && notOlder(was.optsAt, optsSince) ? was : null;
+  const switchesAt = useRef(on ? on.optsAt : optsSince); // the admin's latest change that the four switches below know of
+  const [feed, setFeed] = useState(on?.feed ?? initialFeed);
+  const [voiceOn, setVoiceOn] = useState(on?.voiceOn ?? initialVoice); // the microphone in the search box (only while the admin has it on)
+  const [suggestOn, setSuggestOn] = useState(on?.suggestOn ?? initialSuggest); // suggestions while typing (only while the admin has them on)
+  const [openOn, setOpenOn] = useState(on?.openOn ?? initialOpenNow); // the "Open now" button (only while the admin has it on)
+  const [openNow, setOpenNow] = useState((openOn && was?.openNow) ?? false); // pressed: only shops open at this moment (kept for this visit only)
   const [clock, setClock] = useState(0);
   const onlyOpen = openOn && openNow;
   const feedRef = useRef(feed); // for the code that runs from the first effect
@@ -175,7 +180,11 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const full = useRef(was?.full ?? (initialShops?.length || 0) >= GLOBAL_SIZE); // as it arrived, the city-wide list was cut at its limit: there are more shops (offers that end later make it shorter, not whole)
 
   // The list's answer says whether the feed and the microphone are on (the page may be an older copy).
+  // An answer made before the latest change this app knows of is not believed: a button must never go and come back.
   const takeFeed = (json) => {
+    if (!notOlder(json.at, switchesAt.current)) return;
+    if (Number.isFinite(json.at)) switchesAt.current = json.at;
+    noteOpts(json.at);
     if (typeof json.voice === "boolean") setVoiceOn(json.voice);
     if (typeof json.suggest === "boolean") setSuggestOn(json.suggest);
     if (typeof json.openNow === "boolean") {
@@ -224,7 +233,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       // The page already started this request while the app was still downloading (see components/NearbyHome.jsx).
       const early = window.__nbEarly;
       window.__nbEarly = null;
-      const json = (early && (await early)) || (await fetch("/api/nearby").then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad")))));
+      const json = (early && (await early)) || (await fetch(`/api/nearby${optsParam(optsAt())}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad")))));
       if (!Array.isArray(json?.shops)) throw new Error("bad");
       if (typeof json.eco === "boolean") setEco(json.eco);
       if (json.v) newer.current = json.v === process.env.NEXT_PUBLIC_BUILD_ID ? "" : json.v;
@@ -246,9 +255,15 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     }
   }
 
+  // The page itself was fetched again (components/look/LkMark.jsx) and knows of a later change.
+  useEffect(() => {
+    if (optsSince > switchesAt.current) takeFeed({ at: optsSince, feed: initialFeed, voice: initialVoice, suggest: initialSuggest, openNow: initialOpenNow });
+    else noteOpts(optsSince);
+  }, [optsSince]);
+
   useEffect(() => {
     setEco(initialEco); // the page says whether economy mode is on; the phone keeps it for next time
-    setLearning(initialFeed);
+    setLearning(feed);
     day.current = istToday();
     // A slow phone: words typed before the app was ready are in the box already, and must not be wiped.
     const typed = searchRef.current?.value;
@@ -343,7 +358,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   async function loadArea(key, n, quiet = false) {
     try {
       if (!quiet) setMoreBusy(n > AREA_SIZES[0]);
-      const json = await fetch(`/api/nearby?c=${key}${n > AREA_SIZES[0] ? `&n=${n}` : ""}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
+      const json = await fetch(`/api/nearby?c=${key}${n > AREA_SIZES[0] ? `&n=${n}` : ""}${optsParam(optsAt(), "&")}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))));
       if (areaRef.current.ck !== key) return; // the customer moved on
       if (typeof json.eco === "boolean") setEco(json.eco);
       takeFeed(json);
@@ -480,7 +495,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     lastAsked.current = asked;
   }, [asked]);
   useEffect(() => {
-    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, suggestOn, openOn, openNow, ads, featured, turnAt, listAt: listAt.current, whole: whole.current, full: full.current };
+    kept = { at: Date.now(), shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, suggestOn, openOn, openNow, optsAt: switchesAt.current, ads, featured, turnAt, listAt: listAt.current, whole: whole.current, full: full.current };
   }, [shops, area, found, loc, q, category, under, walk, within, sortKey, tab, shown, feed, voiceOn, suggestOn, openOn, openNow, ads, featured, turnAt]);
   const total = result ? result.length : 0;
   useEffect(() => {

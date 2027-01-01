@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { noteOpts } from "@/components/nearbyOptsAt";
 
 /** The look the customer app has now, from the server: { on, at } (at: when it was last changed). `on` is null when that can't be known. */
 export const askLook = () =>
@@ -18,13 +19,14 @@ let askedAt = 0;
  * Marks the page as drawn in the new look (or not), so a page still loading shows the right shapes. In the customer app it also keeps an app
  * that stays open in step with the admin's switch: whenever a page turns out to be older than the last change (the home page kept from
  * before, after a step back; an app opened again from the background; a pull to refresh) it is fetched again, and the customer's place stays.
+ * `optsAt`: when any of the admin's switches was last changed, as the page knows it (components/nearbyOptsAt.js).
  */
-export default function LkMark({ on, at = 0, watch = true }) {
+export default function LkMark({ on, at = 0, optsAt = 0, watch = true }) {
   const router = useRouter();
+  useEffect(() => noteOpts(optsAt), [optsAt]);
   useEffect(() => {
     if (on == null) return; // not known yet
-    if (on) document.documentElement.dataset.lk = "1";
-    else delete document.documentElement.dataset.lk;
+    document.documentElement.dataset.lk = on ? "1" : "0";
   }, [on]);
 
   useEffect(() => {
