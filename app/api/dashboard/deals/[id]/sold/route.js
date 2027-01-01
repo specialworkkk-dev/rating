@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import { clearNearbyLists, ownerDeal } from "@/lib/deals";
+import { ownerDeal } from "@/lib/deals";
 import { shopFromLink } from "@/lib/dealsAccess";
 import { istToday } from "@/lib/dealsCore";
 import { bad, readJson } from "@/lib/http";
@@ -26,6 +26,6 @@ export async function PUT(req, { params }) {
   const now = new Date();
   const deal = await Deal.findOneAndUpdate({ _id: id, shopId: shop._id, endsAt: { $gte: now } }, sold ? { $set: { soldOn: istToday(now) } } : { $unset: { soldOn: "" } }, { new: true }).lean(); // only their own, and only one that is running
   if (!deal) return bad("Product not found", 404);
-  clearNearbyLists();
+  // The kept lists are not thrown away here: thousands of laris tap in the same morning hour, and each list is made again within seconds anyway (bodyMemoMs).
   return Response.json({ deal: ownerDeal(deal) });
 }

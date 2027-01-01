@@ -1,5 +1,4 @@
 import { followShopMove } from "@/lib/boost";
-import { clearNearbyLists } from "@/lib/deals";
 import { connectDB } from "@/lib/db";
 import { shopFromLink } from "@/lib/dealsAccess";
 import { cleanLocation, distanceKm } from "@/lib/dealsCore";
@@ -33,7 +32,7 @@ export async function PUT(req) {
   const areaCheck = movedKm >= MOVED_KM || Boolean(was.areaCheck);
   // Only the place and the time are written: an area name saved at this very moment on another phone stays.
   await Shop.updateOne({ _id: shop._id }, { $set: { "dealsLocation.lat": c.data.lat, "dealsLocation.lng": c.data.lng, "dealsLocation.hereAt": hereAt, ...(areaCheck ? { "dealsLocation.areaCheck": true } : {}) } });
-  clearNearbyLists();
+  // The kept lists are not thrown away here: thousands of laris tap in the same morning hour, and each list is made again within seconds anyway (bodyMemoMs).
   await followShopMove(shop._id, c.data).catch((err) => console.error("[boost] move sync failed:", err?.message)); // an area boost moves with the shop
   return Response.json({ ok: true, location: { ...c.data, hereAt: hereAt.toISOString(), ...(areaCheck ? { areaCheck } : {}) }, movedKm: Math.round(movedKm * 100) / 100 });
 }
