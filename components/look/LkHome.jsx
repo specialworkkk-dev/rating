@@ -12,7 +12,6 @@ import { DealTile, SavedRow } from "@/components/NearbyDeal";
 import { HeadingBack, ShopCard, TodaysPick } from "@/components/NearbyParts";
 import { scrollBehavior } from "@/components/nearbyTap";
 import { shareOut } from "@/components/useNearbySaved";
-import { SEARCH_SIZE } from "@/lib/dealsArea";
 import { categoryById } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { shopTier } from "@/lib/nearbyRank";
@@ -234,7 +233,7 @@ export default function LkHome(v) {
               </div>
               {filtering && v.searching && <p role="status" className="font-semibold text-[var(--lk-soft)]" data-testid="searching">{t.searching}</p>}
               {!v.failed && (v.searchFailed || v.areaFailed) && <Problem text={v.searchFailed ? t.searchFail : t.loadFail} onRetry={v.retry} testid="fetch-failed" />}
-              {v.capped && <p className="lk-small" data-testid="search-capped">{fillNb(t.searchCap, { n: SEARCH_SIZE })}</p>}
+              {v.capped > 0 && <p className="lk-small" data-testid="search-capped">{fillNb(t.searchCap, { n: v.capped })}</p>}
               {result.length === 0 && v.searching ? null : result.length === 0 ? (
                 <Empty icon="search" title={filtering ? t.noMatch : v.limited ? t.noneWithin : t.noneListed}>
                   {filtering && <button type="button" onClick={v.clearAll} className="lk-btn lk-go">{t.showEverything}</button>}

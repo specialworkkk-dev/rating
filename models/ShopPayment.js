@@ -14,6 +14,7 @@ const ShopPaymentSchema = new mongoose.Schema(
     months: Number, // how many months it counts for (none: one)
     days: Number, // only when the admin chose the days: how many
     was: String, // the due date before it, to put back when the payment is removed
+    prev: mongoose.Schema.Types.ObjectId, // the payment before it, when that one reached up to `was`
     by: String, // who pressed the button
     shopGone: Boolean, // the shop was deleted: only the money is kept
     before: Number, // (deleted shop) the months it had paid before payments were recorded

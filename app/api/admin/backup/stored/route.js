@@ -30,7 +30,7 @@ export async function POST() {
   if (error) return error;
   const rl = await rateLimit(`backup-now:${user.email}`, { limit: 6, windowMs: HOUR, failClosed: true });
   if (!rl.ok) return tooMany(rl.retryAfter);
-  const r = await storeBackup();
+  const r = await storeBackup({ accept: true });
   if (r.status === "off") return bad("Automatic backups are not set up yet.", 409);
   return r.status === "ok" ? Response.json(r) : bad(r.error, 502);
 }

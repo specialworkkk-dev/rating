@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import CopyButton from "./CopyButton";
 import PageHead from "./PageHead";
+import ShopPhoneCard from "./ShopPhoneCard";
 import { btnPrimary, btnSecondary, card, smallInputClass } from "./ui";
 import { useBackLayers } from "./useBackLayers";
 import { ACCENTS, DAY_NAMES, LIMITS, istNow, newId, parseMenuText } from "@/lib/shopPageCore";
@@ -368,11 +369,17 @@ export default function ShopPageEditor({ title = "Shop", shopName, initial, urls
   // Save a moment after the owner stops typing.
   useEffect(() => {
     const body = JSON.stringify(page);
-    if (body === saved.current) return; // nothing changed (also on first load)
+    if (body === saved.current) {
+      // nothing changed (also on first load), or the last change was undone before it was sent
+      setStatus("saved");
+      setErr("");
+      return;
+    }
     setStatus("dirty");
     const t = setTimeout(async () => {
       const mine = ++seq.current;
       setStatus("saving");
+      saved.current = null; // until the answer is here it isn't known what is stored: a change undone meanwhile must be sent too
       const res = await fetch("/api/dashboard/shop-page", { method: "PUT", headers: { "Content-Type": "application/json" }, body }).catch(() => null);
       if (mine !== seq.current) return;
       if (res?.ok) {
@@ -428,7 +435,7 @@ export default function ShopPageEditor({ title = "Shop", shopName, initial, urls
         </p>
       )}
       {!hasPhone && (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Tip: add your shop phone number on the Dashboard so customers get Call and WhatsApp buttons.</p>
+        <ShopPhoneCard phone="" title="📞 Add your shop phone number" hint="Customers then get Call and WhatsApp buttons on your shop page." />
       )}
 
       <div className="grid grid-cols-3 gap-1 rounded-2xl bg-stone-100 p-1" role="tablist">

@@ -48,9 +48,17 @@ export function pruneHeading(slug, liveIds) {
 }
 
 const subscribe = (cb) => {
+  // An entry is shown for a day: an app left open looks again when the customer comes back to it.
+  const back = () => {
+    if (document.visibilityState !== "visible") return;
+    cacheIn = null;
+    cb();
+  };
+  document.addEventListener("visibilitychange", back);
   window.addEventListener(EVT, cb);
   window.addEventListener("storage", cb);
   return () => {
+    document.removeEventListener("visibilitychange", back);
     window.removeEventListener(EVT, cb);
     window.removeEventListener("storage", cb);
   };

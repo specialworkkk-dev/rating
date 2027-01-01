@@ -37,14 +37,15 @@ export function LkPrice({ d, big = false, save = false }) {
 }
 
 /** The heart: save, or take off the saved list. */
-export function LkHeart({ deal, shop = null, className = "" }) {
+/** `fresh`: the product comes from a list just loaded (not from the copy kept on the phone, which must not renew itself). */
+export function LkHeart({ deal, shop = null, fresh = false, className = "" }) {
   const { t } = useNb();
   const { has, toggle } = useSaved();
   const on = has(deal.id);
   // A saved product on screen: keep what is kept about it up to date (a new price, a new end date).
   useEffect(() => {
-    if (on) keepCopy(deal, shop || deal.shop);
-  }, [on, deal, shop]);
+    if (on && fresh) keepCopy(deal, shop || deal.shop);
+  }, [on, fresh, deal, shop]);
   return (
     <button type="button" aria-pressed={on} aria-label={`${on ? t.unsaveAria : t.saveAria}: ${deal.name}`} onClick={() => toggle(deal.id, deal, shop || deal.shop)} className={`lk-round ${className}`}>
       <LkIcon name="heart" />
@@ -102,7 +103,7 @@ export function LkTile({ d, shop: s, wide = false, i = 0, eager = false, from = 
           </span>
         )}
       </button>
-      <LkHeart deal={d} shop={s} className="lk-heart" />
+      <LkHeart deal={d} shop={s} fresh className="lk-heart" />
     </article>
   );
 }

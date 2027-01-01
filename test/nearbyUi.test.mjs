@@ -114,3 +114,13 @@ test("the 10 km limit keeps shops up to 10 km away and drops the rest (and shops
   assert.deepEqual(withinKm([s("a", 4), s("b", 6)], 5).map((x) => x.slug), ["a"]);
   assert.deepEqual(withinKm(null), []);
 });
+
+test("two words that are in two products of one shop: the shop stays, with both products (the server finds it too)", () => {
+  const s = shop("a", [d(1, { name: "Tomato 1 kg", category: "vegetables" }), d(2, { name: "Onion" }), d(3, { name: "Lemon" })]);
+  const ids = (o) => filterShops([s], o).map((x) => x.deals.map((y) => y.id));
+  assert.deepEqual(ids({ q: "tomato onion" }), [["1", "2"]]);
+  assert.deepEqual(ids({ q: "satellite tomato onion" }), [["1", "2"]], "a word of the shop's own text does not bring every product");
+  assert.deepEqual(ids({ q: "tomato onion", category: "vegetables" }), [["1"]]);
+  assert.deepEqual(ids({ q: "tomato banana" }), [], "every word must be somewhere");
+  assert.deepEqual(ids({ q: "tomato 1" }), [["1"]], "one product with all the words: only that one");
+});

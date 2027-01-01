@@ -96,3 +96,8 @@ test("ranking: a few likes in the first days don't beat a month of them; without
   const g = pickGroups([P("a", 9, 3), P("b", 1, 3), ...Array.from({ length: 28 }, (_, i) => P(`z${i}`, 0, 3))]);
   assert.deepEqual([g.top.map((p) => p.name), g.mid.length, g.low.length], [["a", "b"], 0, 5]);
 });
+
+test("things that used to be taken for another product", () => {
+  const want = { "Ganesh murti": "Murti", "Door toran": "Toran", "Carrom board": "Carrom", Gulal: "Gulal", Ghado: "Pot", Ghadi: "Watch", "Non stick pan": "Pan", "Meetha pan": "Paan", "Pooja thali": "Pooja thali", "Gujarati thali": "Thali", "Car cover": "Car cover", "Remote car": "Toy car", "Wood apple": "Wood apple", Carrot: "Carrot", Murgi: "Chicken", Gulab: "Rose" };
+  for (const [n, l] of Object.entries(want)) assert.equal(label(n), l, n);
+});

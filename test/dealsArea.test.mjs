@@ -71,3 +71,11 @@ test("a search finds a name whichever way its digits and dotted letters were typ
   }
   assert.ok(!db("500", "250 ml"));
 });
+
+test("a list cut at a number of shops: how far around the customer it is sure to be whole", async () => {
+  const { sureKm } = await import("../lib/dealsArea.js");
+  const center = { lat: 23.025, lng: 72.525 };
+  const shops = [{ lat: 23.025, lng: 72.53 }, { lat: 23.045, lng: 72.525 }]; // the farthest is 2.2 km from the centre
+  assert.ok(Math.abs(sureKm(shops, center, center) - 2.22) < 0.05);
+  assert.ok(sureKm(shops, center, { lat: 23.049, lng: 72.549 }) < 0, "at the corner of the square: nothing is sure");
+});

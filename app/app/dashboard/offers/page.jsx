@@ -99,6 +99,8 @@ export default async function OffersPage({ searchParams }) {
         ])
       : [];
     const by = Object.fromEntries(counts.map((c) => [String(c._id), c]));
+    // A spin is deleted a month after its prize ended; what was given out stays known from the prizes that are left.
+    const given = (o) => o.wheel.prizes.reduce((n, p) => n + Math.max(0, (p.total || 0) - (p.stock || 0)), 0);
     wheels = wheelOffers.map((o) => ({
       id: String(o._id),
       text: o.text,
@@ -109,8 +111,8 @@ export default async function OffersPage({ searchParams }) {
       codeMode: o.wheel.codeMode || "auto",
       ownCode: o.wheel.ownCode || "",
       prizes: o.wheel.prizes.map((p) => ({ label: p.label, stock: p.stock, total: p.total })),
-      won: by[String(o._id)]?.won || 0,
-      used: by[String(o._id)]?.used || 0,
+      won: Math.max(by[String(o._id)]?.won || 0, given(o)),
+      used: (by[String(o._id)]?.won || 0) < given(o) ? null : by[String(o._id)]?.used || 0, // null: no longer known
     }));
   }
   const followers = devices.reduce((a, d) => a + d.n, 0);

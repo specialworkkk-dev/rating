@@ -39,7 +39,7 @@ function initials(name) {
   if (!parts.length) return "?";
   return parts
     .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
+    .map((w) => Array.from(w)[0].toUpperCase())
     .join("");
 }
 

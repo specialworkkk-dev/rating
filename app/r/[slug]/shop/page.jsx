@@ -82,7 +82,7 @@ export default async function ShopPageView({ params }) {
     shop.mapsUrl && { href: shop.mapsUrl, icon: "📍", label: "Directions", external: true },
     wa && { href: wa, icon: "💬", label: "WhatsApp", external: true },
   ].filter(Boolean);
-  const initials = shop.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+  const initials = shop.name.split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]?.toUpperCase()).join("");
   const section = "mt-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200";
 
   return (

@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { ImageResponse } from "next/og";
 import { PDFDocument } from "pdf-lib";
 import QRCode from "qrcode";
+import sharp from "sharp";
 import { artFor, indianDesignById, primsToSvg } from "@/lib/indianArt";
 import { POSTER_DESIGN } from "@/lib/posterDesign";
 import { getPosterBrand } from "@/lib/posterBrand";
@@ -123,6 +124,35 @@ function nameLayout(name, u) {
   return { size: 5.2 * u, lines: wrapWords(name, 27) };
 }
 
+/**
+ * A shop name in Hindi or Gujarati letters. The image renderer (Satori) puts such letters one after another and does not join them
+ * ("કિ", "श्री" come out misspelt), so those lines are drawn by sharp, which writes them properly. One picture per line: [{ src, w, h }],
+ * or null for a name in other letters (or when it can't be drawn): then the text is used as it is.
+ */
+async function nameArt({ lines, size }, color, maxWidth) {
+  const all = lines.join(" ");
+  const family = /\p{Script=Gujarati}/u.test(all) ? "Gujarati" : /\p{Script=Devanagari}/u.test(all) ? "Devanagari" : null;
+  if (!family) return null;
+  try {
+    const safe = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const fontfile = (f) => join(process.cwd(), `assets/fonts/NotoSans${f}-Bold.ttf`);
+    // A name with both scripts: a font file once read stays known, so the other one fills in the letters this one lacks.
+    if (family === "Gujarati" && /\p{Script=Devanagari}/u.test(all)) await sharp({ text: { text: "अ", font: "Noto Sans Devanagari Bold 12", fontfile: fontfile("Devanagari") } }).png().toBuffer();
+    const out = [];
+    for (const text of lines) {
+      const { data, info } = await sharp({ text: { text: `<span foreground="${color}">${safe(text)}</span>`, font: `Noto Sans ${family} Bold ${Math.round(size)}`, fontfile: fontfile(family), dpi: 72, rgba: true } })
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      const k = Math.min(1, maxWidth / info.width);
+      out.push({ src: `data:image/png;base64,${data.toString("base64")}`, w: Math.round(info.width * k), h: Math.round(info.height * k) });
+    }
+    return out;
+  } catch (err) {
+    console.error("[poster] the name could not be drawn in its own script:", err?.message);
+    return null;
+  }
+}
+
 // An Indian design: the same poster (same words, same QR) with its own colours and artwork behind and over it.
 // `art` is { bg, fg } as SVG data URIs sized to the poster; the footer band is 10u tall, so the art stops above it.
 const BAND_U = 10;
@@ -132,7 +162,14 @@ function posterArt(design, width) {
   return { bg: uri(a.bg), fg: a.fg.length ? uri(a.fg) : null };
 }
 
-function Poster({ shop, url, qr, logo, width, design = null, art = null, brand = null }) {
+const initialsOf = (name) =>
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => Array.from(w)[0]?.toUpperCase())
+    .join("");
+
+function Poster({ shop, url, qr, logo, width, design = null, art = null, brand = null, drawn = null, face = null }) {
   const u = width / 100; // 1u = 1% of the poster width
   const T = design
     ? { bg: `linear-gradient(160deg, ${design.pal.bg1}, ${design.pal.bg2})`, ink: design.pal.text, accent: design.pal.accent, accentText: design.pal.accentText, muted: design.pal.text, mutedOp: 0.72, chipBg: design.pal.accent, chipText: design.pal.accentText }
@@ -140,11 +177,6 @@ function Poster({ shop, url, qr, logo, width, design = null, art = null, brand =
   const height0 = Math.round(width * Math.SQRT2);
   const layer = { position: "absolute", top: 0, left: 0, width, height: height0, display: "flex" };
   const height = Math.round(width * Math.SQRT2);
-  const initials = shop.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
   const name = nameLayout(shop.name, u);
   // With the "Nearby Deals" badge above the QR there is a little less room, so the shop's picture and the code are a touch smaller (the code is still big enough to scan from a table).
   const shopLogo = brand ? 13 : 16;
@@ -207,7 +239,12 @@ function Poster({ shop, url, qr, logo, width, design = null, art = null, brand =
                 fontWeight: 700,
               }}
             >
-              {initials}
+              {face ? (
+                // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+                <img src={face[0].src} width={face[0].w} height={face[0].h} />
+              ) : (
+                initialsOf(shop.name)
+              )}
             </div>
           )}
           <div
@@ -221,9 +258,12 @@ function Poster({ shop, url, qr, logo, width, design = null, art = null, brand =
               lineHeight: 1.1,
             }}
           >
-            {name.lines.map((line, i) => (
-              <div key={i}>{nb(line)}</div>
-            ))}
+            {drawn
+              ? drawn.map((p, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+                  <img key={i} src={p.src} width={p.w} height={p.h} style={{ marginTop: i ? 1.4 * u : 0 }} />
+                ))
+              : name.lines.map((line, i) => <div key={i}>{nb(line)}</div>)}
           </div>
         </div>
 
@@ -317,7 +357,10 @@ export async function renderPosterPng({ shop, url, preview = false, design: desi
 
   const design = designId ? indianDesignById(designId) : null;
   const art = design ? posterArt(design, width) : null;
-  const image = new ImageResponse(<Poster shop={shop} url={url} qr={qr} logo={logo} width={width} design={design} art={art} brand={brand} />, {
+  const u = width / 100;
+  const drawn = await nameArt(nameLayout(shop.name, u), design ? design.pal.text : COLORS.ink, 84 * u);
+  const face = drawn && !logo ? await nameArt({ lines: [initialsOf(shop.name)], size: 6.5 * u }, design ? design.pal.accentText : COLORS.brandDark, 11 * u) : null;
+  const image = new ImageResponse(<Poster shop={shop} url={url} qr={qr} logo={logo} width={width} design={design} art={art} brand={brand} drawn={drawn} face={face} />, {
     width,
     height,
     fonts,

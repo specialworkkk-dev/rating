@@ -81,7 +81,7 @@ export async function POST(req) {
   }
   // The record the bill is worked out from: it stays after the product is removed. The price is the one at this moment.
   try {
-    await DealListing.create({ _id: deal._id, shopId: shop._id, name: c.data.name, price: rules.price, from: istToday(now), to: istToday(c.data.endsAt) });
+    await DealListing.create({ _id: deal._id, shopId: shop._id, name: c.data.name, category: c.data.category || undefined, price: rules.price, from: istToday(now), to: istToday(c.data.endsAt) });
   } catch (e) {
     await Deal.deleteOne({ _id: deal._id }); // never show a product that isn't on the bill
     throw e;

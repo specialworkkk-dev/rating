@@ -55,6 +55,7 @@ export default function QrPoster({ endpoint, ratingUrl, version = "", words = nu
     setReady(true);
   }, []);
   function pickDesign(id) {
+    if (id === design && !failed) return; // (the same picture doesn't load again, so "loading" would never end)
     setDesign(id);
     setLoaded(false);
     setFailed(false);

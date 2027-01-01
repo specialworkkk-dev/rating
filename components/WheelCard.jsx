@@ -240,7 +240,15 @@ export default function WheelCard({ slug, shopName, onlyOffer = null }) {
             </button>
           ) : (
             <p className="rounded-2xl bg-white/10 p-4 text-sm">
-              🔒 Follow {shopName} for offers (above) to unlock your free spin.
+              🔒{" "}
+              {onlyOffer ? (
+                <a href={`/r/${slug}/offers`} className="font-semibold text-amber-200 underline">
+                  Follow {shopName} for offers
+                </a>
+              ) : (
+                <>Follow {shopName} for offers (above)</>
+              )}{" "}
+              to unlock your free spin.
             </p>
           )}
           {err && (

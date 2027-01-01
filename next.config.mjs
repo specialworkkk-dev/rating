@@ -112,6 +112,7 @@ const nextConfig = {
   },
   outputFileTracingIncludes: {
     "/api/dashboard/qr": ["./assets/fonts/**"],
+    "/api/deals/[slug]/qr": ["./assets/fonts/**"],
     "/api/admin/shops/[id]/qr": ["./assets/fonts/**"],
   },
 };

@@ -37,6 +37,7 @@ export async function PUT(req) {
     }
     await Shop.bulkWrite(ops);
     clearNearbyCache();
+    for (const p of body.restore) if (p.loc) await followShopMove(p.id, { lat: p.loc.lat, lng: p.loc.lng }).catch((err) => console.error("[boost] move sync failed:", err?.message));
     return Response.json({ ok: true, updated: ops.length });
   }
 

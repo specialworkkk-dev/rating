@@ -17,8 +17,11 @@ export async function PATCH(req, { params }) {
   if (typeof body.pinned === "boolean") set.pinned = body.pinned;
   if (!Object.keys(set).length) return bad("Nothing to change");
   await connectDB();
-  const res = await CoinPost.updateOne({ _id: id }, { $set: set });
-  if (!res.matchedCount) return bad("Post not found", 404);
+  const post = await CoinPost.findOneAndUpdate({ _id: id }, { $set: set }, { returnDocument: "after" }).lean();
+  if (!post) return bad("Post not found", 404);
+  // One banner at a time: the one shown again takes the place of the one that is up (one planned for later stays planned).
+  const now = new Date();
+  if (set.hidden === false && post.kind === "banner" && post.publishAt <= now) await CoinPost.updateMany({ _id: { $ne: post._id }, kind: "banner", hidden: { $ne: true }, publishAt: { $lte: now } }, { $set: { hidden: true } });
   refreshPosts();
   return Response.json({ ok: true });
 }

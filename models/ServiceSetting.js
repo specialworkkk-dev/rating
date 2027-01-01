@@ -21,7 +21,7 @@ const ServiceSettingSchema = new mongoose.Schema(
     lastBackup: { at: Date, type: { type: String }, counts: mongoose.Schema.Types.Mixed, auto: Boolean },
     // The automatic backup (lib/backupStore.js): the last one that worked, and what went wrong since (none: nothing).
     lastAuto: { at: Date, type: { type: String }, size: Number, shops: Number, key: String },
-    autoError: { at: Date, text: String },
+    autoError: { at: Date, text: String, emptied: Boolean }, // emptied: most shops were gone, so nothing old is deleted until the admin presses "Back up now"
   },
   { versionKey: false, timestamps: { createdAt: false, updatedAt: true } }
 );

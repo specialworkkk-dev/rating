@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ALERTS_EVENT, alertsAreOn, alertsSupport, disableAlerts, enableAlerts, hasReminder, recentPlace, remindMe, savedTopics, touchAlerts, updateAlerts, wasTurnedOn } from "@/components/nearbyAlerts";
+import { ALERTS_EVENT, alertsAreOn, alertsSupport, disableAlerts, enableAlerts, hasReminder, PLACE_FRESH_MS, recentPlace, remindMe, savedTopics, touchAlerts, updateAlerts, wasTurnedOn } from "@/components/nearbyAlerts";
 import { useNb } from "@/components/NbLang";
 import { PUSH_TOPICS } from "@/lib/nearbyPushCore";
 
@@ -71,18 +71,19 @@ export default function NearbyAlerts({ loc }) {
 
   // A phone with alerts on: tell the server where the customer is now (rounded on the server), so "near you" stays true.
   useEffect(() => {
-    if (subscribed && loc) touchAlerts({ loc, lang });
+    if (subscribed) touchAlerts({ loc, lang }).catch(() => {});
   }, [subscribed, loc?.lat, loc?.lng, lang]);
 
   if (!support || subscribed === null) return null;
   const toggle = (id) => setTopics((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const here = loc && Date.now() - loc.at < PLACE_FRESH_MS ? loc : null; // an older remembered place is not where they are now
   const why = { blocked: t.alertsBlocked, dismissed: "", fail: t.alertsFail };
 
   async function turnOn() {
     if (!topics.length && (subscribed || !wasTurnedOn())) return setMsg(t.alertsPickOne); // ("Remind me" only: no kinds chosen is fine)
     setBusy(true);
     setMsg("");
-    const r = subscribed ? await updateAlerts({ topics, loc, lang }) : await enableAlerts({ topics, loc, lang });
+    const r = subscribed ? await updateAlerts({ topics, loc: here, lang }) : await enableAlerts({ topics, loc: here, lang });
     setBusy(false);
     if (r.error === "dismissed") snooze(LATER_DAYS);
     if (r.error) return setMsg(why[r.error] ?? t.alertsFail);
@@ -151,10 +152,10 @@ export default function NearbyAlerts({ loc }) {
           </button>
         ))}
       </div>
-      {!loc && !subscribed && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{t.alertsNeedLoc}</p>}
+      {!here && !subscribed && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{t.alertsNeedLoc}</p>}
       {msg && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{msg}</p>}
       <div className="flex gap-2">
-        <button type="button" disabled={busy || (!loc && !subscribed)} onClick={turnOn} className="flex-1 rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white disabled:opacity-50" data-testid="alerts-enable">{subscribed ? t.alertsSave : t.alertsEnable}</button>
+        <button type="button" disabled={busy || (!here && !subscribed)} onClick={turnOn} className="flex-1 rounded-xl bg-emerald-700 py-3 text-sm font-extrabold text-white disabled:opacity-50" data-testid="alerts-enable">{subscribed ? t.alertsSave : t.alertsEnable}</button>
         {subscribed && <button type="button" aria-label={t.close} onClick={() => setEditing(false)} className="rounded-xl px-4 text-sm font-bold text-stone-600 ring-1 ring-stone-300">×</button>}
       </div>
       <p className="text-xs text-stone-500">{t.alertsPrivacy}</p>

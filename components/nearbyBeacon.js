@@ -14,10 +14,12 @@ let sending = false;
 let hooked = false;
 let fails = 0;
 let mem = []; // used when the browser won't keep anything (private mode, full storage)
+let stuck = false; // the last change could not be kept: what is stored is out of date, `mem` is right
 
 const same = (a, b) => a.join("|") === b.join("|");
 
 function read() {
+  if (stuck) return mem;
   try {
     const q = JSON.parse(localStorage.getItem(KEY) || "[]");
     if (Array.isArray(q)) return q.filter((e) => Array.isArray(e));
@@ -32,7 +34,10 @@ function write(q) {
   try {
     if (mem.length) localStorage.setItem(KEY, JSON.stringify(mem));
     else localStorage.removeItem(KEY);
-  } catch {}
+    stuck = false;
+  } catch {
+    stuck = true;
+  }
 }
 const later = (ms) => {
   if (!timer) timer = setTimeout(flushBeacon, ms);

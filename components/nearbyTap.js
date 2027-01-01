@@ -52,7 +52,9 @@ export function react(dealId, kind) {
     return;
   }
   unqueueEvent(["r", dealId, kind === "like" ? "unlike" : "like"]); // an older one still waiting is out of date now
-  fetch("/api/nearby/react", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dealId, kind, d: who() }), keepalive: true }).catch(() => queueEvent(["r", dealId, kind])); // no internet: it travels with the next batch
+  fetch("/api/nearby/react", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dealId, kind, d: who() }), keepalive: true })
+    .then((res) => res.status >= 500 && queueEvent(["r", dealId, kind]))
+    .catch(() => queueEvent(["r", dealId, kind])); // no internet or the server had a hiccup: it travels with the next batch
 }
 
 export const mapsUrl = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;

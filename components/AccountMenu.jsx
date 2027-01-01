@@ -8,7 +8,7 @@ import { LANG_COOKIE, LANGS, tr } from "@/lib/ownerLang";
 function initials(name, email) {
   const src = (name || "").trim() || (email || "").split("@")[0];
   const parts = src.split(/[\s._-]+/).filter(Boolean);
-  return (parts.length > 1 ? parts[0][0] + parts[1][0] : src.slice(0, 2)).toUpperCase();
+  return (parts.length > 1 ? Array.from(parts[0])[0] + Array.from(parts[1])[0] : Array.from(src).slice(0, 2).join("")).toUpperCase();
 }
 
 /** Avatar button with a dropdown: who is logged in, their role, and Log out. */

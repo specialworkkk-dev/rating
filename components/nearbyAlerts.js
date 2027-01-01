@@ -91,10 +91,36 @@ export async function enableAlerts({ topics, loc, lang }) {
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "") }));
     const res = await post("/api/nearby/push", "POST", { subscription: sub.toJSON(), topics, lat: loc?.lat, lng: loc?.lng, lang });
     if (!res.ok) return { error: "fail" };
+    moveReminders(sub.endpoint);
     changed();
     return { ok: true };
   } catch {
     return { error: "fail" };
+  }
+}
+
+/**
+ * The browser can give a phone a new push address; its reminders are kept under the old one. Ask for them again under the new one, so what
+ * this phone shows as "reminder set" stays true. One that can't be set any more (the product is gone, or ends too soon) is no longer shown as set.
+ */
+let moving = false;
+async function moveReminders(endpoint) {
+  if (moving) return;
+  moving = true;
+  try {
+    if (localStorage.getItem("nb_ep") === endpoint) return;
+    let all = true;
+    for (const k of Object.keys(localStorage).filter((x) => x.startsWith("nb_rem_")).slice(-30)) {
+      const res = await post("/api/nearby/push/remind", "POST", { endpoint, dealId: k.slice(7), on: true }).catch(() => null);
+      if (res?.ok) continue;
+      const why = res?.status === 409 ? (await res.json().catch(() => ({}))).error || "" : "";
+      if (res?.status === 404 || res?.status === 400 || /soon/i.test(why)) localStorage.removeItem(k);
+      else if (!/already/i.test(why)) all = false; // no signal, server busy: the next visit tries again
+    }
+    if (all) localStorage.setItem("nb_ep", endpoint);
+  } catch {
+  } finally {
+    moving = false;
   }
 }
 
@@ -113,21 +139,22 @@ export async function updateAlerts({ topics, loc, lang }) {
   return { ok: true };
 }
 
-/** The app was opened with a position: keep "near you" true. Quiet; does nothing without a subscription. */
+/** The app was opened: keep this phone known, and with a position keep "near you" true. Quiet; does nothing without a subscription. */
 export async function touchAlerts({ loc, lang }) {
   const sub = await currentAlertSub();
   if (!sub) return;
   // An old remembered place is not where the customer is now: keep the subscription alive without moving it.
   const place = loc && Date.now() - loc.at < PLACE_FRESH_MS ? loc : null;
+  moveReminders(sub.endpoint); // (does nothing unless the address is a new one)
   // Not on every open: only when the phone has moved about a kilometre, it has been 6 hours (a day in economy mode; the server keeps the position for a week), or the browser gave it a new subscription.
   let last = null;
   try {
     last = JSON.parse(localStorage.getItem("nb_touch") || "null");
   } catch {}
   const still = !place || (Math.abs(last?.lat - place.lat) < 0.01 && Math.abs(last?.lng - place.lng) < 0.01);
-  if (last && last.ep === sub.endpoint && Date.now() - last.at < (isEco() ? 24 : 6) * 3600e3 && still && last.lang === lang) return;
+  if (last && last.ep === sub.endpoint && Date.now() - (place ? last.at : Math.max(last.at, last.seen || 0)) < (isEco() ? 24 : 6) * 3600e3 && still && last.lang === lang) return;
   try {
-    localStorage.setItem("nb_touch", JSON.stringify({ lat: place?.lat ?? last?.lat, lng: place?.lng ?? last?.lng, lang, at: Date.now(), ep: sub.endpoint }));
+    localStorage.setItem("nb_touch", JSON.stringify({ lat: place?.lat ?? last?.lat, lng: place?.lng ?? last?.lng, lang, at: place ? Date.now() : last?.at || 0, seen: Date.now(), ep: sub.endpoint }));
   } catch {}
   const res = await fetch("/api/nearby/push", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, lat: place?.lat, lng: place?.lng, lang }), keepalive: true }).catch(() => null);
   const json = res?.ok ? await res.json().catch(() => ({})) : {};
@@ -142,6 +169,7 @@ export async function disableAlerts() {
   }
   try {
     localStorage.removeItem("nb_push");
+    localStorage.removeItem("nb_ep");
     for (const k of Object.keys(localStorage)) if (k.startsWith("nb_rem_")) localStorage.removeItem(k); // the reminders are gone with it
   } catch {}
   changed();

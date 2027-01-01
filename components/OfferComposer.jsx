@@ -26,9 +26,11 @@ const EMOJI_GROUPS = [
   { label: "🛍️ Shops", items: ["💇‍♀️", "💅", "💄", "👗", "👟", "👜", "💍", "📱", "💻", "📚", "✏️", "💊", "🦷", "🏋️", "🚗", "🐶"] },
 ];
 const MAX = 200;
+/** At most MAX long, without half an emoji at the end. */
+const cut = (s) => s.slice(0, MAX).replace(/[\uD800-\uDBFF]$/, "");
 const initials = (name) => {
   const w = String(name || "").trim().split(/\s+/);
-  return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
+  return (w.length > 1 ? Array.from(w[0])[0] + Array.from(w[1])[0] : Array.from(w[0]).slice(0, 2).join("")).toUpperCase();
 };
 
 /** Write an offer, see how the notification will look, and send it to all followers. */
@@ -90,6 +92,11 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
   async function send() {
+    if (uploading) return;
+    if (withCode && !codeOk) {
+      setConfirming(false);
+      return setMsg({ type: "error", text: code ? "The counter code needs 3 to 20 letters or numbers (A–Z, 0–9, -)." : "Type a counter code, or untick “counter code”." });
+    }
     setBusy(true);
     setMsg(null);
     const res = await fetch("/api/dashboard/offers", {
@@ -158,7 +165,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
   });
   const canNext = text.trim().length >= 3;
   const stepBtn = (n, icon, label) => (
-    <button key={n} type="button" onClick={() => (n === 1 || canNext) && setStep(n)} aria-current={step === n ? "step" : undefined} className={`flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center ${step === n ? "bg-ink text-white" : "bg-stone-100 text-stone-700"}`}>
+    <button key={n} type="button" onClick={() => (n === 1 || (canNext && !(n === 3 && uploading))) && setStep(n)} aria-current={step === n ? "step" : undefined} className={`flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center ${step === n ? "bg-ink text-white" : "bg-stone-100 text-stone-700"}`}>
       <span className="text-2xl" aria-hidden="true">{icon}</span>
       <span className="text-[13px] leading-tight font-semibold">{n}. {label}</span>
     </button>
@@ -203,7 +210,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
             <span className="sr-only">{t.step1}</span>
             <textarea
               value={text}
-              onChange={(e) => setText(e.target.value.slice(0, MAX))}
+              onChange={(e) => setText(cut(e.target.value))}
               rows={4}
               placeholder={t.writeHere}
               className="w-full rounded-2xl border-2 border-stone-300 bg-white px-4 py-3 text-lg outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
@@ -239,7 +246,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
               key={`${e}-${i}`}
               type="button"
               disabled={disabled}
-              onClick={() => setText((t) => (t + e).slice(0, MAX))}
+              onClick={() => setText((t) => (t.length + e.length <= MAX ? t + e : t))}
               className="rounded-lg py-1.5 text-xl leading-none hover:bg-stone-100 disabled:opacity-40"
               aria-label={`Add ${e}`}
             >
@@ -283,8 +290,8 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
             <button type="button" onClick={() => setStep(1)} className={backBtn}>
               ‹ {t.back}
             </button>
-            <button type="button" onClick={() => setStep(3)} className={`flex-1 ${big} bg-ink text-white`}>
-              {imageUrl ? t.next : t.skip} ›
+            <button type="button" onClick={() => setStep(3)} disabled={uploading} className={`flex-1 ${big} bg-ink text-white disabled:opacity-40`}>
+              {uploading ? t.uploading : `${imageUrl ? t.next : t.skip} ›`}
             </button>
           </div>
         </div>
@@ -334,7 +341,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
                 {text.includes("🎡") ? (
                   <p className="mt-2 text-sm font-medium text-emerald-700">{t.lineAdded}</p>
                 ) : (
-                  <button type="button" onClick={() => setText((x) => `${x.trim()}${x.trim() ? "\n" : ""}${t.wheelLine}`.slice(0, MAX))} className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-950 ring-1 ring-amber-300">
+                  <button type="button" onClick={() => setText((x) => cut(`${x.trim()}${x.trim() ? "\n" : ""}${t.wheelLine}`))} className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-950 ring-1 ring-amber-300">
                     ➕ {t.addLine}
                   </button>
                 )}
@@ -494,7 +501,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
             </button>
             <button
               type="button"
-              disabled={disabled || text.trim().length < 3 || left <= 0}
+              disabled={disabled || uploading || text.trim().length < 3 || left <= 0}
               onClick={() => {
                 setPreviewing(false);
                 setConfirming(true);
@@ -515,7 +522,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
                 👥 {fmtNum(followers)} {t.people} · {used + 1}/{limit} {t.usedOf}
               </p>
               <div className="flex gap-3">
-                <button type="button" onClick={send} disabled={busy} className={`flex-1 ${big} bg-emerald-600 text-white disabled:opacity-60`}>
+                <button type="button" onClick={send} disabled={busy || uploading} className={`flex-1 ${big} bg-emerald-600 text-white disabled:opacity-60`}>
                   {busy ? t.sending : `✓ ${t.yesSend}`}
                 </button>
                 <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={backBtn}>
@@ -525,7 +532,7 @@ export default function OfferComposer({ shopSlug, shopName, logoUrl, mapsUrl, ph
             </div>
           ) : (
             <div className="space-y-3">
-              <button type="button" onClick={() => setConfirming(true)} disabled={disabled || text.trim().length < 3 || left <= 0} className={`w-full ${big} bg-emerald-600 text-white shadow-md disabled:opacity-40`}>
+              <button type="button" onClick={() => setConfirming(true)} disabled={disabled || uploading || text.trim().length < 3 || left <= 0} className={`w-full ${big} bg-emerald-600 text-white shadow-md disabled:opacity-40`}>
                 🔔 {t.sendOffer}
               </button>
               {left <= 0 && !disabled && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">{t.offLimit}</p>}

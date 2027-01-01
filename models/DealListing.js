@@ -8,6 +8,7 @@ const DealListingSchema = new mongoose.Schema(
   {
     shopId: { type: mongoose.Schema.Types.ObjectId, ref: "Shop", required: true },
     name: { type: String, maxlength: 60 },
+    category: { type: String, maxlength: 20 }, // as it was when listed (for Trending, once the product is gone; older records have none)
     dealId: { type: mongoose.Schema.Types.ObjectId }, // only on the later records of a product
     price: { type: Number, required: true, min: 0 }, // rupees per product per day, as it was when the product was listed
     from: { type: String, required: true }, // the day it was listed (this day counts)

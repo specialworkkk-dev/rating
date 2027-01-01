@@ -1,9 +1,8 @@
 import { connectDB } from "@/lib/db";
 import { bad, readJson } from "@/lib/http";
 import { getClientIp, hashIp, ipGroup, MINUTE, rateLimit, tooMany } from "@/lib/rateLimit";
-import { activeWheelOffer, identify, spinView, spinWheel, wheelLive } from "@/lib/wheel";
+import { activeWheelOffer, identify, spinOf, spinView, spinWheel, wheelLive } from "@/lib/wheel";
 import Shop from "@/models/Shop";
-import WheelSpin from "@/models/WheelSpin";
 
 // Spin & Win for customers (premium, owner chooses it offer by offer). Free to
 // play, nothing to buy, never tied to ratings or reviews.
@@ -42,13 +41,13 @@ export async function POST(req) {
   if (!me) return bad("Follow the shop first to unlock your spin", 403);
 
   if (!spin) {
-    const mine = await WheelSpin.findOne({ offerId: offer._id, who: me.who }).lean();
+    const mine = await spinOf(offer._id, me);
     return Response.json({ result: mine ? spinView(mine, offer.wheel) : null }, { headers: noStore });
   }
   // New spins from one network are capped per offer (a café's Wi-Fi can still serve many people, but a script can't farm prizes).
   const day = await rateLimit(`wheelspin:${hashIp(ipGroup(getClientIp(req)))}:${offer._id}`, { limit: 40, windowMs: 24 * 60 * MINUTE });
   if (!day.ok) return tooMany(day.retryAfter, "Too many spins from this network today. Please try again tomorrow.");
-  const r = await spinWheel(offer, me.who);
+  const r = await spinWheel(offer, me);
   if (r.soldOut) return Response.json({ soldOut: true }, { headers: noStore });
   return Response.json({ result: spinView(r.spin, offer.wheel), already: r.already }, { headers: noStore });
 }

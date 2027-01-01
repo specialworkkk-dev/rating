@@ -27,6 +27,7 @@ export default function LoginForm() {
           type="email"
           required
           autoComplete="email"
+          defaultValue={state?.email || ""}
           placeholder="you@example.com"
           className={`${field} mt-1.5`}
         />

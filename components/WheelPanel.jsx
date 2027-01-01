@@ -77,7 +77,7 @@ export default function WheelPanel({ wheels, shopName = "Your shop", wheelUrl = 
           Customer’s prize code
         </label>
         <div className="flex gap-2">
-          <input id="wheel-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="SW-AB12CD" maxLength={12} autoCapitalize="characters" className={`${smallInputClass} font-mono tracking-wider`} />
+          <input id="wheel-code" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setFound(null); }} placeholder="SW-AB12CD" maxLength={12} autoCapitalize="characters" className={`${smallInputClass} font-mono tracking-wider`} />
           <button type="submit" disabled={busy || code.trim().length < 6} className={btnPrimary}>
             Check
           </button>
@@ -120,7 +120,7 @@ export default function WheelPanel({ wheels, shopName = "Your shop", wheelUrl = 
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${live ? "bg-emerald-50 text-emerald-800" : "bg-stone-100 text-stone-600"}`}>{w.ended ? "Offer ended" : w.enabled ? "Running" : "Stopped"}</span>
                 </div>
                 <p className="text-xs text-muted">
-                  Sent {w.sentLabel} · {w.won} won · {w.used} used · valid {w.useDays} days
+                  Sent {w.sentLabel} · {w.won} won{w.used == null ? "" : ` · ${w.used} used`} · valid {w.useDays} days
                 </p>
                 <ul className="flex flex-wrap gap-1.5">
                   {w.prizes.map((p, i) => (

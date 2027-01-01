@@ -2,7 +2,7 @@ export default function ShopHeader({ name, logoUrl }) {
   const initials = name
     .split(/\s+/)
     .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
+    .map((w) => Array.from(w)[0]?.toUpperCase())
     .join("");
 
   return (

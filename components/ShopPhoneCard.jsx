@@ -5,7 +5,7 @@ import { useState } from "react";
 import { btnSecondary, card } from "./ui";
 
 /** The phone shown on offer pages as "📞 Call shop" (optional). */
-export default function ShopPhoneCard({ phone }) {
+export default function ShopPhoneCard({ phone, title = "📞 Call button on your offers", hint = "Customers can call you straight from an offer, for orders and bookings. Leave empty to hide the button." }) {
   const router = useRouter();
   const [value, setValue] = useState(phone || "");
   const [busy, setBusy] = useState(false);
@@ -30,8 +30,8 @@ export default function ShopPhoneCard({ phone }) {
 
   return (
     <form onSubmit={save} className={`${card} space-y-2`}>
-      <h2 className="font-semibold">📞 Call button on your offers</h2>
-      <p className="text-xs text-muted">Customers can call you straight from an offer, for orders and bookings. Leave empty to hide the button.</p>
+      <h2 className="font-semibold">{title}</h2>
+      <p className="text-xs text-muted">{hint}</p>
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={value}

@@ -14,6 +14,7 @@ export async function login(_prev, formData) {
   } catch (err) {
     if (err instanceof AuthError) {
       return {
+        email: String(formData.get("email") || "").slice(0, 200), // (the form is cleared: only the password has to be typed again)
         error:
           err.code === "too_many_attempts"
             ? "Too many attempts. Please wait 15 minutes and try again."
