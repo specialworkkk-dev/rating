@@ -11,6 +11,7 @@ import { dayDiff, fmtRs } from "@/lib/dealsBillingCore";
 import { suggestCategory } from "@/lib/categoryHint";
 import { categoryById, DEAL_CATEGORIES, DEAL_CATEGORY_IDS, istToday, PAGE_SIZE_START, PAGE_SIZES, pageSlice, typedPriceBox, workOutPrices } from "@/lib/dealsCore";
 import { fmtWeekday } from "@/lib/dealsHours";
+import { findPlace, ROUGH_M } from "@/lib/placeCore";
 import { ownerError } from "@/lib/ownerErrors";
 import { withPhotoImage } from "@/lib/readPhoto";
 import { THUMB_PX } from "@/lib/thumbCore";
@@ -186,6 +187,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
   const [locDraft, setLocDraft] = useState(initialLocation || { lat: "", lng: "", area: "", address: "" });
   const [locMsg, setLocMsg] = useState(null);
   const [locating, setLocating] = useState(false);
+  const stopLooking = useRef(null); // ends the search for the place that is going on
   const [rough, setRough] = useState(false); // the phone could only place the shop roughly
   const [locDenied, setLocDenied] = useState(false); // the phone said no to the location (lari wala: step-by-step help and "ask us to set it" appear)
   const [savingLoc, setSavingLoc] = useState(false);
@@ -334,23 +336,36 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
     setLocMsg(null);
     if (!navigator.geolocation) return setLocMsg({ type: "error", text: w.dlNoGeo });
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        setLocDraft((d) => ({ ...d, lat: Math.round(p.coords.latitude * 1e5) / 1e5, lng: Math.round(p.coords.longitude * 1e5) / 1e5 }));
+    stopLooking.current?.();
+    // The pin decides every customer's distance: the GPS is read for some seconds and the best reading is used.
+    stopLooking.current = findPlace(navigator.geolocation, {
+      goodM: 8,
+      waitMs: 12_000,
+      onDone: (r) => {
+        const off = Number.isFinite(r.acc) ? r.acc : 0;
+        setLocDraft((d) => ({ ...d, lat: Math.round(r.lat * 1e5) / 1e5, lng: Math.round(r.lng * 1e5) / 1e5 }));
         setLocating(false);
         setLocDenied(false);
-        setRough(p.coords.accuracy > 300);
+        setRough(off > ROUGH_M);
         // A phone indoors, or a computer, can be a kilometre off: say so, so the shop isn't put in the wrong street.
-        setLocMsg(p.coords.accuracy > 300 ? { type: "error", text: fill(w.dlRough, { m: Math.round(p.coords.accuracy / 50) * 50 }) } : { type: "ok", text: w.dlGot });
+        setLocMsg(off > ROUGH_M ? { type: "error", text: fill(w.dlRough, { m: Math.ceil(off / 50) * 50 }) } : { type: "ok", text: w.dlGot });
       },
-      (err) => {
+      onFail: (code) => {
         setLocating(false);
-        setLocDenied(err.code === 1);
-        setLocMsg({ type: "error", text: err.code === 1 ? w.dlBlocked : w.dlFail });
+        setLocDenied(code === 1);
+        setLocMsg({ type: "error", text: code === 1 ? w.dlBlocked : w.dlFail });
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    });
   }
+  // "Cancel", or leaving the page, ends the search: a late answer must not change the place.
+  const placeFormOpen = !loc || editingLoc;
+  useEffect(() => {
+    if (!placeFormOpen) return;
+    return () => {
+      stopLooking.current?.();
+      setLocating(false);
+    };
+  }, [placeFormOpen]);
 
   async function saveLocation(e) {
     e.preventDefault();
@@ -743,7 +758,7 @@ export default function DealsManager({ limit, initialDeals, initialLocation, ini
               <input className={`${inputClass} mt-1`} value={locDraft.address} onChange={(e) => setLocDraft((d) => ({ ...d, address: e.target.value }))} maxLength={160} placeholder={w.dlAddressEx} />
             </label>
             <div className="flex gap-2">
-              <button disabled={savingLoc || locDraft.lat === ""} className={btnPrimary}>
+              <button disabled={savingLoc || locating || locDraft.lat === ""} className={btnPrimary}>
                 {savingLoc ? w.dlSaving : w.dlSaveLoc}
               </button>
               {loc && (

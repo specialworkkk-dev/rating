@@ -260,7 +260,7 @@ export default function LkLari(v) {
           <label className="lk-field">{w.dlArea}<input value={v.locDraft.area} onChange={(e) => v.setLocDraft((d) => ({ ...d, area: e.target.value }))} maxLength={60} placeholder={w.dlAreaEx} /></label>
           <label className="lk-field">{w.dlAddress}<input value={v.locDraft.address} onChange={(e) => v.setLocDraft((d) => ({ ...d, address: e.target.value }))} maxLength={160} placeholder={w.dlAddressEx} /></label>
           <div className="flex gap-2">
-            <button disabled={v.savingLoc || v.locDraft.lat === ""} className="lk-btn lk-go flex-1">{v.savingLoc ? w.dlSaving : w.dlSaveLoc}</button>
+            <button disabled={v.savingLoc || v.locating || v.locDraft.lat === ""} className="lk-btn lk-go flex-1">{v.savingLoc ? w.dlSaving : w.dlSaveLoc}</button>
             {loc && <button type="button" onClick={() => { v.setEditingLoc(false); v.setLocDraft(loc); v.setLocMsg(null); }} className="lk-btn">{w.cancel}</button>}
           </div>
           {v.locDraft.lat === "" && <p className="lk-small">{w.dlSaveLocFirst}</p>}

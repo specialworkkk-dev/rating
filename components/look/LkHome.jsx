@@ -158,13 +158,14 @@ export default function LkHome(v) {
         {loc ? (
           <div className="lk-place-on">
             <LkIcon name="pin" className="mr-2 text-[var(--lk-tag)]" />
-            <span className="min-w-0 flex-1">{v.sort === "near" ? t.nearestFirst : v.sort === "rec" ? t.essThenNear : t.showingDist}</span>
+            <span className="min-w-0 flex-1">{v.sort === "near" ? t.nearestFirst : v.sort === "rec" ? t.essThenNear : t.showingDist}{v.accuracy && !v.accuracy.rough && <span className="block text-sm font-normal" data-testid="loc-acc">{v.accuracy.text}</span>}</span>
             <button type="button" onClick={v.locate} disabled={locating} className="lk-text" data-testid="loc-update">{locating ? t.finding : t.locUpdate}</button>
             <button type="button" onClick={v.forget} className="lk-text -mr-2.5">{t.stop}</button>
           </div>
         ) : (
           <button type="button" onClick={v.locate} disabled={locating} className="lk-btn lk-yellow lk-wide"><LkIcon name="pin" />{locating ? t.finding : plain(t.showNear)}</button>
         )}
+        {v.accuracy?.rough && <p role="status" className="lk-note mt-2.5" data-testid="loc-rough">{v.accuracy.text}</p>}
         {(status === "denied" || status === "error") && <p role="alert" className="lk-note mt-2.5">{status === "denied" ? t.locDenied : t.locError}</p>}
       </div>
 
@@ -196,7 +197,7 @@ export default function LkHome(v) {
         )}
         {home && !filtering && <HeadingBack entries={v.recent} shops={v.withKm} proof={v.proof} />}
         {home && !filtering && v.todayPick && <TodaysPick pick={v.todayPick} />}
-        {home && !filtering && <NearbyAlerts loc={loc} />}
+        {home && !filtering && <NearbyAlerts loc={loc} looking={locating} />}
         {v.failed && <Problem text={t.loadFail} onRetry={v.reloadAll} />}
 
         {!home ? (

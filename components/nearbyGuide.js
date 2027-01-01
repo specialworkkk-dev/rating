@@ -34,7 +34,7 @@ export async function loadGuideFlags() {
   }
 }
 
-/** The place the app last found (rounded to about 100 m, already kept on the phone for "shops near me"), or null. */
+/** The place the app last found (to about 10 m, already kept on the phone for "shops near me"), or null. */
 export function savedLocation() {
   try {
     const s = JSON.parse(localStorage.getItem("nb_loc") || "null");

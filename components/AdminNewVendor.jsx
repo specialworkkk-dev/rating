@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import VendorMessage from "@/components/VendorMessage";
 import { btnPrimary, btnSecondary, card, inputClass } from "@/components/ui";
 import { addMonthToKey } from "@/lib/dealsBillingCore";
 import { istToday } from "@/lib/dealsCore";
 import { cryptoRandomInt, generatePassword } from "@/lib/dealsPasswordGen";
+import { findPlace } from "@/lib/placeCore";
 import { slugify } from "@/lib/shopInput";
 
 const blank = () => ({ name: "", phone: "", slug: "", area: "", place: "", limit: "5", fee: "", due: "", password: "", helpPhone: "" });
@@ -25,30 +26,36 @@ export default function AdminNewVendor({ supportPhone = "", origin = "" }) {
     const v = e.target.value;
     setF((x) => ({ ...x, [k]: v, ...(k === "name" && !slugTouched ? { slug: slugify(v) } : {}) }));
   };
+  const stopLooking = useRef(null);
   const forgetGeo = () => {
+    stopLooking.current?.();
     asked.current += 1;
     setGeo(null);
   };
   /** Optional: stand at the cart and fill the place box with this device's position, instead of pasting a link. */
   function useHere() {
     if (!navigator.geolocation) return setGeo({ error: "This browser can’t share its location. Paste the Google Maps link instead." });
-    const mine = ++asked.current;
+    forgetGeo();
+    const mine = asked.current;
     setGeo({ finding: true });
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
+    // Always fresh readings (the last one may be the previous cart), taken for some seconds: the best one is used.
+    stopLooking.current = findPlace(navigator.geolocation, {
+      goodM: 8,
+      waitMs: 12_000,
+      onDone: (r) => {
         if (mine !== asked.current) return;
-        const lat = Math.round(coords.latitude * 1e5) / 1e5;
-        const lng = Math.round(coords.longitude * 1e5) / 1e5;
+        const lat = Math.round(r.lat * 1e5) / 1e5;
+        const lng = Math.round(r.lng * 1e5) / 1e5;
         setF((x) => ({ ...x, place: `${lat}, ${lng}` }));
-        setGeo({ lat, lng, accuracy: Math.round(coords.accuracy) });
+        setGeo({ lat, lng, accuracy: Math.ceil(r.acc ?? 0) });
       },
-      (e) => {
+      onFail: (code) => {
         if (mine !== asked.current) return;
-        setGeo({ error: e.code === 1 ? "Location is blocked for this site. Allow it in the browser settings and press again, or paste the Google Maps link." : "Couldn’t find your location. Switch on GPS and press again, or paste the Google Maps link." });
+        setGeo({ error: code === 1 ? "Location is blocked for this site. Allow it in the browser settings and press again, or paste the Google Maps link." : "Couldn’t find your location. Switch on GPS and press again, or paste the Google Maps link." });
       },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 } // always a fresh reading: the last one may be the previous cart
-    );
+    });
   }
+  useEffect(() => () => stopLooking.current?.(), []); // leaving the page: the GPS goes off
   const link = (slug) => `${origin || (typeof window === "undefined" ? "" : window.location.origin)}/deals/${slug}`;
 
   async function submit(e) {
@@ -147,7 +154,7 @@ export default function AdminNewVendor({ supportPhone = "", origin = "" }) {
         <span className="mt-1 block text-xs font-normal text-muted">Shown after 5 wrong passwords. {supportPhone ? `Left blank, the vendor is shown your support number (${supportPhone}).` : "Left blank, the vendor sees no number: set your support number in Admin → Shops."}</span>
       </label>
       {err && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="nv-error">{err}</p>}
-      <button disabled={busy} className={btnPrimary} data-testid="nv-submit">{busy ? "Creating…" : "Create vendor"}</button>
+      <button disabled={busy || Boolean(geo?.finding)} className={btnPrimary} data-testid="nv-submit">{busy ? "Creating…" : "Create vendor"}</button>
     </form>
   );
 }

@@ -14,6 +14,9 @@ export function recentPlace() {
   return undefined;
 }
 
+/** What leaves the phone for "shops near you" is never more exact than about 100 m. */
+const roughly = (p) => (p ? { lat: Math.round(p.lat * 1e3) / 1e3, lng: Math.round(p.lng * 1e3) / 1e3 } : {});
+
 function base64ToBytes(b64) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
@@ -89,7 +92,7 @@ export async function enableAlerts({ topics, loc, lang }) {
     } catch {}
     const reg = await registration();
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "") }));
-    const res = await post("/api/nearby/push", "POST", { subscription: sub.toJSON(), topics, lat: loc?.lat, lng: loc?.lng, lang });
+    const res = await post("/api/nearby/push", "POST", { subscription: sub.toJSON(), topics, ...roughly(loc), lang });
     if (!res.ok) return { error: "fail" };
     moveReminders(sub.endpoint);
     changed();
@@ -128,7 +131,7 @@ async function moveReminders(endpoint) {
 export async function updateAlerts({ topics, loc, lang }) {
   const sub = await currentAlertSub();
   if (!sub) return { error: "fail" };
-  const res = await post("/api/nearby/push", "PATCH", { endpoint: sub.endpoint, topics, lat: loc?.lat, lng: loc?.lng, lang }).catch(() => null);
+  const res = await post("/api/nearby/push", "PATCH", { endpoint: sub.endpoint, topics, ...roughly(loc), lang }).catch(() => null);
   if (!res?.ok) return { error: "fail" };
   const json = await res.json().catch(() => ({}));
   if (json.known === false) return enableAlerts({ topics, loc, lang }); // the server had forgotten this phone
@@ -156,7 +159,7 @@ export async function touchAlerts({ loc, lang }) {
   try {
     localStorage.setItem("nb_touch", JSON.stringify({ lat: place?.lat ?? last?.lat, lng: place?.lng ?? last?.lng, lang, at: place ? Date.now() : last?.at || 0, seen: Date.now(), ep: sub.endpoint }));
   } catch {}
-  const res = await fetch("/api/nearby/push", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, lat: place?.lat, lng: place?.lng, lang }), keepalive: true }).catch(() => null);
+  const res = await fetch("/api/nearby/push", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, ...roughly(place), lang }), keepalive: true }).catch(() => null);
   const json = res?.ok ? await res.json().catch(() => ({})) : {};
   if (json.known === false && wasTurnedOn()) await enableAlerts({ topics: savedTopics() || [], loc: place, lang }); // the server had forgotten this phone: tell it again (no question: the permission is given)
 }

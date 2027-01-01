@@ -25,14 +25,16 @@ import { featuredFor } from "@/lib/adsCore";
 import { AREA_SIZES, cellCenter, cellKey, cellOf, GLOBAL_SIZE, parseCell, SEARCH_SIZE, searchable, sureKm } from "@/lib/dealsArea";
 import { categoryById, distanceKm, istToday } from "@/lib/dealsCore";
 import { PER_SHOP } from "@/lib/feedCore";
-import { catName, fillNb, pl } from "@/lib/nearbyLang";
+import { catName, fillNb, fmtAccT, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
+import { findPlace, keptPlace, ROUGH_M, tellsNothing } from "@/lib/placeCore";
 import { shopTier } from "@/lib/nearbyRank";
 import { goneFrom } from "@/lib/recentCore";
 import { categoryCounts, filterShops, flattenDeals, listedShops, MIN_NEAR, pickStrips, SORTS, sortShops, todaysPick, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
 
 const KEY = "nb_loc";
 const PLACE_DAYS = 30; // how long the place stays on the phone after the app was last opened
+const PLACE_NEW_MS = 5 * 60_000; // a good reading newer than this is not taken again
 const PLACE_STALE_MS = 10 * 60_000; // coming back to the app, a place read longer ago than this is read again (they may be somewhere else)
 const WITHIN_KEY = "nb_within";
 const FAR_KEY = "nb_far";
@@ -133,7 +135,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     if (!was) setTurnAt(Date.now());
   }, []);
   const [failed, setFailed] = useState(false);
-  const [loc, setLoc] = useState(was?.loc ?? null); // { lat, lng }
+  const [loc, setLoc] = useState(was?.loc ?? null); // { lat, lng, acc (metres), at, now: read in this visit, so its accuracy may be shown }
   const [q, setQ] = useState(was?.q ?? "");
   const [category, setCategory] = useState(was?.category ?? "");
   const [under, setUnder] = useState(was?.under ?? null); // rupees, or null
@@ -159,6 +161,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const loadedAt = useRef(generatedAt);
   const late = useRef(!seed); // no list came with the page: the numbers appear after it opens, so they count up from zero
   const locAsk = useRef(0); // the latest "where am I": an answer that arrives after "Stop" is ignored
+  const finding = useRef(null); // the search for the place that is going on: { quiet, stop }
   const day = useRef(""); // the day the screen belongs to
   const broken = useRef(false); // something on screen could not be fetched
   const reqId = useRef(0); // only the newest request may fill the screen, so a slow older one can't overwrite it
@@ -387,6 +390,9 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   const searching = Boolean(searchKey) && found?.key !== searchKey && searchFail !== searchKey;
   broken.current = failed || Boolean(searchKey && searchFail === searchKey) || Boolean(ck && areaFail === ck);
 
+  // How exact the place is, said under "nearest first" (not while still looking, and not for a place remembered from before).
+  const rough = loc?.acc > ROUGH_M;
+  const accuracy = loc?.now && Number.isFinite(loc.acc) && status !== "locating" ? { rough, text: fillNb(rough ? t.locRough : t.locAcc, { d: fmtAccT(t, loc.acc) }) } : null;
   const limited = within && Boolean(loc); // the 10 km limit only means something once the phone's position is known
   const filtering = Boolean(q.trim() || category || under != null);
   const withKm = useMemo(() => (source ? source.map((s) => ({ ...s, distanceKm: loc ? Math.round(distanceKm(loc, s) * 100) / 100 : null })) : null), [source, loc]);
@@ -460,42 +466,83 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     if (loc) note("loc_on");
   }, [feed, loc]);
 
-  /** Keep a rounded copy of the place on the phone (about 100 m). `at` is when it was really read, `seen` when the app last used it. */
+  /** Keep a copy of the place on the phone (about 10 m). `at` is when it was really read, `seen` when the app last used it. */
   function savePlace(where, at = Date.now()) {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ lat: Math.round(where.lat * 1e3) / 1e3, lng: Math.round(where.lng * 1e3) / 1e3, at, seen: Date.now() }));
+      localStorage.setItem(KEY, JSON.stringify(keptPlace(where, at, Date.now())));
     } catch {}
   }
 
-  function rememberedPlace(s) {
-    const useIt = (where) => {
-      setLoc(where);
-      if (!feedRef.current) setSortKey((k) => k ?? "near"); // nearest first again
+  /** Start looking for the phone's place (only one search at a time). `quiet`: the customer did not ask for it. */
+  function startLooking(quiet, { onFirst, onDone, onFail, ...how }) {
+    finding.current?.stop?.();
+    const me = { quiet };
+    finding.current = me;
+    const over = (then) => (x) => {
+      if (finding.current === me) finding.current = null;
+      then?.(x);
     };
-    const kept = Date.now() - (s.seen || s.at) < PLACE_DAYS * 86400e3;
-    if (kept) {
-      useIt({ lat: s.lat, lng: s.lng, at: s.at });
-      savePlace(s, s.at); // used today, so it stays for another month; the reading itself is not made any newer
-    }
-    const forgetOld = () => {
-      if (!kept) localStorage.removeItem(KEY);
-    };
-    if (!navigator.permissions?.query || !navigator.geolocation) return forgetOld();
+    me.stop = findPlace(navigator.geolocation, { ...how, onFirst, onDone: over(onDone), onFail: over(onFail) });
+  }
+  const stopLooking = () => {
+    locAsk.current++;
+    finding.current?.stop?.();
+    finding.current = null;
+  };
+  useEffect(() => stopLooking, []); // leaving the screen: the GPS goes off
+
+  /**
+   * Bring the place up to date without asking anything (only if the phone already allows it). `s`: the place kept on the phone;
+   * `known`: it is in use on the screen. `onNo`: location is not allowed.
+   */
+  function quietPlace(s, known, onNo = () => {}) {
+    if (!navigator.permissions?.query || !navigator.geolocation) return onNo();
+    const asked = locAsk.current;
     navigator.permissions.query({ name: "geolocation" }).then((p) => {
-      if (p.state !== "granted") return forgetOld(); // asking would show the phone's question: only their own tap does that
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          if (!localStorage.getItem(KEY)) return; // they tapped "Stop" meanwhile
-          const where = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: Date.now() };
-          savePlace(where);
-          // Only move the list when they have really moved (about 200 m), so it does not reshuffle under their finger.
-          if (!kept || Math.abs(where.lat - s.lat) > 0.002 || Math.abs(where.lng - s.lng) > 0.002) useIt(where);
-          else if (Date.now() - s.at > 86400e3) setLoc((cur) => cur && { ...cur, at: where.at });
+      if (asked !== locAsk.current) return; // they tapped "Stop" or "Update" meanwhile, or left
+      if (p.state !== "granted") return onNo(); // asking would show the phone's question: only their own tap does that
+      if (finding.current) return; // already looking
+      startLooking(true, {
+        goodM: 30,
+        waitMs: 6000,
+        onDone: (r) => {
+          if (asked !== locAsk.current || !localStorage.getItem(KEY)) return;
+          const where = { lat: r.lat, lng: r.lng, acc: r.acc, at: Date.now(), now: true };
+          if (!known) {
+            savePlace(where);
+            return drawPlace(where);
+          }
+          // Compared with the place the screen is drawn for (not the last reading, or a slow walk would never add up).
+          const on = kept?.loc || s;
+          const km = distanceKm(on, where);
+          const nothingNew = tellsNothing(on, where, km * 1000);
+          savePlace(nothingNew ? { ...on, held: true } : where);
+          // The list moves only when they have really moved (the distances are shown in steps of 50 m), and more so once they are
+          // scrolling through it, so it does not reshuffle under their finger.
+          // (A place known only roughly is always put right, or the screen would go on calling it rough.)
+          if (nothingNew || (km <= (window.scrollY > 600 ? 0.2 : 0.05) && !(on.acc > ROUGH_M))) return Date.now() - on.at > 86400e3 && setLoc((cur) => cur && { ...cur, at: where.at });
+          setLoc(where);
+          if (km > 2) restartFeed();
         },
-        () => {},
-        { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60_000 }
-      );
-    }, forgetOld);
+      });
+    }, onNo);
+  }
+
+  function drawPlace(where) {
+    setLoc(where);
+    if (!feedRef.current) setSortKey((k) => k ?? "near"); // nearest first again
+  }
+
+  /** The place kept on the phone: used straight away for 30 days after the last visit, then brought up to date quietly. */
+  function rememberedPlace(s) {
+    const inUse = Date.now() - (s.seen || s.at) < PLACE_DAYS * 86400e3;
+    const justRead = Math.abs(Date.now() - s.at) < PLACE_NEW_MS && (s.acc ?? ROUGH_M) <= ROUGH_M;
+    if (inUse) {
+      drawPlace(was?.loc || { lat: s.lat, lng: s.lng, acc: s.acc, at: s.at, held: s.held, now: justRead && s.acc != null && !s.held });
+      savePlace(s, s.at); // used today, so it stays for another month; the reading itself is not made any newer
+      if (justRead) return;
+    }
+    quietPlace(s, inUse, () => !inUse && localStorage.removeItem(KEY));
   }
 
   /** Back in the app after a while: if location is already allowed, look again quietly (they may be in another part of town). */
@@ -504,44 +551,42 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
     try {
       s = JSON.parse(localStorage.getItem(KEY) || "null");
     } catch {}
-    if (!s || !(Date.now() - s.at > PLACE_STALE_MS) || !navigator.permissions?.query || !navigator.geolocation) return;
-    const asked = locAsk.current;
-    navigator.permissions.query({ name: "geolocation" }).then((p) => {
-      if (p.state !== "granted") return; // asking would show the phone's question: only their own tap does that
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          if (asked !== locAsk.current || !localStorage.getItem(KEY)) return; // they tapped "Stop" or "Update" meanwhile
-          const where = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: Date.now() };
-          savePlace(where);
-          // Compared with the place the screen is drawn for (not the last reading, or a slow walk would never add up).
-          const on = kept?.loc || s;
-          if (Math.abs(where.lat - on.lat) <= 0.002 && Math.abs(where.lng - on.lng) <= 0.002) return Date.now() - on.at > 86400e3 && setLoc((cur) => cur && { ...cur, at: where.at }); // not moved (about 200 m)
-          setLoc(where);
-          if (distanceKm(on, where) > 2) restartFeed();
-        },
-        () => {},
-        { enableHighAccuracy: false, timeout: 12000, maximumAge: 60_000 }
-      );
-    }, () => {});
+    if (!s || !(Date.now() - s.at > PLACE_STALE_MS)) return;
+    if (!finding.current) setLoc((cur) => (cur?.now ? { ...cur, now: false } : cur)); // how exact it was then says nothing about now
+    quietPlace(s, true);
   }
 
+  /** The customer tapped the location button: a quick answer first, put right a few seconds later by the GPS. */
   function locate() {
     if (!navigator.geolocation) return setStatus("error");
+    stopLooking();
     setStatus("locating");
-    const mine = ++locAsk.current;
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        if (mine !== locAsk.current) return; // stopped meanwhile
-        const where = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
-        savePlace(where);
-        setLoc(where);
-        if (!feedRef.current) setSortKey("near"); // "shops near me" means nearest first (the feed has nearness in its own order)
-        restartFeed();
+    let drawn = null; // the place the screen is drawn for, once something has been decided
+    let sorted = false;
+    const before = sortKey;
+    const put = (r) => {
+      const where = { lat: r.lat, lng: r.lng, acc: r.acc, at: Date.now(), now: true };
+      savePlace(where);
+      setLoc(where);
+      // "shops near me" means nearest first (the feed has nearness in its own order), unless they chose another order while waiting.
+      if (!sorted && !feedRef.current) setSortKey((k) => (k === before ? "near" : k));
+      sorted = true;
+      // Put right later: the feed starts again only for a real change, and not under the finger of someone already scrolling through it.
+      if (!drawn || distanceKm(drawn, where) > (window.scrollY > 600 ? 2 : 0.2)) restartFeed();
+      drawn = where;
+    };
+    startLooking(false, {
+      onFirst: (r) => {
+        // "Update" with a good place on the screen: wait for the exact answer rather than jump to a rough one and back.
+        if (!loc || !tellsNothing(loc, r, distanceKm(loc, r) * 1000)) put(r);
+        else drawn = loc;
+      },
+      onDone: (r) => {
+        put(r);
         setStatus("idle");
       },
-      (err) => mine === locAsk.current && setStatus(err.code === 1 ? "denied" : "error"),
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60_000 }
-    );
+      onFail: (code) => setStatus(code === 1 ? "denied" : "error"),
+    });
   }
 
   function toggleWithin() {
@@ -575,7 +620,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   }
 
   function forget() {
-    locAsk.current++;
+    stopLooking();
     setStatus("idle");
     try {
       localStorage.removeItem(KEY);
@@ -708,7 +753,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
   if (look)
     return (
       <LkHome
-        {...{ was, tab, q, category, under, walk, within, sort, sortChips, loc, status, feed, shown, failed, source, result, strips, cats, allDeals, savedDeals, saved, sponsored, featuredIds, recent, withKm, proof, todayPick, ads, generatedAt, viewKey }}
+        {...{ was, tab, q, category, under, walk, within, sort, sortChips, loc, accuracy, status, feed, shown, failed, source, result, strips, cats, allDeals, savedDeals, saved, sponsored, featuredIds, recent, withKm, proof, todayPick, ads, generatedAt, viewKey }}
         {...{ filtering, searching, limited, searchFailed, capped, fixed, fartherHidden, moreShops, moreBusy, grouped, bigShops, productCount, restTotal, shopCount: withDistance ? withDistance.length : 0, areaFailed: Boolean(areaFail && areaFail === ck && !areaNow), canLocateMore, walkable: Boolean(loc && !filtering && walkShops.length >= MIN_NEAR) }}
         {...{ words, voice, sug, searchRef, listRef, moreRef, setQ, setTab, setCategory, setUnder, setSortKey, locate, forget, toggleWalk, toggleWithin, showFarther, clearAll, go, toList, pick, reloadAll }}
         showMore={() => setShown((n) => n + PAGE)}
@@ -742,7 +787,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
             </div>
         {loc ? (
           <p className="relative flex items-center justify-between gap-2 rounded-2xl bg-white/15 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/25">
-            <span>📍 {sort === "near" ? t.nearestFirst : sort === "rec" ? t.essThenNear : t.showingDist}</span>
+            <span>📍 {sort === "near" ? t.nearestFirst : sort === "rec" ? t.essThenNear : t.showingDist}{accuracy && !accuracy.rough && <span className="block text-xs font-medium text-emerald-50" data-testid="loc-acc">{accuracy.text}</span>}</span>
             <span className="flex shrink-0 gap-2.5">
               <button type="button" onClick={locate} disabled={status === "locating"} className="nb-hit rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/30 disabled:opacity-60" data-testid="loc-update">{status === "locating" ? t.finding : t.locUpdate}</button>
               <button type="button" onClick={forget} className="nb-hit rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/30">{t.stop}</button>
@@ -753,6 +798,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
             {status === "locating" ? t.finding : t.showNear}
           </button>
         )}
+        {accuracy?.rough && <p role="status" className="relative rounded-xl bg-white/90 px-3 py-2 text-sm text-stone-900" data-testid="loc-rough">{accuracy.text}</p>}
         {status === "denied" && <p role="alert" className="relative rounded-xl bg-white/90 px-3 py-2 text-sm text-stone-900">{t.locDenied}</p>}
         {status === "error" && <p role="alert" className="relative rounded-xl bg-white/90 px-3 py-2 text-sm text-stone-900">{t.locError}</p>}
         <div className="relative">
@@ -841,7 +887,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
 
       {tab === "home" && !filtering && todayPick && <TodaysPick pick={todayPick} />}
 
-      {tab === "home" && !filtering && <NearbyAlerts loc={loc} />}
+      {tab === "home" && !filtering && <NearbyAlerts loc={loc} looking={status === "locating"} />}
 
       {failed && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">

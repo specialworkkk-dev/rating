@@ -47,7 +47,7 @@ function useSubscribed(lang) {
  * Also keeps the rough position fresh for a phone that already has alerts on. Shows nothing on a phone that can't get notifications
  * (except the iPhone "add to Home Screen" hint) or after the customer hid it.
  */
-export default function NearbyAlerts({ loc }) {
+export default function NearbyAlerts({ loc, looking = false }) {
   const { t, lang } = useNb();
   const subscribed = useSubscribed(lang);
   const [support, setSupport] = useState(null);
@@ -71,8 +71,8 @@ export default function NearbyAlerts({ loc }) {
 
   // A phone with alerts on: tell the server where the customer is now (rounded on the server), so "near you" stays true.
   useEffect(() => {
-    if (subscribed) touchAlerts({ loc, lang }).catch(() => {});
-  }, [subscribed, loc?.lat, loc?.lng, lang]);
+    if (subscribed && !looking) touchAlerts({ loc, lang }).catch(() => {}); // (not with the quick, rough answer: the exact one follows)
+  }, [subscribed, looking, loc?.lat, loc?.lng, lang]);
 
   if (!support || subscribed === null) return null;
   const toggle = (id) => setTopics((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
