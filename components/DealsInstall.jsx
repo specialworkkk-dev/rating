@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import LogoFix from "@/components/LogoFix";
+import InstallBar from "@/components/InstallBar";
+import { halfDone } from "@/components/useBackRefresh";
 import { useBackLayers } from "@/components/useBackLayers";
 import { installState, useNearbyInstall } from "@/components/useNearbyInstall";
 import { copyText } from "@/lib/bannerCaption";
-import { mayNudge } from "@/lib/nearbyInstall";
+import { mayNudge, offers } from "@/lib/nearbyInstall";
 import { tr } from "@/lib/ownerLang";
 
 const OPEN = "dl-install-open";
@@ -36,41 +39,52 @@ function Steps({ items }) {
 }
 
 /**
- * Asks the shop owner (on the password-link page) to put the app on the phone: a card right after a product was saved,
- * with the right steps for their phone. "Not now" hides it 3 days, then 14, then 60, like in the customer app.
+ * Gets the lari owner to put the app on the phone. On every visit the phone is looked at again: with the app on it nothing is shown; without it the
+ * small bar is there, and the big card comes right after a product was saved, or by itself from the second visit on, with the right steps for
+ * their phone. "Not now" keeps the card away a day, then 3, then a week each time. Never over a product being typed.
  */
 export default function DealsInstall({ lang = "en" }) {
   const t = tr(lang);
-  const { kind, install, openInChrome } = useNearbyInstall(STORE);
+  const { kind, install, have, standalone, openInChrome } = useNearbyInstall(STORE);
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [thanks, setThanks] = useState(false);
-  const asked = useRef(false);
-  useBackLayers(open && Boolean(kind) && kind !== "installed" && kind !== "none" ? 1 : 0, () => notNow()); // the phone's Back button closes the card, not the page
+  useBackLayers(open && offers(kind) ? 1 : 0, () => notNow()); // the phone's Back button closes the card, not the page
 
-  // The card used to cover the form a few seconds after the page opened (every new vendor was typing their first product then).
-  // Now the page stays clear: it asks once, right after a product was saved (a good moment: the vendor has just seen it work).
-  // The "Install app" button at the top is always there for anyone who wants it sooner.
   useEffect(() => {
-    if (!kind) return;
+    if (!offers(kind)) return;
+    let visits = 1;
+    try {
+      let s = installState.load();
+      if (!sessionStorage.getItem("dl_visit")) {
+        sessionStorage.setItem("dl_visit", "1");
+        installState.save((s = installState.countVisit(s)));
+      }
+      visits = s.visits;
+    } catch {}
     let timer;
     const ask = () => {
-      if (asked.current || !mayNudge(kind, installState.load())) return;
-      // The "plan ends soon" card matters more: wait until it is closed.
-      if (document.querySelector("[data-plan-popup]")) {
-        timer = setTimeout(ask, 3000);
+      clearTimeout(timer);
+      if (!mayNudge(kind, installState.load())) return;
+      // Not over a product being added, and the "plan ends soon" card matters more: a moment later.
+      if (document.visibilityState !== "visible" || document.querySelector("[data-plan-popup]") || document.activeElement?.matches?.("input, textarea, select") || halfDone()) {
+        timer = setTimeout(ask, 5000);
         return;
       }
-      asked.current = true;
       setOpen(true);
     };
-    const onSaved = () => {
+    const soon = (ms) => {
       clearTimeout(timer);
-      timer = setTimeout(ask, 1500);
+      timer = setTimeout(ask, ms);
     };
+    const onSaved = () => soon(1500); // a good moment: the vendor has just seen it work
+    const back = () => document.visibilityState === "visible" && soon(4000);
+    if (visits >= 2) soon(4000); // a new vendor is typing the first product now: then only the bar
     window.addEventListener(SAVED, onSaved);
+    document.addEventListener("visibilitychange", back);
     return () => {
       window.removeEventListener(SAVED, onSaved);
+      document.removeEventListener("visibilitychange", back);
       clearTimeout(timer);
     };
   }, [kind]);
@@ -101,7 +115,21 @@ export default function DealsInstall({ lang = "en" }) {
   }
 
   if (thanks) return <div role="status" className="fixed inset-x-4 bottom-6 z-[70] mx-auto max-w-sm rounded-2xl bg-sky-700 px-4 py-3 text-center text-sm font-bold text-white shadow-xl">{t.diThanks}</div>;
-  if (!open || !kind || kind === "installed" || kind === "none") return null;
+  if (standalone) return <LogoFix path={location.pathname} tone="bg-sky-700" t={{ ask: t.dlLgAsk, yes: t.dlLgYes, no: t.dlLgNo, title: t.dlLgTitle, steps: [t.dlLgS1, t.dlLgS2, t.dlLgS3], copy: t.dlLgCopy, copied: t.dlLgCopied, got: t.dlLgGot }} />;
+  if (!offers(kind)) return null;
+  if (!open)
+    return (
+      <InstallBar
+        kind={kind}
+        icon="/icons/icon-192.png?v=4"
+        title={t.diTitle}
+        sub={t.diP1}
+        cta={t.diInstall}
+        close={t.diLater}
+        tone="bg-sky-700"
+        onInstall={() => (kind === "prompt" ? accept() : setOpen(true))}
+      />
+    );
 
   return (
     <div className="nb-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/40" role="dialog" aria-modal="true" aria-label={t.diTitle} onClick={(e) => e.target === e.currentTarget && notNow()}>
@@ -145,6 +173,7 @@ export default function DealsInstall({ lang = "en" }) {
           )}
           <button type="button" onClick={notNow} className="rounded-2xl px-4 py-3.5 text-base font-semibold text-stone-500 active:bg-stone-100">{t.diLater}</button>
         </div>
+        {kind !== "prompt" && <button type="button" onClick={() => { have(); setOpen(false); }} className="mt-1 min-h-11 w-full text-sm font-semibold text-stone-600 underline">{t.diHave}</button>}
       </div>
     </div>
   );

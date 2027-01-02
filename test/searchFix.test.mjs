@@ -82,3 +82,19 @@ test("the search in memory: all the words, the type and the price on one product
   for (const q of ["", "tomato", "kurti", "tomato kurti", "shop tomato", "1 kurti bopal", "zz"]) for (const category of ["", "fashion", "vegetables"]) for (const under of [null, 50, 500]) assert.deepEqual(names({ q, category, under }), filterShops(all, { q, category, under }).map((c) => c.name).sort(), `as the phone: ${q}|${category}|${under}`);
   assert.deepEqual(ask({ q: "tomato" }), ["Shop 1", "Shop 2"], "words look everywhere");
 });
+
+test("what a phone in Hindi or Gujarati writes finds the English name, however it is spelled", () => {
+  const W = vocabulary(["Satellite", "Phone cover", "Fast food", "Apple", "School bags", "Mobile", "Shirt", "Jeans", "Shoes", "Burger", "Butter", "Chocolate", "Ice cream", "Wrist watch", "Charger", "Headphone", "Cake", "Juice", "Rice", "Soap", "Toys", "T-shirt", "Saree", "Cold drink", "Khaman", "Leather belt", "Bike", "Flower pot", "Tyre"]);
+  const pairs = `સેટેલાઇટ सैटेलाइट satellite|ફોન फोन phone|ફૂડ फूड food|એપલ एप्पल apple|બેગ્સ बैग्स bags|બેગ बैग bag|મોબાઇલ मोबाइल mobile|શર્ટ शर्ट shirt|જીન્સ जींस jeans|શૂઝ शूज shoes|બર્ગર बर्गर burger|બટર बटर butter|ચોકલેટ चॉकलेट chocolate|આઈસ્ક્રીમ आइसक्रीम ice cream|વોચ वॉच watch|ચાર્જર चार्जर charger|હેડફોન हेडफोन headphone|કેક केक cake|જ્યુસ जूस juice|રાઈસ राइस rice|સોપ सोप soap|ટોયઝ टॉयज toys|ટી-શર્ટ टी-शर्ट t-shirt|સાડી साड़ी saree|ખમણ खमन khaman|લેધર लेदर leather|બાઈક बाइक bike|ફ્લાવર फ्लावर flower|ટાયર टायर tyre`;
+  for (const line of pairs.split("|")) {
+    const [gu, hi, ...en] = line.split(" ");
+    for (const said of [gu, hi]) assert.ok(fixQuery(said, W).slice(0, 2).some((f) => f === en.join(" ") || (en[0] === "bag" && f.startsWith("bag"))), `${said} finds ${en.join(" ")}: ${fixQuery(said, W)}`);
+  }
+  assert.equal(fixQuery("બ્લેક શર્ટ", vocabulary(["Black shirt"]))[0], "black shirt", "two words");
+  assert.equal(fixQuery("phone", vocabulary(["ફોન કવર"]))[0], "ફોન", "and the other way round");
+});
+
+test("a Hindi or Gujarati word is not taken for an English one that means something else", () => {
+  const W = vocabulary("Apple Chair Bat Ball Doll Candy Kurti Rakhi Cap Car Bike Cake Cook Shirt Short Milk Silk Pen Pan Pillow Table Towel Sofa Soap Soup Mask Lamp Light Gold Glass".split(" "));
+  for (const said of "सेब अचार भात भेल दाल खांड कुर्सी आम केला प्याज आलू दूध दही चावल नमक पानी चाय जूते चप्पल घड़ी साबुन चादर किताब गेंद कागज બટાકા ડુંગળી લસણ આદુ કાકડી ગાજર છાશ ખાંડ તેલ કપડાં ચંપલ સાબુ દવા કેરી દાડમ પતંગ".split(" ")) assert.deepEqual(fixQuery(said, W), [], said);
+});

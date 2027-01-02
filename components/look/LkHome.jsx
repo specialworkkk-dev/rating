@@ -17,6 +17,7 @@ import { shareOut } from "@/components/useNearbySaved";
 import { categoryById } from "@/lib/dealsCore";
 import { catName, fillNb, pl } from "@/lib/nearbyLang";
 import { shopTier } from "@/lib/nearbyRank";
+import { voiceSays } from "@/lib/voiceCore";
 import { tellsHours } from "@/lib/nearbyUi";
 
 /** A sideways row of products with a heading and "See all". */
@@ -150,7 +151,7 @@ export default function LkHome(v) {
         <SuggestList s={v.sug} label={t.sugAria} className="absolute z-10 mt-1 w-[calc(100%-2rem)]" />
         {v.voice.state && (
           <div className="lk-note mt-2 flex items-center gap-3" data-testid="voice-on">
-            <p role="status" className="min-w-0 flex-1 font-semibold break-words">{v.voice.heard || (v.voice.state === "hear" ? t.vcHear : t.vcAsk)}</p>
+            <p role="status" className="min-w-0 flex-1 font-semibold break-words">{v.voice.heard || voiceSays(v.voice, t.vcAsk, t.vcWait, t.vcHear, t.vcHearAs)}</p>
             <button type="button" onClick={v.voice.cancel} className="lk-text shrink-0">{t.vcStop}</button>
           </div>
         )}

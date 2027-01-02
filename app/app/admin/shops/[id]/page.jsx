@@ -224,7 +224,7 @@ async function OverviewTab({ doc, shop, range, canRemove }) {
 async function LariTab({ doc, shop }) {
   const now = new Date();
   const [access, live, shared, reacts, supportPhone, opts] = await Promise.all([
-    DealsAccess.findById(doc._id).select("on hash setAt qrPage showCount showMessages shopPoster helpPhone newScreen").lean(),
+    DealsAccess.findById(doc._id).select("on hash setAt qrPage showCount showMessages shopPoster helpPhone newScreen appAt lastSeenAt").lean(),
     Deal.find({ shopId: doc._id, endsAt: { $gte: now } }).sort({ createdAt: -1 }).limit(200).lean(),
     getDealsSettings(),
     shopReactionTotals(),
@@ -253,7 +253,7 @@ async function LariTab({ doc, shop }) {
     hasLocation: Number.isFinite(loc?.lat),
     loc: Number.isFinite(loc?.lat) ? { lat: loc.lat, lng: loc.lng, area: loc.area || "", address: loc.address || "" } : null,
     qrSigned: Boolean(doc.qrSigned),
-    access: { newScreen: Boolean(access?.newScreen), on: Boolean(access?.on), hasPassword: Boolean(access?.hash), setAt: access?.setAt ? access.setAt.toISOString() : null, qrPage: Boolean(access?.qrPage), showCount: Boolean(access?.showCount), showMessages: Boolean(access?.showMessages), shopPoster: Boolean(access?.shopPoster), helpPhone: access?.helpPhone || "" },
+    access: { appAt: access?.appAt ? access.appAt.toISOString() : null, lastSeenAt: access?.lastSeenAt ? access.lastSeenAt.toISOString() : null, newScreen: Boolean(access?.newScreen), on: Boolean(access?.on), hasPassword: Boolean(access?.hash), setAt: access?.setAt ? access.setAt.toISOString() : null, qrPage: Boolean(access?.qrPage), showCount: Boolean(access?.showCount), showMessages: Boolean(access?.showMessages), shopPoster: Boolean(access?.shopPoster), helpPhone: access?.helpPhone || "" },
     deals: live.map(ownerDeal),
     reacts: reacts[shop.id] || { likes: 0, shares: 0, clicks: 0 },
   };

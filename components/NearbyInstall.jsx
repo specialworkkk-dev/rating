@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { copyText } from "@/lib/bannerCaption";
-import { mayNudge, nudgeDelayMs } from "@/lib/nearbyInstall";
+import { mayNudge, nudgeDelayMs, offers } from "@/lib/nearbyInstall";
+import LogoFix from "@/components/LogoFix";
+import InstallBar from "@/components/InstallBar";
+import { note } from "@/components/nearbyTaste";
 import { installState, useNearbyInstall } from "@/components/useNearbyInstall";
 import LkIcon from "@/components/look/LkIcon";
 import { useNb } from "@/components/NbLang";
@@ -43,17 +46,17 @@ const PERKS = [
 ];
 
 /**
- * The install card. It pops up by itself at a good moment (after saving a product, on a second visit, or after a
- * short time) and then leaves the customer alone: "Not now" hides it 3 days, then 14, then 60.
+ * Gets customers to install the app. On every visit the phone is looked at again: with the app on it nothing is ever shown; without it the small
+ * bar (InstallBar) is there, and the big card pops up at a good moment (after saving a product, on a second visit, or after a short time).
+ * "Not now" keeps the card away a day, then 3, then a week each time.
  */
 export default function NearbyInstall() {
   const { t } = useNb();
-  const { kind, install, openInChrome } = useNearbyInstall();
+  const { kind, install, have, standalone, openInChrome } = useNearbyInstall();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState(null);
   const [copied, setCopied] = useState(false);
   const [thanks, setThanks] = useState(false);
-  const asked = useRef(false);
 
   // Count this visit once per browser session.
   useEffect(() => {
@@ -68,28 +71,40 @@ export default function NearbyInstall() {
     setState(s);
   }, []);
 
+  // For the admin's totals (Admin → Deals → Customer behaviour): opened from the installed app.
+  useEffect(() => {
+    if (!standalone) return;
+    const timer = setTimeout(() => note("app_open"), 1500);
+    return () => clearTimeout(timer);
+  }, [standalone]);
+
   // The moments to ask.
   useEffect(() => {
-    if (!state || !kind) return;
-    let again;
+    if (!state || !offers(kind)) return;
+    let timer;
     const ask = () => {
-      const s = installState.load();
-      if (asked.current || !mayNudge(kind, s)) return;
-      // Not over their typing, or over something they have open: a moment later.
-      if (document.activeElement?.matches?.("input, textarea, select") || document.querySelector('[role="dialog"]')) {
-        clearTimeout(again);
-        again = setTimeout(ask, 8000);
+      clearTimeout(timer);
+      if (!mayNudge(kind, installState.load())) return;
+      // Not over their typing, over something they have open, or on a phone that was put away: a moment later.
+      if (document.visibilityState !== "visible" || document.activeElement?.matches?.("input, textarea, select") || document.querySelector('[role="dialog"]')) {
+        timer = setTimeout(ask, 8000);
         return;
       }
-      asked.current = true;
+      note("inst_ask");
       setOpen(true);
     };
-    const timer = setTimeout(ask, nudgeDelayMs(state));
+    const soon = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(ask, ms);
+    };
+    const back = () => document.visibilityState === "visible" && soon(4000); // an app left open and come back to is a new visit
+    soon(nudgeDelayMs(state));
     window.addEventListener("nb-engaged", ask);
+    document.addEventListener("visibilitychange", back);
     return () => {
       clearTimeout(timer);
-      clearTimeout(again);
       window.removeEventListener("nb-engaged", ask);
+      document.removeEventListener("visibilitychange", back);
     };
   }, [state, kind]);
 
@@ -103,6 +118,7 @@ export default function NearbyInstall() {
   // Installed: close the card and say thanks once.
   useEffect(() => {
     const done = () => {
+      note("inst_done");
       setOpen(false);
       setThanks(true);
       setTimeout(() => setThanks(false), 6000);
@@ -112,7 +128,7 @@ export default function NearbyInstall() {
   }, []);
 
   // The phone's Back button (and Escape) put the card away, not whatever is behind it.
-  const card = open && Boolean(kind) && kind !== "installed" && kind !== "none";
+  const card = open && offers(kind);
   const box = useRef(null);
   useBackLayers(card ? 1 : 0, () => notNow());
   useEffect(() => {
@@ -145,7 +161,22 @@ export default function NearbyInstall() {
       </div>
     );
   }
-  if (!open || !kind || kind === "installed" || kind === "none") return null;
+  if (standalone) return <LogoFix path="/nearby" tone="bg-emerald-700" t={{ ask: t.lgAsk, yes: t.lgYes, no: t.lgNo, title: t.lgTitle, steps: [t.lgS1, t.lgS2, t.lgS3], copy: t.lgCopy, copied: t.lgCopied, got: t.lgGot }} />;
+  if (!offers(kind)) return null;
+  if (!open)
+    return (
+      <InstallBar
+        kind={kind}
+        icon="/icons/nearby-192.png?v=4"
+        title={t.instTitle}
+        sub={t.instBarSub}
+        cta={t.installBtn.replace(/^⬇\s*/, "")}
+        close={t.notNow}
+        tone="bg-emerald-700"
+        onInstall={() => (kind === "prompt" ? accept() : setOpen(true))}
+        onSeen={() => note("inst_ask")}
+      />
+    );
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40" role="dialog" aria-modal="true" aria-label={t.instTitle} onClick={(e) => e.target === e.currentTarget && notNow()}>
@@ -213,6 +244,7 @@ export default function NearbyInstall() {
           )}
           <button type="button" onClick={notNow} className="rounded-2xl px-4 py-3.5 text-base font-semibold text-stone-500 active:bg-stone-100">{t.notNow}</button>
         </div>
+        {kind !== "prompt" && <button type="button" onClick={() => { have(); setOpen(false); }} className="mt-1 min-h-11 w-full text-sm font-semibold text-stone-600 underline">{t.instHave}</button>}
       </div>
     </div>
   );

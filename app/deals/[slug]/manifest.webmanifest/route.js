@@ -21,6 +21,7 @@ export async function GET(_req, { params }) {
       scope: `/deals/${slug}`,
       display: "standalone",
       orientation: "portrait",
+      related_applications: [{ platform: "webapp", url: `/deals/${slug}/manifest.webmanifest` }], // lets the page ask whether the real app is on the phone
       background_color: "#fafaf9",
       theme_color: "#0369a1",
       icons: [

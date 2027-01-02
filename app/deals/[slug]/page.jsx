@@ -27,7 +27,7 @@ import Shop from "@/models/Shop";
 export const dynamic = "force-dynamic";
 
 /** A shop's password link: one text box, then only the products page. Nothing else of the app is reachable from here. */
-export default async function DealsLinkPage({ params }) {
+export default async function DealsLinkPage({ params, searchParams }) {
   const { slug } = await params;
   const tidy = tidySlug(slug);
   if (tidy !== slug && validSlug(tidy)) redirect(`/deals/${tidy}`); // a link typed in capitals, or forwarded with a full stop stuck to it
@@ -63,7 +63,7 @@ export default async function DealsLinkPage({ params }) {
     );
   }
 
-  await touchSeen(shop);
+  await touchSeen(shop, (await searchParams)?.source === "app"); // the address the installed app starts with (manifest.webmanifest)
   const paused = pauseReason(shop);
   const ending = paused ? null : planEnding(shop) || paymentEnding(shop); // (a plan that ends comes first: then the products stop by themselves)
   const [supportPhone, numbers] = await Promise.all([ending ? getSupportPhone() : "", ending?.kind === "payment" ? shopNumbers(shop._id).catch(() => null) : null]);

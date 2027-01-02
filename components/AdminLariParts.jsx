@@ -109,6 +109,7 @@ export function AccessPanel({ row, onChange }) {
       <p>
         <b>Products-only link</b>: {a.on ? <span className="font-semibold text-emerald-700">ON</span> : <span className="font-semibold text-stone-500">OFF</span>}
         {a.setAt ? <span className="text-muted"> · password set {fmt.format(new Date(a.setAt))}</span> : null}
+        {a.on ? <span className="text-muted" data-testid="lari-app"> · {a.appAt ? `📲 app on their phone, last opened ${fmt.format(new Date(a.appAt))}` : "app not on their phone yet (they are asked on every visit)"}</span> : null}
       </p>
       {(row.off === "trial_ended" || row.off === "payment_due") && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">

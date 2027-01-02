@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { chromeIntentUrl, countVisit, detectInstall, dismiss, markDone, readState } from "@/lib/nearbyInstall";
+import { chromeIntentUrl, closeBar, countVisit, detectInstall, dismiss, markDone, readState } from "@/lib/nearbyInstall";
 
 // Where this phone remembers "Not now" / "installed". Each app (customers, lari wala) keeps its own, so one never silences the other.
 let KEY = "nb_inst";
@@ -50,12 +50,31 @@ export function useNearbyInstall(storageKey = "nb_inst") {
   }, []);
 
   useEffect(() => {
-    const read = () =>
-      setKind(detectInstall({ ua: navigator.userAgent, standalone: standalone(), hasPrompt: Boolean(deferred), maxTouchPoints: navigator.maxTouchPoints || 0, waited }));
+    const read = () => {
+      const s = load();
+      const app = standalone();
+      // Opened as an app: remember it, so the browser on the same phone stops asking too. Offered by the browser again: it was removed.
+      if (app && !s.done) save(markDone(s));
+      if (!app && deferred && s.done) save({ ...s, done: false });
+      setKind(detectInstall({ ua: navigator.userAgent, standalone: app, done: s.done, hasPrompt: Boolean(deferred), maxTouchPoints: navigator.maxTouchPoints || 0, waited }));
+    };
     read();
     subs.add(read);
     return () => subs.delete(read);
   }, [waited]);
+
+  // Chrome on Android can say that the real app is on this phone (the manifests name themselves in "related_applications"): then nobody is asked to install it.
+  useEffect(() => {
+    if (standalone()) return;
+    navigator.getInstalledRelatedApps?.().then(
+      (apps) => {
+        if (!apps.length || deferred || load().done) return;
+        save(markDone(load()));
+        tell();
+      },
+      () => {}
+    );
+  }, []);
 
   const install = useCallback(async () => {
     if (!deferred) return "none";
@@ -68,7 +87,13 @@ export function useNearbyInstall(storageKey = "nb_inst") {
     return outcome;
   }, []);
 
-  return { kind, install, openInChrome: () => (window.location.href = chromeIntentUrl(window.location.href)) };
+  /** "I already have it": an iPhone can't tell the browser that the app is there, so the customer can. */
+  const have = useCallback(() => {
+    save(markDone(load()));
+    tell();
+  }, []);
+
+  return { kind, install, have, standalone: kind === "installed" && standalone(), openInChrome: () => (window.location.href = chromeIntentUrl(window.location.href)) };
 }
 
-export const installState = { load, save, dismiss, countVisit, markDone };
+export const installState = { load, save, dismiss, closeBar, countVisit, markDone };

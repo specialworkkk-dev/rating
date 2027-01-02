@@ -129,6 +129,7 @@ export default async function BehaviourPage({ searchParams }) {
           ["Asked for directions or called", Math.max(c.go_feed, c.go_else)],
         ]} />
         <Block title="Who comes" base={phones} rows={[["First time", c.vis_new], ["Came back", c.vis_ret], ["Shared their location", c.loc_on], ["Saved a product", c.act_save], ["Shared a product", c.act_share], ["A search found nothing", c.search_none]]} />
+        <Block testid="behaviour-app" title="The app on the phone" note="A phone without the app is asked on every visit. An iPhone never reports an install, so the first line says most." base={phones} rows={[["Opened it from the installed app", c.app_open], ["Asked to install", c.inst_ask], ["Installed it", c.inst_done]]} />
         <Block testid="behaviour-kinds" title="What they open, beside what is listed" note="Many opens and few live products: shops of that kind are worth adding." rows={kinds.length ? kinds.map((r) => [r[0], r[1], r[2]]) : [["Nothing yet", 0]]} />
         <Block title="Price of the products they open" rows={[["Under ₹50", c.pr_lt50], ["₹50 to ₹199", c.pr_50], ["₹200 to ₹999", c.pr_200], ["₹1,000 and more", c.pr_1000]]} />
         <Block title="When they use the app" note="Good times for vendors to add today’s products." rows={[["Morning (5–11)", c.t_am], ["Midday (11–4)", c.t_noon], ["Evening (4–9)", c.t_eve], ["Night (9–5)", c.t_night]]} />

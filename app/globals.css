@@ -649,3 +649,14 @@ html[data-nb-nav="back"]::view-transition-new(root) {
 .nb-restored * {
   content-visibility: visible !important;
 }
+
+/* The "get the app" bar (components/InstallBar.jsx): above whatever menu is at the bottom, away while typing or while a window is open. */
+.inst-bar { position: fixed; inset-inline: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); z-index: 19; animation: inst-up 280ms ease-out; }
+body:has(.lk-nav, [data-bottom-nav]) .inst-bar { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+body:has(.lk-bottom-acts) .inst-bar { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+body:has([role="dialog"], input:focus, textarea:focus, select:focus) .inst-bar { visibility: hidden; }
+body:has(.inst-bar) { padding-bottom: 4.5rem; }
+@supports not selector(:has(a)) { .inst-bar { bottom: calc(5.25rem + env(safe-area-inset-bottom)); } }
+@keyframes inst-up { from { transform: translateY(1rem); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .inst-bar { animation: none; } }
+.lk .inst-bar .inst-go { background: #0b6b43; }

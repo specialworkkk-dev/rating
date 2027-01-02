@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import LkIcon from "@/components/look/LkIcon";
 import { useVoice } from "@/components/useVoice";
+import { voiceSays } from "@/lib/voiceCore";
 import { spokenProduct } from "@/lib/spokenProduct";
 
 const MAX = 200; // letters: a name, a quantity and two prices
@@ -42,7 +43,7 @@ export default function SpeakProduct({ w, lang, f, fill, busy = false, look = fa
       <button type="button" onClick={voice.toggle} disabled={busy} aria-pressed={Boolean(voice.state)} className={`${s.btn} ${voice.state ? s.on : s.go}`} data-testid="speak-btn"><LkIcon name="mic" />{w.dlSpBtn}</button>
       {voice.state ? (
         <div className="flex items-center gap-3" data-testid="speak-on">
-          <p role="status" className="min-w-0 flex-1 text-sm font-semibold break-words">{voice.heard || (voice.state === "hear" ? w.dlSpHear : w.dlSpAsk)}</p>
+          <p role="status" className="min-w-0 flex-1 text-sm font-semibold break-words">{voice.heard || voiceSays(voice, w.dlSpAsk, w.dlSpWait, w.dlSpHear, w.dlSpHearAs)}</p>
           <button type="button" onClick={voice.cancel} className={s.stop}>{w.cancel}</button>
         </div>
       ) : voice.problem ? (

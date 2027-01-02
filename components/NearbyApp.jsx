@@ -32,6 +32,7 @@ import { catName, fillNb, fmtAccT, pl } from "@/lib/nearbyLang";
 import { liveOnly, packSnapshot, readSnapshot, SNAPSHOT_KEY } from "@/lib/nearbySnapshot";
 import { findPlace, keptPlace, ROUGH_M, tellsNothing } from "@/lib/placeCore";
 import { shopTier } from "@/lib/nearbyRank";
+import { voiceSays } from "@/lib/voiceCore";
 import { goneFrom } from "@/lib/recentCore";
 import { categoryCounts, closedNow, filterShops, flattenDeals, hiddenClosed, listedShops, MIN_NEAR, pickStrips, SORTS, sortShops, tellsHours, todaysPick, WITHIN_KM, withinKm } from "@/lib/nearbyUi";
 
@@ -887,7 +888,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
         <SuggestList s={sug} label={t.sugAria} className="relative" />
         {voice.state && (
           <div className="relative flex items-center gap-3 rounded-xl bg-white/90 py-1 pr-1 pl-3 text-sm text-stone-900" data-testid="voice-on">
-            <p role="status" className="min-w-0 flex-1 font-semibold break-words">{voice.heard || (voice.state === "hear" ? t.vcHear : t.vcAsk)}</p>
+            <p role="status" className="min-w-0 flex-1 font-semibold break-words">{voice.heard || voiceSays(voice, t.vcAsk, t.vcWait, t.vcHear, t.vcHearAs)}</p>
             <button type="button" onClick={voice.cancel} className="min-h-11 shrink-0 rounded-lg px-3 font-bold text-stone-700">{t.vcStop}</button>
           </div>
         )}
@@ -1077,7 +1078,7 @@ export default function NearbyApp({ initialShops = null, initialAds = null, init
       )}
 
       {/* Bottom bar, like a shopping app */}
-      <nav aria-label={t.menuAria} className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white shadow-[0_-6px_20px_rgba(0,0,0,0.06)] lg:inset-x-auto lg:bottom-5 lg:left-1/2 lg:w-[30rem] lg:-translate-x-1/2 lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-2xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <nav data-bottom-nav aria-label={t.menuAria} className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white shadow-[0_-6px_20px_rgba(0,0,0,0.06)] lg:inset-x-auto lg:bottom-5 lg:left-1/2 lg:w-[30rem] lg:-translate-x-1/2 lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-2xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="mx-auto grid max-w-xl grid-cols-4 text-xs font-bold text-stone-500">
           {[
             { k: "home", label: t.navHome, on: tab === "home", act: () => go("home") },
